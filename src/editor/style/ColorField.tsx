@@ -9,6 +9,7 @@
 // changes from outside (palette, picker, another annotation selected, undo).
 import { useEffect, useId, useState } from "react";
 import { parseHexColor } from "../../core/hexColor";
+import { PrototypeColorField } from "./ColorPalette.prototype"; // PROTOTYPE
 
 export const PALETTE: readonly string[] = [
   "#e02424", // red
@@ -36,7 +37,12 @@ export interface ColorFieldProps {
   mixed?: boolean;
 }
 
-export function ColorField({ label, color, onPick, swatchLabel = label, palette = true, mixed = false }: ColorFieldProps) {
+export function ColorField(props: ColorFieldProps) {
+  if (new URLSearchParams(location.search).has("colorVariant")) return <PrototypeColorField {...props} />; // PROTOTYPE
+  return <RealColorField {...props} />;
+}
+
+function RealColorField({ label, color, onPick, swatchLabel = label, palette = true, mixed = false }: ColorFieldProps) {
   const shown = mixed ? "" : color;
   const [draft, setDraft] = useState(shown);
   useEffect(() => setDraft(shown), [shown]);
