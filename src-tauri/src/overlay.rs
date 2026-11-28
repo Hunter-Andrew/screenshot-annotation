@@ -42,7 +42,16 @@ pub enum Outcome {
     /// A click on a highlighted window; `window` indexes that monitor's list from `overlay_windows`.
     Window { monitor: usize, window: usize },
     Monitor,
+    /// The eyedropper (`pick_screen_color`): the pixel at `x`, `y` of that monitor's frame.
+    Color { monitor: usize, x: u32, y: u32 },
     Cancel,
+}
+
+/// Why the overlay is open: to make a Capture, or to pick one pixel's color for the editor's eyedropper.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Purpose {
+    Capture,
+    Color,
 }
 
 #[derive(Deserialize)]
@@ -82,6 +91,10 @@ struct Session {
     opened_at: Instant,
     /// Monitors whose overlay page has reported `overlay_ready`.
     ready: HashSet<usize>,
+    purpose: Purpose,
+    /// The eyedropper's answer goes here. Dropping the session unanswered (cancel, an error, the watchdog)
+    /// tells `pick_screen_color` that nothing was picked.
+    reply: Option<std::sync::mpsc::Sender<Option<String>>>,
 }
 
 #[derive(Default)]
@@ -202,7 +215,7 @@ pub fn begin(app: AppHandle, source: &str) {
     std::thread::spawn(move || {
         diag::log(&format!("capture requested ({source})"));
         if claim(&app) {
-            start(&app, false);
+            start(&app, false, Purpose::Capture, None);
         }
     });
 }
@@ -244,7 +257,7 @@ pub fn begin_delayed(app: AppHandle, seconds: u32) {
             diag::log("countdown crashed (a panic); the capture was dropped");
             return;
         }
-        start(&app, editor_hidden);
+        start(&app, editor_hidden, Purpose::Capture, None);
     });
 }
 
@@ -259,11 +272,12 @@ fn claim(app: &AppHandle) -> bool {
 
 /// Run a claimed capture: number the attempt, watch it, freeze the screen and show the overlays.
 /// `editor_hidden`: the delay timer already hid the editor, so it counts as visible for restoring.
-fn start(app: &AppHandle, editor_hidden: bool) {
+fn start(app: &AppHandle, editor_hidden: bool, purpose: Purpose, reply: Option<std::sync::mpsc::Sender<Option<String>>>) {
     let attempt = app.state::<OverlayState>().attempt.fetch_add(1, Ordering::SeqCst) + 1;
     watch(app.clone(), attempt);
     // A panic must not leave `busy` set.
-    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(app, attempt, editor_hidden)));
+    let outcome =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(app, attempt, editor_hidden, purpose, reply)));
     if outcome.is_err() {
         fail(app, "The capture code crashed (a panic).");
     }
@@ -275,9 +289,17 @@ fn current(app: &AppHandle, attempt: u64) -> bool {
     state.busy.load(Ordering::SeqCst) && state.attempt.load(Ordering::SeqCst) == attempt
 }
 
-fn run(app: &AppHandle, attempt: u64, editor_hidden_already: bool) {
+fn run(
+    app: &AppHandle,
+    attempt: u64,
+    editor_hidden_already: bool,
+    purpose: Purpose,
+    reply: Option<std::sync::mpsc::Sender<Option<String>>>,
+) {
     let started = Instant::now();
     let editor_was_visible = match app.get_webview_window(crate::EDITOR_LABEL) {
+        // The eyedropper picks from the screen as it is, the editor included (the image being annotated).
+        _ if purpose == Purpose::Color => false,
         _ if editor_hidden_already => {
             diag::log("editor was hidden by the delay timer");
             true
@@ -319,17 +341,22 @@ fn run(app: &AppHandle, attempt: u64, editor_hidden_already: bool) {
     let captured_at_ms = now_ms();
     // Read the windows right after the frozen frames, before any overlay window exists, and
     // leave out the overlays regardless (see `overlay_handles`).
-    let windows = match capture::list_windows() {
-        Ok(facts) => geometry::pickable_rects(&facts, &overlay_handles(app)),
-        Err(message) => {
-            diag::log(&format!("could not list windows (window mode is off): {message}"));
-            Vec::new()
-        }
+    let windows = match purpose {
+        Purpose::Color => Vec::new(),
+        Purpose::Capture => match capture::list_windows() {
+            Ok(facts) => geometry::pickable_rects(&facts, &overlay_handles(app)),
+            Err(message) => {
+                diag::log(&format!("could not list windows (window mode is off): {message}"));
+                Vec::new()
+            }
+        },
     };
-    diag::log(&format!("{} pickable windows listed", windows.len()));
+    diag::log(&format!("{} pickable windows listed ({purpose:?})", windows.len()));
     // Drawing mode, if it is on: the frames above already hold its drawings (a Capture includes them); the
     // mode ends here, before any capture overlay window is shown, and its windows are never pickable.
-    crate::drawing::end_for_capture(app);
+    if purpose == Purpose::Capture {
+        crate::drawing::end_for_capture(app);
+    }
     let frames: Vec<Arc<MonitorFrame>> = frames.into_iter().map(Arc::new).collect();
     let layout: Vec<MonitorBounds> = frames.iter().map(|f| f.bounds).collect();
     let windows = layout.iter().map(|m| geometry::windows_on_monitor(&windows, *m)).collect();
@@ -350,6 +377,8 @@ fn run(app: &AppHandle, attempt: u64, editor_hidden_already: bool) {
             editor_was_visible,
             opened_at: Instant::now(),
             ready: HashSet::new(),
+            purpose,
+            reply,
         });
     }
 
@@ -506,6 +535,46 @@ pub fn overlay_attempt(state: tauri::State<'_, OverlayState>) -> Option<u64> {
     state.session.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map(|s| s.id)
 }
 
+/// Why the overlay is open now: "capture" or "color" (the eyedropper). The page asks when an attempt begins.
+#[tauri::command]
+pub fn overlay_purpose(state: tauri::State<'_, OverlayState>) -> &'static str {
+    match state.session.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map(|s| s.purpose) {
+        Some(Purpose::Color) => "color",
+        _ => "capture",
+    }
+}
+
+/// The editor's eyedropper: freeze the screen, show the overlay in its color mode and wait for a click
+/// (Esc: none). Answers `#rrggbb`, or null when nothing was picked or a capture is already open.
+#[tauri::command]
+pub async fn pick_screen_color(app: AppHandle) -> Result<Option<String>, String> {
+    diag::log("eyedropper requested");
+    if !claim(&app) {
+        return Ok(None);
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let worker = app.clone();
+    std::thread::spawn(move || start(&worker, false, Purpose::Color, Some(tx)));
+    let picked = tauri::async_runtime::spawn_blocking(move || rx.recv().ok().flatten())
+        .await
+        .map_err(|e| e.to_string())?;
+    if let Some(editor) = app.get_webview_window(crate::EDITOR_LABEL) {
+        let _ = editor.set_focus();
+    }
+    diag::log(&format!("eyedropper: {}", picked.as_deref().unwrap_or("nothing picked")));
+    Ok(picked)
+}
+
+/// `#rrggbb` of the pixel at `x`, `y` of an opaque RGBA frame `width` pixels wide; None outside it.
+pub fn pixel_hex(rgba: &[u8], width: u32, height: u32, x: u32, y: u32) -> Option<String> {
+    if x >= width || y >= height {
+        return None;
+    }
+    let i = ((y as usize) * (width as usize) + x as usize) * 4;
+    let p = rgba.get(i..i + 3)?;
+    Some(format!("#{:02x}{:02x}{:02x}", p[0], p[1], p[2]))
+}
+
 /// Log a command's outcome: its name, the monitor, and how it ended.
 fn logged<T>(command: &str, monitor: usize, result: Result<T, String>, ok: impl FnOnce(&T) -> String) -> Result<T, String> {
     match &result {
@@ -587,6 +656,7 @@ fn kind(outcome: &Outcome) -> &'static str {
         Outcome::Region { .. } => "region",
         Outcome::Window { .. } => "window",
         Outcome::Monitor => "monitor",
+        Outcome::Color { .. } => "color",
         Outcome::Cancel => "cancel",
     }
 }
@@ -600,6 +670,20 @@ pub async fn overlay_finish(app: AppHandle, outcome: Outcome) -> Result<(), Stri
         diag::log(&format!("overlay_finish({kind}): ignored, no capture in progress"));
         return Ok(());
     };
+    if session.purpose == Purpose::Color {
+        let picked = match outcome {
+            Outcome::Color { monitor, x, y } => session
+                .frames
+                .get(monitor)
+                .and_then(|f| pixel_hex(&f.rgba, f.bounds.width, f.bounds.height, x, y)),
+            _ => None,
+        };
+        diag::log(&format!("overlay_finish({kind}): eyedropper {}", picked.as_deref().unwrap_or("picked nothing")));
+        if let Some(reply) = &session.reply {
+            let _ = reply.send(picked);
+        }
+        return Ok(());
+    }
     let editor_was_visible = session.editor_was_visible;
     match deliver(&app, session, outcome) {
         Ok(true) => diag::log(&format!("overlay_finish({kind}): capture delivered to the editor")),
@@ -620,7 +704,7 @@ pub async fn overlay_finish(app: AppHandle, outcome: Outcome) -> Result<(), Stri
 /// Crop the chosen part of the frozen frame and hand it to the editor. `Ok(false)`: nothing chosen.
 fn deliver(app: &AppHandle, session: Session, outcome: Outcome) -> Result<bool, String> {
     let chosen = match outcome {
-        Outcome::Cancel => None,
+        Outcome::Cancel | Outcome::Color { .. } => None,
         Outcome::Monitor => {
             let layout: Vec<MonitorBounds> = session.frames.iter().map(|f| f.bounds).collect();
             let (x, y) = capture::cursor_position()?;
@@ -651,4 +735,19 @@ fn deliver(app: &AppHandle, session: Session, outcome: Outcome) -> Result<bool, 
     let png = encode_png(region.width, region.height, &cropped)?;
     crate::deliver_capture(app, region.width, region.height, session.captured_at_ms, &png);
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pixel_hex;
+
+    #[test]
+    fn the_eyedropper_reads_one_pixel_as_hex_and_nothing_outside_the_frame() {
+        // 2 x 1: red, then teal.
+        let rgba = [255, 0, 0, 255, 0x14, 0xb8, 0xa6, 255];
+        assert_eq!(pixel_hex(&rgba, 2, 1, 0, 0).as_deref(), Some("#ff0000"));
+        assert_eq!(pixel_hex(&rgba, 2, 1, 1, 0).as_deref(), Some("#14b8a6"));
+        assert_eq!(pixel_hex(&rgba, 2, 1, 2, 0), None);
+        assert_eq!(pixel_hex(&rgba, 2, 1, 0, 1), None);
+    }
 }

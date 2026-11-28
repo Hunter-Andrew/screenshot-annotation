@@ -158,7 +158,8 @@ test("a hex colour typed for the selection applies to it only, and the size fiel
   const { point } = await openForEdit(page, view, "Hello world");
   const word = point(100);
   await page.mouse.dblclick(word.x, word.y);
-  const hex = page.getByRole("textbox", { name: "Text color hex" });
+  await page.getByRole("button", { name: /^Text color: / }).click();
+  const hex = page.getByRole("textbox", { name: "Hex" });
   await hex.click();
   await hex.fill("#2563eb");
   await hex.press("Enter");

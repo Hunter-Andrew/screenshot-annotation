@@ -199,7 +199,7 @@ describe("sticky tool styles", () => {
     const bridge = createFakeBridge();
     const { kit } = await openEditor(bridge);
     await capture(bridge);
-    await userDraws(kit, RECT);
+    await userEvent.keyboard("r"); // the tool, nothing selected
 
     await userEvent.click(screen.getByRole("button", { name: "Color #9333ea" }));
     await userEvent.click(screen.getByRole("button", { name: "Semi-transparent" }));
@@ -209,6 +209,23 @@ describe("sticky tool styles", () => {
       rect: { stroke: { color: "#9333ea", width: 4 }, fill: { mode: "semi" } },
     });
     expect(bridge.toolStyles).not.toHaveProperty("ellipse"); // each tool has its own
+    void kit;
+  });
+
+  it("are not changed by restyling a selected Annotation: only it changes", async () => {
+    const bridge = createFakeBridge();
+    const { kit } = await openEditor(bridge);
+    await capture(bridge);
+    await userDraws(kit, RECT); // drawn, then selected
+
+    await userEvent.click(screen.getByRole("button", { name: "Color #9333ea" }));
+    await userEvent.click(screen.getByRole("button", { name: "Thickness 8" }));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(500)));
+
+    expect(bridge.toolStyles).not.toHaveProperty("rect");
+    await userEvent.keyboard("{Escape}"); // deselect: the panel shows the tool's own style again
+    await userEvent.keyboard("r");
+    expect(screen.getByRole("button", { name: "Color #e02424" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("come back after a restart: a new Editor draws with what the tool had", async () => {

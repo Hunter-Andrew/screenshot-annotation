@@ -60,7 +60,12 @@ export type OverlayOutcome =
   | { kind: "window"; monitor: number; window: number }
   /** Space: the monitor under the mouse pointer (the platform knows where the pointer is). */
   | { kind: "monitor" }
+  /** The eyedropper (`pickScreenColor`): the pixel at `x`, `y`, native pixels local to the monitor. */
+  | { kind: "color"; monitor: number; x: number; y: number }
   | { kind: "cancel" };
+
+/** Why the overlay is open: to make a Capture, or for the editor's eyedropper to pick one pixel's color. */
+export type OverlayPurpose = "capture" | "color";
 
 /** A rectangle in native pixels local to one monitor. */
 export interface OverlayRect {
@@ -240,6 +245,13 @@ export interface PlatformBridge {
    * sits idle and hidden. Ask once when the page has loaded; later changes arrive via `onOverlayAttempt`.
    */
   overlayAttempt(): Promise<number | null>;
+  /** Why the overlay of the current attempt is open; asked when an attempt begins. */
+  overlayPurpose(): Promise<OverlayPurpose>;
+  /**
+   * The editor's eyedropper: freeze the screen and show the overlay in its color mode until the user
+   * clicks a pixel (its `#rrggbb`) or presses Esc (null). Null too while a capture is already open.
+   */
+  pickScreenColor(): Promise<string | null>;
   /**
    * A capture began (the attempt number: show your monitor's frame) or ended (null: drop it and go back
    * to idle). Returns an unsubscribe function.
@@ -333,6 +345,19 @@ export interface PlatformBridge {
   getToolStyles(): Promise<Record<string, unknown>>;
   /** Replace the stored tool styles (all tools at once). A failed write is logged and kept in memory for this run. */
   setToolStyles(styles: Record<string, unknown>): Promise<void>;
+
+  /**
+   * The Saved colors (lower-case `#rrggbb`, in order), shared by every color control and stored in
+   * settings.json: the defaults (`DEFAULT_SAVED_COLORS`) until the user changes them. Callers still
+   * validate what they read (`cleanSavedColors`).
+   */
+  getSavedColors(): Promise<string[]>;
+  /** Replace the Saved colors (invalid entries dropped); every window is told through `onSavedColors`, this one too. */
+  setSavedColors(colors: string[]): Promise<void>;
+  /** Settings > Reset colors: back to the defaults; every window is told through `onSavedColors`. */
+  resetSavedColors(): Promise<void>;
+  /** The Saved colors changed (from any window); delivers the new list. Returns an unsubscribe function. */
+  onSavedColors(handler: (colors: string[]) => void): Promise<() => void>;
 
   /**
    * The user's changed keyboard shortcuts, action id to key spec ("N", "Ctrl+Shift+K"), stored in

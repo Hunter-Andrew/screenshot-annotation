@@ -49,6 +49,8 @@ const EDITOR_LABEL: &str = "editor";
 const CAPTURE_READY_EVENT: &str = "capture-ready";
 /// Event telling every window that the sticky tool styles were reset.
 const TOOL_STYLES_RESET_EVENT: &str = "tool-styles-reset";
+/// Event carrying the saved colors to every window (the editor, Settings) after any change.
+const SAVED_COLORS_EVENT: &str = "saved-colors";
 /// The short settle after a window (the minimized editor, the countdown badge) steps out of the way, before the
 /// screen is read; see `delay::wait_after_minimizing_editor`.
 const HIDE_SETTLE: Duration = Duration::from_millis(150);
@@ -687,6 +689,38 @@ fn set_tool_styles(state: tauri::State<'_, AppSettings>, styles: serde_json::Map
     if let Err(e) = settings::set_tool_styles(&state.dir, &mut data, styles) {
         diag::log(&format!("tool styles changed; could not save settings.json (kept in memory): {e}"));
     }
+}
+
+/// The saved colors, as stored in settings.json (the defaults until the user changes them).
+#[tauri::command]
+fn get_saved_colors(state: tauri::State<'_, AppSettings>) -> Vec<String> {
+    state.data.lock().unwrap().saved_colors()
+}
+
+/// Stores the saved colors (invalid entries dropped) and tells every window. A failed write is logged and
+/// the value stays in memory for this run.
+#[tauri::command]
+fn set_saved_colors(app: AppHandle, state: tauri::State<'_, AppSettings>, colors: Vec<String>) {
+    let mut data = state.data.lock().unwrap();
+    if let Err(e) = settings::set_saved_colors(&state.dir, &mut data, &colors) {
+        diag::log(&format!("saved colors changed; could not save settings.json (kept in memory): {e}"));
+    }
+    let now = data.saved_colors();
+    drop(data);
+    let _ = app.emit(SAVED_COLORS_EVENT, now);
+}
+
+/// Settings > Reset colors: back to the default saved colors, and tell every window.
+#[tauri::command]
+fn reset_saved_colors(app: AppHandle, state: tauri::State<'_, AppSettings>) {
+    let mut data = state.data.lock().unwrap();
+    match settings::reset_saved_colors(&state.dir, &mut data) {
+        Ok(()) => diag::log("saved colors reset (saved)"),
+        Err(e) => diag::log(&format!("saved colors reset; could not save settings.json (kept in memory): {e}")),
+    }
+    let now = data.saved_colors();
+    drop(data);
+    let _ = app.emit(SAVED_COLORS_EVENT, now);
 }
 
 /// Event carrying the stored shortcut overrides to every window (open overlays, the editor, Settings).
@@ -1487,11 +1521,16 @@ pub fn run() {
             open_keyboard_settings,
             get_tool_styles,
             set_tool_styles,
+            get_saved_colors,
+            set_saved_colors,
+            reset_saved_colors,
             get_shortcut_overrides,
             set_shortcut_overrides,
             overlay::overlay_frame,
             overlay::overlay_windows,
             overlay::overlay_attempt,
+            overlay::overlay_purpose,
+            overlay::pick_screen_color,
             overlay::overlay_ready,
             overlay::overlay_log,
             overlay::overlay_finish,

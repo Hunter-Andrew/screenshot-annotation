@@ -127,7 +127,8 @@ test("while a text input has focus, bare keys are suspended and Ctrl/Alt combina
   });
   await expect(page.getByRole("img", { name: "Capture" })).toBeVisible();
   await page.getByRole("button", { name: /^Rectangle \(/ }).click(); // a drawing tool shows its Stroke group
-  await page.getByRole("textbox", { name: "Color hex", exact: true }).focus();
+  await page.getByRole("button", { name: /^Color: #/ }).click();
+  await page.getByRole("textbox", { name: "Hex" }).focus();
   await page.keyboard.press("e"); // typed into the field, not a tool switch
   await expect(ellipse).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Alt+k");

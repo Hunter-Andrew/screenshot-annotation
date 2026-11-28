@@ -19,11 +19,22 @@ describe("Settings > Demo tools > Laser pointer look", () => {
     expect(screen.getByRole("checkbox", { name: "Show a ripple when I left-click" })).toBeChecked();
   });
 
-  it("offers the 8 palette colours, a custom picker and a hex field", async () => {
+  it("offers only the editor's Saved colors: no picker, hex field or +", async () => {
     await open();
-    expect(screen.getAllByRole("button", { name: /^Laser pointer color #/ })).toHaveLength(8);
-    expect(screen.getByLabelText("Custom laser pointer color")).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Laser pointer color hex" })).toHaveValue("#e02424");
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Laser pointer color #/ })).toHaveLength(8));
+    expect(screen.getByText("Uses the editor's saved colors.")).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: /hex/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Save / })).toBeNull();
+  });
+
+  it("follows the Saved colors, and keeps a color that is no longer saved with no circle ringed", async () => {
+    const bridge = await open();
+    await act(async () => void (await bridge.setSavedColors(["#123456", "#2563eb"])));
+    expect(screen.getAllByRole("button", { name: /^Laser pointer color #/ })).toHaveLength(2);
+    expect(screen.queryByRole("button", { pressed: true, name: /^Laser pointer color #/ })).toBeNull();
+    expect(bridge.laserPointerSettings.color).toBe("#e02424");
+    await act(async () => void (await bridge.setSavedColors([])));
+    expect(screen.getByText(/add some in the editor/)).toBeVisible();
   });
 
   it("stores a palette colour at once", async () => {
@@ -31,14 +42,6 @@ describe("Settings > Demo tools > Laser pointer look", () => {
     await userEvent.click(screen.getByRole("button", { name: "Laser pointer color #2563eb" }));
     await waitFor(() => expect(bridge.laserPointerSettings.color).toBe("#2563eb"));
     expect(screen.getByRole("button", { name: "Laser pointer color #2563eb" })).toHaveAttribute("aria-pressed", "true");
-  });
-
-  it("stores a typed hex colour", async () => {
-    const bridge = await open();
-    const hex = screen.getByRole("textbox", { name: "Laser pointer color hex" });
-    await userEvent.clear(hex);
-    await userEvent.type(hex, "#12ab34{Enter}");
-    await waitFor(() => expect(bridge.laserPointerSettings.color).toBe("#12ab34"));
   });
 
   it("hides the Windows mouse arrow by default, and the checkbox turns that off and on", async () => {

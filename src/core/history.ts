@@ -108,11 +108,12 @@ const sameKeys =(a: object, b: object) => {
   return x.length === y.length && x.every((key, i) => key === y[i]);
 };
 
-/** A new step on top of the undo stack: clears Redo, merges a burst of updates, enforces the cap. */
-export function record(history: HistoryState, step: Step): HistoryState {
+/** A new step on top of the undo stack: clears Redo, merges a burst of updates (unless `coalesce` is false), enforces the cap. */
+export function record(history: HistoryState, step: Step, coalesce = true): HistoryState {
   const top = history.undo.at(-1);
   let undo: Step[];
   if (
+    coalesce &&
     top &&
     top.redo.kind === "update" &&
     step.redo.kind === "update" &&
@@ -127,6 +128,29 @@ export function record(history: HistoryState, step: Step): HistoryState {
     undo = [...history.undo, step];
   }
   return { undo: undo.slice(-HISTORY_CAP), redo: [] };
+}
+
+/** `a` then `b` as one edit; updates of the same Annotation in a row become one update (the later value wins). */
+function joinEdits(a: Edit, b: Edit): Edit {
+  const parts: Edit[] = [];
+  for (const part of [...(a.kind === "batch" ? a.edits : [a]), ...(b.kind === "batch" ? b.edits : [b])]) {
+    const last = parts.at(-1);
+    if (last?.kind === "update" && part.kind === "update" && last.id === part.id) {
+      parts[parts.length - 1] = { kind: "update", id: part.id, patch: { ...last.patch, ...part.patch } };
+    } else parts.push(part);
+  }
+  return parts.length === 1 ? parts[0]! : { kind: "batch", edits: parts };
+}
+
+/** `top` and the newer `step` as one step: redo does both in order, undo takes back `step` first, then `top`. */
+export function mergeSteps(top: Step, step: Step): Step {
+  return { undo: joinEdits(step.undo, top.undo), redo: joinEdits(top.redo, step.redo), at: step.at };
+}
+
+/** The history without its Saved color steps: what is written to the history file (they last for the run only). */
+export function withoutSavedColorSteps(history: HistoryState): HistoryState {
+  const kept = (step: Step) => step.redo.kind !== "savedColors";
+  return { undo: history.undo.filter(kept), redo: history.redo.filter(kept) };
 }
 
 /** Take the newest step off the undo stack onto the redo stack. Null when there is nothing to undo. */

@@ -1,110 +1,252 @@
-// The one color control of the Style panel: an optional 8-color palette, the native color picker and
-// a hex text field. Every color in the panel (Stroke, Fill, Font color, Text outline color) uses it,
-// so a new color control gets the hex option for free.
+// The one color control of the Style panel (custom-colors spec): the Saved colors as circles, the + circle,
+// and the Selected color bar that opens the ColorPicker. Every color in the panel (Stroke, Fill, Border,
+// Font and run color, Text outline) uses it, so they all share the same Saved colors.
 //
-// Hex field: it shows the current color as `#rrggbb`. Typing is applied on Enter or when the field
-// loses focus (so "#e0" on the way to "#e02424" never flickers the picture), and a pasted valid
-// color applies at once. An invalid draft shows an inline error and never reaches `onPick`; leaving
-// the field puts the current color back. Escape does the same. The field follows `color` whenever it
-// changes from outside (palette, picker, another annotation selected, undo).
-import { useEffect, useId, useState } from "react";
-import { parseHexColor } from "../../core/hexColor";
-
-export const PALETTE: readonly string[] = [
-  "#e02424", // red
-  "#f97316", // orange
-  "#ffff00", // yellow
-  "#16a34a", // green
-  "#2563eb", // blue
-  "#9333ea", // purple
-  "#111827", // black
-  "#ffffff", // white
-];
+// - A circle sets the Selected color (`onPick`); the circle equal to it is ringed.
+// - Right-click a circle: Replace with selected color, Delete (undoable, through the editor).
+// - Drag a circle to reorder (not undoable). Pointer events, not HTML5 drag and drop: in the Windows app the
+//   webview's drag and drop belongs to Tauri's file drop handling and never reaches the page.
+// - + saves the Selected color when it is not saved yet.
+// - The bar opens the picker. It changes the color live; a click outside keeps it, Escape or Cancel puts back
+//   the color it opened with. Its edits to the selected Annotation are one undo step.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useSavedColors } from "../../shared/savedColors";
+import { ColorPicker } from "./ColorPicker";
+import { contrastInk } from "./colorMath";
+import { useSavedColorsAccess } from "./savedColorsAccess";
 
 export interface ColorFieldProps {
   /** Names the control for assistive tech and tests: "Color", "Fill color", "Text color"... */
   label: string;
-  /** The current color, `#rrggbb`. */
+  /** The current (Selected) color, `#rrggbb`. */
   color: string;
-  /** Called with a normalized `#rrggbb` that differs from `color` (a palette swatch is called even when equal). */
+  /** Called with a normalized `#rrggbb` (a circle is called even when equal). */
   onPick(color: string): void;
-  /** Palette buttons are named `${swatchLabel} #rrggbb`; defaults to `label`. */
+  /** Circles are named `${swatchLabel} #rrggbb`; defaults to `label`. */
   swatchLabel?: string;
-  /** Show the 8-color palette (default true). */
-  palette?: boolean;
-  /** The characters being styled have different colors: nothing is picked and the field says "mixed". `color` is then only a fallback for the picker. */
+  /** The characters being styled have different colors: the bar says "mixed". `color` is then only where the picker starts. */
   mixed?: boolean;
 }
 
-export function ColorField({ label, color, onPick, swatchLabel = label, palette = true, mixed = false }: ColorFieldProps) {
-  const shown = mixed ? "" : color;
-  const [draft, setDraft] = useState(shown);
-  useEffect(() => setDraft(shown), [shown]);
-  const errorId = useId();
-  const invalid = !(mixed && draft === "") && parseHexColor(draft) === null;
+/** About as wide as the right-click menu: it opens to the left of the pointer when it would not fit to the right. */
+const MENU_WIDTH = 230;
+/** The picker's width; it may overlap the canvas (aligned to the bar's right edge). */
+const PICKER_WIDTH = 248;
+/** About the picker's height, to keep it inside the window. */
+const PICKER_HEIGHT = 316;
+/** How far (CSS px) a press must move before it is a drag and not a click. */
+const DRAG_THRESHOLD = 4;
 
-  const apply = (text: string) => {
-    const parsed = parseHexColor(text);
-    if (parsed === null) return false;
-    setDraft(parsed);
-    if (mixed || parsed !== color.toLowerCase()) onPick(parsed);
-    return true;
+export function ColorField({ label, color, onPick, swatchLabel = label, mixed = false }: ColorFieldProps) {
+  const access = useSavedColorsAccess();
+  const saved = useSavedColors(access.store);
+  const current = color.toLowerCase();
+  const isSaved = saved.some((c) => c.color === current);
+
+  const root = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLButtonElement>(null);
+  /** While the picker is open: the color it opened with (what Cancel puts back) and where it shows. */
+  const [picking, setPicking] = useState<{ original: string; position: React.CSSProperties } | null>(null);
+  const [menu, setMenu] = useState<{ id: number; x: number; y: number } | null>(null);
+  /** A circle being dragged, and where it would land. */
+  const [drag, setDrag] = useState<{ id: number; to: number } | null>(null);
+  /** A drag just ended: the click that follows the release must not also pick the color. */
+  const dragEnded = useRef(false);
+
+  /** Follow a press on circle `id` (shown at `index`): past the threshold it drags; the release moves it. */
+  const pressCircle = (e: React.PointerEvent, id: number, index: number) => {
+    if (e.button !== 0) return;
+    const start = { x: e.clientX, y: e.clientY };
+    let to: number | null = null;
+    const slotAt = (x: number, y: number) => {
+      const hit = document.elementFromPoint?.(x, y)?.closest<HTMLElement>("[data-slot]");
+      return hit && root.current?.contains(hit) ? Number(hit.dataset.slot) : null;
+    };
+    const move = (ev: PointerEvent) => {
+      if (to === null && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < DRAG_THRESHOLD) return;
+      to = slotAt(ev.clientX, ev.clientY) ?? to ?? index;
+      setDrag({ id, to });
+    };
+    const stop = (commit: boolean) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      if (to !== null) {
+        dragEnded.current = true;
+        setTimeout(() => (dragEnded.current = false), 0);
+        if (commit) access.store.move(id, to);
+      }
+      setDrag(null);
+    };
+    const up = () => stop(true);
+    const cancel = () => stop(false);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
   };
 
+  // The latest values, for the window listeners below.
+  const latest = useRef({ picking, current, onPick, access });
+  latest.current = { picking, current, onPick, access };
+
+  const closePicker = (keep: boolean) => {
+    const { picking: open, current: now, onPick: pick, access: env } = latest.current;
+    if (!open) return;
+    // Cancel: the selected Annotation's edits are taken back as a whole (a mixed text selection too); a tool's
+    // color is simply picked back.
+    const revertedImage = env.endPicker(!keep);
+    if (!keep && !revertedImage && now !== open.original) pick(open.original);
+    setPicking(null);
+  };
+  const closePickerRef = useRef(closePicker);
+  closePickerRef.current = closePicker;
+
+  const openPicker = () => {
+    const box = bar.current!.getBoundingClientRect();
+    // Below the bar if it fits, else above it, else as low as the window allows (it then covers the bar).
+    const top =
+      box.bottom + 6 + PICKER_HEIGHT <= window.innerHeight
+        ? box.bottom + 6
+        : box.top - 6 - PICKER_HEIGHT >= 0
+          ? box.top - 6 - PICKER_HEIGHT
+          : Math.max(4, window.innerHeight - PICKER_HEIGHT - 4);
+    const position: React.CSSProperties = { position: "fixed", width: PICKER_WIDTH, left: Math.max(4, box.right - PICKER_WIDTH), top };
+    access.beginPicker();
+    setMenu(null);
+    setPicking({ original: current, position });
+  };
+
+  // The picker and the menu close on a press outside them (the picker keeps its color) and on Escape (the
+  // picker puts it back). Escape is taken before the editor sees it, so it does not also deselect.
+  const open = picking !== null || menu !== null;
+  useEffect(() => {
+    if (!open) return;
+    const press = (e: PointerEvent) => {
+      if (root.current?.contains(e.target as Node)) return;
+      setMenu(null);
+      closePickerRef.current(true);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setMenu(null);
+      closePickerRef.current(false);
+    };
+    window.addEventListener("pointerdown", press, true);
+    window.addEventListener("keydown", key, true);
+    return () => {
+      window.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("keydown", key, true);
+    };
+  }, [open]);
+  // The field going away (another tool, the Annotation deselected) keeps what the picker did.
+  useEffect(() => () => closePickerRef.current(true), []);
+
+  // The menu stays inside the window.
+  const menuRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = menuRef.current;
+    if (!element || !menu) return;
+    const box = element.getBoundingClientRect();
+    if (box.bottom > window.innerHeight) element.style.top = `${Math.max(4, window.innerHeight - box.height - 4)}px`;
+  }, [menu]);
+
+  const order = (() => {
+    if (!drag) return saved;
+    const from = saved.findIndex((c) => c.id === drag.id);
+    if (from < 0) return saved;
+    const next = saved.slice();
+    const [moved] = next.splice(from, 1);
+    next.splice(drag.to, 0, moved!);
+    return next;
+  })();
+  const menuColor = menu ? saved.find((c) => c.id === menu.id) : undefined;
+
   return (
-    <div className="color-field">
+    <div className="color-field" ref={root}>
       <div className="swatches" role="group" aria-label={label}>
-        {palette &&
-          PALETTE.map((swatch) => (
-            <button
-              key={swatch}
-              type="button"
-              className="swatch"
-              style={{ background: swatch }}
-              aria-label={`${swatchLabel} ${swatch}`}
-              aria-pressed={!mixed && color.toLowerCase() === swatch}
-              onClick={() => onPick(swatch)}
-            />
-          ))}
-        <input
-          type="color"
-          className="custom-color"
-          aria-label={`Custom ${label.toLowerCase()}`}
-          value={color}
-          onChange={(e) => onPick(e.target.value)}
-        />
-        <input
-          type="text"
-          className={invalid ? "hex-input invalid" : "hex-input"}
-          aria-label={`${label} hex`}
-          aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? errorId : undefined}
-          spellCheck={false}
-          autoComplete="off"
-          maxLength={32}
-          placeholder={mixed ? "mixed" : undefined}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
+        {order.map((saved, index) => (
+          <button
+            key={saved.id}
+            type="button"
+            className={drag?.id === saved.id ? "swatch dragging" : "swatch"}
+            style={{ background: saved.color }}
+            aria-label={`${swatchLabel} ${saved.color}`}
+            aria-pressed={!mixed && current === saved.color}
+            title={`${saved.color}: right-click for more, drag to reorder`}
+            data-slot={index}
+            onPointerDown={(e) => pressCircle(e, saved.id, index)}
+            onClick={() => {
+              if (!dragEnded.current) onPick(saved.color);
+            }}
+            onContextMenu={(e) => {
               e.preventDefault();
-              apply(draft);
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              setDraft(shown);
-            }
-          }}
-          onPaste={(e) => {
-            if (apply(e.clipboardData.getData("text"))) e.preventDefault();
-          }}
-          onBlur={() => {
-            if (!apply(draft)) setDraft(shown);
-          }}
-        />
+              closePicker(true);
+              setMenu({ id: saved.id, x: e.clientX + MENU_WIDTH > window.innerWidth ? Math.max(4, e.clientX - MENU_WIDTH) : e.clientX, y: e.clientY });
+            }}
+          />
+        ))}
+        {!isSaved && !mixed && (
+          <button
+            type="button"
+            className="swatch add-color"
+            style={{ background: current, color: contrastInk(current) }}
+            aria-label={`Save ${label.toLowerCase()} ${current}`}
+            title={`Save ${current} as a color`}
+            onClick={() => access.store.add(current)}
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M7 1v12M1 7h12" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
       </div>
-      {invalid && (
-        <div id={errorId} className="hex-error" role="alert">
-          Use #RGB or #RRGGBB
+      <button
+        ref={bar}
+        type="button"
+        className={mixed ? "selected-color mixed" : "selected-color"}
+        style={mixed ? undefined : { background: current }}
+        aria-label={`${label}: ${mixed ? "mixed" : current}`}
+        aria-expanded={picking !== null}
+        aria-haspopup="dialog"
+        title="Selected color: click to change it"
+        onClick={() => (picking ? closePicker(true) : openPicker())}
+      >
+        {mixed && "mixed"}
+      </button>
+      {picking && (
+        <ColorPicker
+          color={current}
+          position={picking.position}
+          onChange={(next) => onPick(next)}
+          onCancel={() => closePicker(false)}
+          pickScreenColor={access.pickScreenColor}
+        />
+      )}
+      {menu && menuColor && (
+        <div className="context-menu color-menu" role="menu" aria-label={`Saved color ${menuColor.color}`} ref={menuRef} style={{ position: "fixed", left: menu.x, top: menu.y }} onContextMenu={(e) => e.preventDefault()}>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={mixed || menuColor.color === current}
+            onClick={() => {
+              access.change({ op: "set", id: menuColor.id, color: current });
+              setMenu(null);
+            }}
+          >
+            Replace with selected color
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              access.change({ op: "remove", id: menuColor.id });
+              setMenu(null);
+            }}
+          >
+            Delete
+          </button>
         </div>
       )}
     </div>

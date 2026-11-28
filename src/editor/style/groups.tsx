@@ -11,7 +11,7 @@ import {
   MIN_STRENGTH,
   MIN_STROKE_WIDTH, type GroupId, type PropertyGroups } from "../../core/propertyGroups";
 import type { RunFont, SelectionFont } from "../../core/annotations/runs";
-import { ColorField, PALETTE } from "./ColorField";
+import { ColorField } from "./ColorField";
 import { FontEditor, TextOutlineEditor } from "./textGroups";
 
 /** The Font group while characters are selected in a Text or Callout being typed in: what they look like, and how to restyle them. */
@@ -35,7 +35,6 @@ export interface GroupEditor<K extends GroupId> {
   Editor: ComponentType<GroupEditorProps<K>>;
 }
 
-export { PALETTE };
 export const THICKNESS_PRESETS = [2, 4, 8] as const;
 
 function StrokeEditor({ value, onChange, thicknessPresets = THICKNESS_PRESETS }: GroupEditorProps<"stroke">) {

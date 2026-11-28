@@ -367,8 +367,13 @@ describe("an image is a normal Annotation", () => {
     expect(images(kit)[0]!.border.width).toBe(30);
     fireEvent.change(within(border).getByLabelText("Border width"), { target: { value: "31" } });
     expect(images(kit)[0]!.border.width).toBe(30); // out of range: not applied
-    fireEvent.change(within(border).getByLabelText("Border color hex"), { target: { value: "#2563eb" } });
-    fireEvent.blur(within(border).getByLabelText("Border color hex"));
+    fireEvent.click(within(border).getByRole("button", { name: /^Border color: / }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Hex" }), { target: { value: "#2563eb" } });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Hex" }), { key: "Escape" }); // Escape puts it back...
+    expect(images(kit)[0]!.border.color).not.toBe("#2563eb");
+    fireEvent.click(within(border).getByRole("button", { name: /^Border color: / }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Hex" }), { target: { value: "#2563eb" } });
+    fireEvent.pointerDown(screen.getByRole("heading", { name: "Style" })); // ...a press outside keeps it
     expect(images(kit)[0]!.border.color).toBe("#2563eb");
 
     const opacity = screen.getByRole("region", { name: "Opacity" });

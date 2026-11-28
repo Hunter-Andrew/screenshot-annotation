@@ -8,6 +8,7 @@ import { LaunchAtSignIn } from "./LaunchAtSignIn";
 import { ImageSettingsSection } from "./ImageSettingsSection";
 import { LibraryFolder } from "./LibraryFolder";
 import { MagnifierSetting } from "./MagnifierSetting";
+import { ResetColors } from "./ResetColors";
 import { ResetToolStyles } from "./ResetToolStyles";
 import { PrintScreenNotice } from "./PrintScreenNotice";
 
@@ -50,6 +51,7 @@ export function Settings({ bridge }: { bridge: PlatformBridge }) {
       <LaunchAtSignIn bridge={bridge} />
       <LibraryFolder bridge={bridge} />
       <ResetToolStyles bridge={bridge} />
+      <ResetColors bridge={bridge} />
       <section aria-labelledby="about-heading">
         <h2 id="about-heading" style={{ fontSize: 15 }}>
           About

@@ -115,6 +115,10 @@ pub struct Settings {
     /// editor owns the shape (and validates it on read), so a new tool or group needs no change here.
     #[serde(deserialize_with = "object_or_empty")]
     pub tool_styles: serde_json::Map<String, serde_json::Value>,
+    /// The user's saved colors (lower-case `#rrggbb`), shared by every color control. `None`: never
+    /// changed, so the defaults (`DEFAULT_SAVED_COLORS`); not written then. Bad entries are dropped on read.
+    #[serde(deserialize_with = "saved_colors_or_default", skip_serializing_if = "Option::is_none")]
+    pub saved_colors: Option<Vec<String>>,
     /// Keyboard shortcut overrides, action id to key (ticket 47). Only what the user changed; the
     /// platform does not look inside: the registry in the front end owns the ids and validates on read.
     #[serde(deserialize_with = "object_or_empty")]
@@ -174,6 +178,9 @@ pub const DEFAULT_CHECKERBOARD: &str = "light";
 pub const LASER_POINTER_SIZES: [&str; 3] = ["small", "medium", "large"];
 pub const DEFAULT_LASER_POINTER_SIZE: &str = "medium";
 pub const DEFAULT_LASER_POINTER_COLOR: &str = "#e02424";
+/// The saved colors of a fresh install and of Reset colors; the same list as `DEFAULT_SAVED_COLORS` in
+/// src/shared/savedColors.ts (checked by rustParity.test.ts).
+pub const DEFAULT_SAVED_COLORS: [&str; 8] = ["#e02424", "#f97316", "#ffff00", "#16a34a", "#2563eb", "#9333ea", "#111827", "#ffffff"];
 
 /// An inclusive range of whole numbers a numeric setting may take.
 #[derive(Debug, Clone, Copy)]
@@ -334,6 +341,19 @@ fn outside_darkness_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result
     tenths_in(d, OUTSIDE_DARKNESS)
 }
 
+/// The `#RRGGBB` strings of a stored list, lower-cased, in order; anything else is dropped. Not a list: the defaults.
+fn saved_colors_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<String>>, D::Error> {
+    Ok(match serde_json::Value::deserialize(d)? {
+        serde_json::Value::Array(items) => Some(clean_saved_colors(items.iter().filter_map(|v| v.as_str()))),
+        _ => None,
+    })
+}
+
+/// Keeps the valid `#RRGGBB` colors, lower-cased, in order (duplicates allowed).
+pub fn clean_saved_colors<'a>(colors: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    colors.into_iter().filter(|c| is_hex_color(c)).map(|c| c.to_ascii_lowercase()).collect()
+}
+
 /// A stored `#RRGGBB` laser pointer colour is kept (lower-cased); anything else is red.
 fn laser_pointer_color_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     Ok(match serde_json::Value::deserialize(d)? {
@@ -440,6 +460,7 @@ impl Default for Settings {
             print_screen_notice_dismissed: false,
             magnifier: true,
             tool_styles: serde_json::Map::new(),
+            saved_colors: None,
             shortcuts: serde_json::Map::new(),
             launch_at_sign_in: true,
             tray_notice_shown: false,
@@ -710,6 +731,26 @@ pub fn set_tool_column_collapsed(dir: &Path, settings: &mut Settings, collapsed:
 /// Forgets every sticky tool style (and the per-tool choices stored beside them) and tries to save.
 pub fn reset_tool_styles(dir: &Path, settings: &mut Settings) -> io::Result<()> {
     settings.tool_styles = serde_json::Map::new();
+    save(dir, settings)
+}
+
+impl Settings {
+    /// The saved colors: the stored list, or the defaults when it was never changed.
+    pub fn saved_colors(&self) -> Vec<String> {
+        self.saved_colors.clone().unwrap_or_else(|| DEFAULT_SAVED_COLORS.iter().map(|c| c.to_string()).collect())
+    }
+}
+
+/// Replaces the saved colors (invalid entries dropped) and then tries to save; like `set_tool_styles`, the
+/// in-memory value changes even when the write fails.
+pub fn set_saved_colors(dir: &Path, settings: &mut Settings, colors: &[String]) -> io::Result<()> {
+    settings.saved_colors = Some(clean_saved_colors(colors.iter().map(String::as_str)));
+    save(dir, settings)
+}
+
+/// Settings > Reset colors: back to the defaults (the stored list is removed).
+pub fn reset_saved_colors(dir: &Path, settings: &mut Settings) -> io::Result<()> {
+    settings.saved_colors = None;
     save(dir, settings)
 }
 
@@ -1043,6 +1084,30 @@ mod tests {
         assert!(set_launch_at_sign_in(&blocker, &mut s, false).is_err());
         assert!(!s.launch_at_sign_in);
         fs::remove_file(&blocker).unwrap();
+    }
+
+    #[test]
+    fn saved_colors_default_until_set_and_survive_a_restart() {
+        let dir = temp_dir("saved-colors");
+        let mut s = Settings::default();
+        assert_eq!(s.saved_colors(), DEFAULT_SAVED_COLORS.to_vec());
+        set_saved_colors(&dir, &mut s, &["#AABBCC".into(), "red".into(), "#123456".into(), "#123456".into()]).unwrap();
+        assert_eq!(load(&dir).saved_colors(), vec!["#aabbcc", "#123456", "#123456"]);
+        set_saved_colors(&dir, &mut s, &[]).unwrap();
+        assert!(load(&dir).saved_colors().is_empty());
+        reset_saved_colors(&dir, &mut s).unwrap();
+        assert_eq!(load(&dir).saved_colors(), DEFAULT_SAVED_COLORS.to_vec());
+        assert!(!fs::read_to_string(dir.join(FILE_NAME)).unwrap().contains("savedColors"));
+    }
+
+    #[test]
+    fn saved_colors_read_drops_bad_entries_and_a_non_list_is_the_default() {
+        let dir = temp_dir("saved-colors-bad");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(FILE_NAME), r##"{"savedColors":["#ABC123",5,"#zzz",null,"#000000"]}"##).unwrap();
+        assert_eq!(load(&dir).saved_colors(), vec!["#abc123", "#000000"]);
+        fs::write(dir.join(FILE_NAME), r#"{"savedColors":"nope"}"#).unwrap();
+        assert_eq!(load(&dir).saved_colors(), DEFAULT_SAVED_COLORS.to_vec());
     }
 
     #[test]

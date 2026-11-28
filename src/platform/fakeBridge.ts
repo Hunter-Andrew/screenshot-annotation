@@ -1,4 +1,5 @@
 import { encodeRgbaPng, readSize } from "../core/png";
+import { cleanSavedColors, DEFAULT_SAVED_COLORS } from "../shared/savedColors";
 import { BLANK_HEIGHT, BLANK_WIDTH, CANVAS_MARGIN, CROP_MARGIN, DEFAULT_IMAGE_SETTINGS, type ImageSettings, inRange, isDarkBackground, OUTSIDE_DARKNESS, sanitizeImageSettings, TEXT_MIN_WIDTH, TEXT_MAX_HEIGHT_RATIO } from "../shared/imageSettings";
 import { DEFAULT_TOOL, type DrawingTool } from "../drawing/drawingState";
 import { drawingHighlighterOpacityPercent } from "../drawing/drawingStyles";
@@ -12,6 +13,7 @@ import {
   type LibraryFile,
   type LibraryItem,
   type OverlayOutcome,
+  type OverlayPurpose,
   type OverlayRect,
   type PlatformBridge,
   type LaserPointerSettings,
@@ -74,8 +76,14 @@ export interface FakeBridge extends PlatformBridge {
   readonly libraryFolderOpened: number;
   /** How many times the tool styles were reset. */
   readonly toolStylesResets: number;
+  /** The Saved colors as stored now. */
+  readonly savedColors: string[];
   /** Start or end a capture on the overlay pages: an attempt number, or null for idle. */
   setOverlayAttempt(attempt: number | null): void;
+  /** What the next eyedropper (`pickScreenColor`) answers: a color as if clicked, or null as if Esc (the default). */
+  answerEyedropper(color: string | null): void;
+  /** How many times the editor opened the eyedropper. */
+  readonly eyedropperRequests: number;
   /** How many times the editor asked to open Settings (the gear button). */
   readonly settingsOpened: number;
   /** The next Save as PNG… behaves as if the user cancelled the dialog. */
@@ -192,6 +200,8 @@ export function createFakeBridge(
      * window opened for a capture) or null (a pre-warmed window sitting idle and hidden).
      */
     overlayAttempt?: number | null;
+    /** Why the overlay pages are open: a capture (the default) or the eyedropper. */
+    overlayPurpose?: OverlayPurpose;
   } = {},
 ): FakeBridge {
   const memory = new Map<string, string>();
@@ -213,6 +223,8 @@ export function createFakeBridge(
   const overlayOutcomes: OverlayOutcome[] = [];
   const overlayLogs: { message: string; fatal: boolean }[] = [];
   let overlayFrameFailure: string | null = null;
+  let eyedropperAnswer: string | null = null;
+  let eyedropperRequests = 0;
   let overlayAttempt: number | null = options.overlayAttempt === undefined ? 1 : options.overlayAttempt;
   const overlayAttemptHandlers = new Set<(attempt: number | null) => void>();
   const delayedCaptures: number[] = [];
@@ -271,6 +283,11 @@ export function createFakeBridge(
     drawingToolHandlers.forEach((handler) => handler(tool));
   };
   const toolStylesResetHandlers = new Set<() => void>();
+  const savedColorsHandlers = new Set<(colors: string[]) => void>();
+  const readSavedColors = (): string[] => {
+    const raw = store.getItem("fake.savedColors");
+    return raw === null ? [...DEFAULT_SAVED_COLORS] : cleanSavedColors(JSON.parse(raw));
+  };
   const magnifierHandlers = new Set<(enabled: boolean) => void>();
   const shortcutHandlers = new Set<(overrides: Record<string, unknown>) => void>();
   const readShortcuts = () => JSON.parse(store.getItem("fake.shortcuts") ?? "{}") as Record<string, unknown>;
@@ -727,6 +744,19 @@ export function createFakeBridge(
       };
     },
     overlayAttempt: async () => overlayAttempt,
+    overlayPurpose: async () => options.overlayPurpose ?? "capture",
+    pickScreenColor: async () => {
+      eyedropperRequests++;
+      const answer = eyedropperAnswer;
+      eyedropperAnswer = null;
+      return answer;
+    },
+    answerEyedropper: (color) => {
+      eyedropperAnswer = color;
+    },
+    get eyedropperRequests() {
+      return eyedropperRequests;
+    },
     onOverlayAttempt: async (handler) => {
       overlayAttemptHandlers.add(handler);
       return () => {
@@ -879,6 +909,26 @@ export function createFakeBridge(
       return JSON.parse(store.getItem("fake.toolStyles") ?? "{}") as Record<string, unknown>;
     },
     getToolStyles: async () => JSON.parse(store.getItem("fake.toolStyles") ?? "{}"),
+    get savedColors() {
+      return readSavedColors();
+    },
+    getSavedColors: async () => readSavedColors(),
+    setSavedColors: async (colors) => {
+      store.setItem("fake.savedColors", JSON.stringify(cleanSavedColors(colors)));
+      const now = readSavedColors();
+      savedColorsHandlers.forEach((handler) => handler(now));
+    },
+    resetSavedColors: async () => {
+      store.setItem("fake.savedColors", JSON.stringify(DEFAULT_SAVED_COLORS));
+      const now = readSavedColors();
+      savedColorsHandlers.forEach((handler) => handler(now));
+    },
+    onSavedColors: async (handler) => {
+      savedColorsHandlers.add(handler);
+      return () => {
+        savedColorsHandlers.delete(handler);
+      };
+    },
     setToolStyles: async (styles) => {
       store.setItem("fake.toolStyles", JSON.stringify(styles));
     },

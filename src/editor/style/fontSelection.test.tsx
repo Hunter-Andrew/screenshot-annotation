@@ -59,9 +59,7 @@ describe("Font group while characters are selected in a box being typed in", () 
     const size = screen.getByRole("spinbutton", { name: "Font size" });
     expect(size).toHaveValue(null);
     expect(size).toHaveAttribute("placeholder", "mixed");
-    const hex = screen.getByRole("textbox", { name: "Text color hex" });
-    expect(hex).toHaveValue("");
-    expect(hex).toHaveAttribute("placeholder", "mixed");
+    expect(screen.getByRole("button", { name: "Text color: mixed" })).toHaveTextContent("mixed");
     for (const swatch of within(screen.getByRole("region", { name: "Font" })).getAllByRole("button", { name: /^Color #/ })) expect(swatch).toHaveAttribute("aria-pressed", "false");
 
     await userEvent.click(screen.getByRole("button", { name: "Bold" }));
@@ -76,9 +74,10 @@ describe("Font group while characters are selected in a box being typed in", () 
     const { onChange, onSelection } = selecting();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Font size presets" }), "48");
     expect(onSelection).toHaveBeenLastCalledWith({ size: 48 });
-    const hex = screen.getByRole("textbox", { name: "Text color hex" });
+    await userEvent.click(screen.getByRole("button", { name: /^Text color: / }));
+    const hex = screen.getByRole("textbox", { name: "Hex" });
     await userEvent.clear(hex);
-    await userEvent.type(hex, "#00ff00{Enter}");
+    await userEvent.type(hex, "#00ff00");
     expect(onSelection).toHaveBeenLastCalledWith({ color: "#00ff00" });
     expect(onChange).not.toHaveBeenCalled();
   });
