@@ -57,6 +57,10 @@ import { SavedColorsContext, type SavedColorsAccess } from "./style/savedColorsA
 import { createSavedColorsStore, DEFAULT_SAVED_COLORS } from "../shared/savedColors";
 import { useWellView } from "./useWellView";
 import { visibleCaptureArea } from "./view";
+// PROTOTYPE (throwaway): `?collapse=` and `?palette=` variants, see ./prototype.
+import { COLLAPSE_VARIANTS, LayoutToggles, useCollapseVariant } from "./prototype/collapse.prototype";
+import { PALETTE_VARIANTS, ThemeToggle, usePaletteVariant, useProtoTheme } from "./prototype/theme.prototype";
+import { PrototypeSwitcher } from "./prototype/PrototypeSwitcher";
 
 /** An image opened in this session: its edit session (the model), and the persister that keeps its Library file current. */
 interface Entry {
@@ -88,6 +92,9 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   // The image open in the editor. Switching to another saves this one and lets it go; its undo history
   // is stored against its Library file, so opening it again brings the history back.
   const [current, setCurrent] = useState<Entry | null>(null);
+  const protoCollapse = useCollapseVariant(); // PROTOTYPE
+  const protoPalette = usePaletteVariant(); // PROTOTYPE
+  const protoTheme = useProtoTheme(protoPalette); // PROTOTYPE
   const currentRef = useRef(current);
   currentRef.current = current;
   // The Library folder as a live list (the Library Strip and grid), and the thumbnails drawn from it.
@@ -870,8 +877,19 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     return () => window.removeEventListener("keydown", onKey);
   }, [bindings]);
 
+  const toggleTools = () => {
+    const collapsed = !imageSettings.toolColumnCollapsed;
+    setImageSettings((now) => ({ ...now, toolColumnCollapsed: collapsed }));
+    bridge.setToolColumnCollapsed(collapsed).catch(() => {});
+  };
+  const toggleLibrary = () => {
+    const collapsed = !imageSettings.libraryStripCollapsed;
+    setImageSettings((now) => ({ ...now, libraryStripCollapsed: collapsed }));
+    bridge.setLibraryStripCollapsed(collapsed).catch(() => {});
+  };
+
   return (
-    <div className="editor" data-checker={imageSettings.checkerboard}>
+    <div className="editor" data-checker={imageSettings.checkerboard} data-proto-collapse={protoCollapse ?? undefined}>
       {/* The grid covers the editor; the editor stays mounted (its canvas and view survive) but out of reach. */}
       <div className="editor-body" inert={screen === "grid"}>
         <header className="topbar">
@@ -910,15 +928,15 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             <TopBarIcon kind="copy" />
             Copy
           </button>
+          {protoCollapse === "topbar" && (
+            <LayoutToggles toolsCollapsed={imageSettings.toolColumnCollapsed} libraryCollapsed={imageSettings.libraryStripCollapsed} onTools={toggleTools} onLibrary={toggleLibrary} />
+          )}
           <button className="icon" aria-label="Settings" title="Settings" onClick={() => void bridge.openSettings()}>
             ⚙
           </button>
+          {protoPalette !== null && <ThemeToggle theme={protoTheme.theme} onToggle={protoTheme.toggle} />}
         </header>
-        <ToolColumn tools={TOOLS} active={tool} disabled={!image || readOnly} bindings={bindings} onPick={chooseTool} collapsed={imageSettings.toolColumnCollapsed} onToggleCollapsed={() => {
-          const collapsed = !imageSettings.toolColumnCollapsed;
-          setImageSettings((now) => ({ ...now, toolColumnCollapsed: collapsed }));
-          bridge.setToolColumnCollapsed(collapsed).catch(() => {});
-        }} laserPointer={{ on: mode.laserPointerOn, hotkey: laserPointerHotkey, onToggle: toggleLaserPointer }} />
+        <ToolColumn tools={TOOLS} active={tool} disabled={!image || readOnly} bindings={bindings} onPick={chooseTool} collapsed={imageSettings.toolColumnCollapsed} onToggleCollapsed={toggleTools} laserPointer={{ on: mode.laserPointerOn, hotkey: laserPointerHotkey, onToggle: toggleLaserPointer }} />
         <main
           className="well"
           ref={view.wellRef}
@@ -1013,11 +1031,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           onDelete={(i) => void del.deletePaths([i.path])}
           onShowAll={() => setScreen("grid")}
           collapsed={imageSettings.libraryStripCollapsed}
-          onToggleCollapsed={() => {
-            const collapsed = !imageSettings.libraryStripCollapsed;
-            setImageSettings((now) => ({ ...now, libraryStripCollapsed: collapsed }));
-            bridge.setLibraryStripCollapsed(collapsed).catch(() => {});
-          }}
+          onToggleCollapsed={toggleLibrary}
         />
         <footer className="statusbar">
           <span role="status">{status}</span>
@@ -1068,6 +1082,9 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
         />
       )}
       {del.notice && <UndoNotice count={del.notice.count} onUndo={() => void del.undo()} />}
+      {/* PROTOTYPE: variant switchers (dev builds only, and only when their URL param is present). */}
+      <PrototypeSwitcher param="collapse" title="Collapse" variants={COLLAPSE_VARIANTS} keyboard={protoPalette === null} />
+      <PrototypeSwitcher param="palette" title="Light palette" variants={PALETTE_VARIANTS} />
     </div>
   );
 }

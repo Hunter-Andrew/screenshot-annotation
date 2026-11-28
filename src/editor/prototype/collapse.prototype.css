@@ -1,0 +1,158 @@
+/* PROTOTYPE (throwaway): styles for the `?collapse=` variants. Keyed on .editor[data-proto-collapse]. */
+
+/* ---------- rail: the whole inner edge of each panel is the toggle; a grip with a chevron sits in the middle ---------- */
+.editor[data-proto-collapse="rail"] .tools {
+  position: relative;
+  padding-right: 14px;
+}
+.editor[data-proto-collapse="rail"] .library-strip {
+  padding-top: 14px;
+}
+.editor[data-proto-collapse="rail"] .library-strip.collapsed {
+  padding: 0;
+  min-height: 12px;
+}
+.editor .proto-rail {
+  position: absolute;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+.editor .proto-rail:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--fg);
+}
+.editor .proto-rail-tools {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 10px;
+  cursor: w-resize;
+}
+.editor .proto-rail-library {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 10px;
+  cursor: s-resize;
+}
+.editor .library-strip.collapsed .proto-rail-library {
+  height: 12px;
+  cursor: n-resize;
+}
+.editor .proto-rail-grip {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--line);
+  transition: background 0.12s;
+}
+.proto-rail-tools .proto-rail-grip {
+  width: 8px;
+  height: 40px;
+}
+.proto-rail-library .proto-rail-grip {
+  width: 40px;
+  height: 8px;
+}
+.proto-rail .proto-rail-grip svg {
+  width: 8px;
+  height: 8px;
+}
+.editor .proto-rail:hover .proto-rail-grip {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* ---------- header: a small labelled header on each panel; the button is a panel-layout icon ---------- */
+.proto-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.proto-head-tools {
+  padding: 0 0 4px 4px;
+}
+.tools[data-collapsed="true"] .proto-head-tools {
+  justify-content: center;
+  padding-left: 0;
+}
+.tools[data-collapsed="true"] .proto-head-label {
+  display: none;
+}
+.editor .proto-head-btn,
+.editor .proto-layout-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.editor .proto-head-btn:hover,
+.editor .proto-layout-btn:hover {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--fg);
+}
+.proto-panel-fill {
+  color: var(--accent-text);
+}
+/* The Library header stands as a column at the strip's left; collapsed, the strip is just that header in a row. */
+.editor[data-proto-collapse="header"] .library-strip {
+  padding-left: 8px;
+}
+.proto-head-library {
+  flex-direction: column-reverse;
+  justify-content: center;
+  align-self: center;
+  gap: 2px;
+  writing-mode: horizontal-tb;
+}
+.library-strip.collapsed .proto-head-library {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 2px 0;
+}
+.editor[data-proto-collapse="header"] .library-strip.collapsed {
+  min-height: 0;
+}
+.proto-head-count {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* ---------- topbar: no affordance in the panels at all; two layout toggles beside Settings ---------- */
+.proto-layout {
+  display: inline-flex;
+  gap: 2px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+.editor .proto-layout-btn[aria-pressed="true"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--fg);
+}
+.editor .proto-layout-btn[aria-pressed="true"]:hover {
+  background: var(--bg);
+  border-color: var(--line);
+}
+.editor[data-proto-collapse="topbar"] .library-strip.collapsed {
+  display: none;
+}

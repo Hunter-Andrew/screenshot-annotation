@@ -1,4 +1,5 @@
 import { ImageCard } from "./ImageCard";
+import { PanelToggle, useCollapseVariant } from "../editor/prototype/collapse.prototype"; // PROTOTYPE
 import type { LibraryImage } from "./libraryModel";
 import type { ThumbnailLoader } from "./thumbnails";
 
@@ -21,9 +22,12 @@ interface Props {
 /** The Library Strip: thumbnails along the bottom of the editor, newest on the left, then "All Captures (N)". */
 export function LibraryStrip({ images, loaded, loader, currentPath, selected, onClick, onCopy, onDelete, onShowAll, collapsed = false, onToggleCollapsed }: Props) {
   const label = collapsed ? "Expand Library Strip" : "Collapse Library Strip";
+  const proto = useCollapseVariant(); // PROTOTYPE: `?collapse=` swaps the toggle below
   return (
     <section className={collapsed ? "library-strip collapsed" : "library-strip"} aria-label="Library Strip" data-collapsed={collapsed}>
-      {onToggleCollapsed && (
+      {proto && proto !== "now" ? (
+        onToggleCollapsed && <PanelToggle variant={proto} panel="library" collapsed={collapsed} onToggle={onToggleCollapsed} count={images.length} />
+      ) : onToggleCollapsed && (
         <button type="button" className="strip-chevron" aria-label={label} title={label} aria-expanded={!collapsed} onClick={onToggleCollapsed}>
           {collapsed ? "▴" : "▾"}
         </button>

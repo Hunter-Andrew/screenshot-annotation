@@ -2,6 +2,7 @@ import { type Bindings, keyLabel } from "../shared/shortcutRegistry";
 import { formatCombo } from "../settings/hotkey";
 import { ToolIcon } from "./toolIcons";
 import type { Tool } from "./tools";
+import { PanelToggle, useCollapseVariant } from "./prototype/collapse.prototype"; // PROTOTYPE
 
 interface Props {
   tools: readonly Tool[];
@@ -28,9 +29,12 @@ export function ToolColumn({
   onToggleCollapsed,
 }: Props) {
   const toggleLabel = collapsed ? "Expand Tools" : "Collapse Tools";
+  const proto = useCollapseVariant(); // PROTOTYPE: `?collapse=` swaps the toggle below
   return (
     <nav className="tools" aria-label="Tools" data-collapsed={collapsed}>
-      {onToggleCollapsed ? (
+      {proto && proto !== "now" ? (
+        onToggleCollapsed ? <PanelToggle variant={proto} panel="tools" collapsed={collapsed} onToggle={onToggleCollapsed} /> : null
+      ) : onToggleCollapsed ? (
         <button type="button" className="tools-chevron" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} onClick={onToggleCollapsed}>
           {collapsed ? "▸" : "◂"}
         </button>
