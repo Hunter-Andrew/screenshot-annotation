@@ -335,6 +335,19 @@ export interface PlatformBridge {
   setToolStyles(styles: Record<string, unknown>): Promise<void>;
 
   /**
+   * The Saved colors (lower-case `#rrggbb`, in order), shared by every color control and stored in
+   * settings.json: the defaults (`DEFAULT_SAVED_COLORS`) until the user changes them. Callers still
+   * validate what they read (`cleanSavedColors`).
+   */
+  getSavedColors(): Promise<string[]>;
+  /** Replace the Saved colors (invalid entries dropped); every window is told through `onSavedColors`, this one too. */
+  setSavedColors(colors: string[]): Promise<void>;
+  /** Settings > Reset colors: back to the defaults; every window is told through `onSavedColors`. */
+  resetSavedColors(): Promise<void>;
+  /** The Saved colors changed (from any window); delivers the new list. Returns an unsubscribe function. */
+  onSavedColors(handler: (colors: string[]) => void): Promise<() => void>;
+
+  /**
    * The user's changed keyboard shortcuts, action id to key spec ("N", "Ctrl+Shift+K"), stored in
    * settings.json. Overrides only; opaque to the platform, the registry code validates what it reads.
    */

@@ -37,8 +37,6 @@ import { useLibrary } from "../library/useLibrary";
 import { capturedAtFromPath, formatStamp } from "../shared/stamp";
 import { formatCombo } from "../settings/hotkey";
 import "./editor.css";
-import "./style/ColorPalette.prototype.css"; // PROTOTYPE
-import { ColorVariantSwitcher } from "./style/ColorPalette.prototype"; // PROTOTYPE
 import { createPersister, type Persister } from "./persister";
 import { createHistoryStore } from "./historyStore";
 import { imageOnClipboard, pictureAsPng, readClipboardImage } from "./clipboardImage";
@@ -455,8 +453,9 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   const restyle = <K extends GroupId>(group: K, value: PropertyGroups[K]) => {
     const type = styledKind?.type;
     if (!type) return;
-    // A pasted image has no sticky style: every paste starts plain (ticket 38).
-    if (!styledKind.pasted) {
+    // A change sticks to the tool only when no Annotation is selected: restyling a selected Annotation changes only it
+    // (custom-colors spec item 14). A pasted image has no sticky style either: every paste starts plain (ticket 38).
+    if (!selected && !styledKind.pasted) {
       setToolStyles((all) => ({ ...all, [type]: { ...all[type], [group]: value } }));
       stickyStyles.remember(type, { ...toolStyles[type], [group]: value });
     }
@@ -830,7 +829,6 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
 
   return (
     <div className="editor" data-checker={imageSettings.checkerboard}>
-      {new URLSearchParams(location.search).has("colorVariant") && <ColorVariantSwitcher />}
       {/* The grid covers the editor; the editor stays mounted (its canvas and view survive) but out of reach. */}
       <div className="editor-body" inert={screen === "grid"}>
         <header className="topbar">

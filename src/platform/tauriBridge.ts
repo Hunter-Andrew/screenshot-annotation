@@ -213,6 +213,10 @@ export function createTauriBridge(): PlatformBridge {
     onImageSettings: (handler) => listen<unknown>("image-settings", (event) => handler(sanitizeImageSettings(event.payload))),
     getToolStyles: () => invoke<Record<string, unknown>>("get_tool_styles"),
     setToolStyles: (styles) => invoke<void>("set_tool_styles", { styles }),
+    getSavedColors: () => invoke<string[]>("get_saved_colors"),
+    setSavedColors: (colors) => invoke<void>("set_saved_colors", { colors }),
+    resetSavedColors: () => invoke<void>("reset_saved_colors"),
+    onSavedColors: (handler) => listen<string[]>("saved-colors", (event) => handler(event.payload ?? [])),
     getShortcutOverrides: () => invoke<Record<string, unknown>>("get_shortcut_overrides"),
     setShortcutOverrides: (overrides) => invoke<void>("set_shortcut_overrides", { overrides }),
     onShortcutOverrides: (handler) =>

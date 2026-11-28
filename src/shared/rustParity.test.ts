@@ -10,6 +10,7 @@ import { CAPTURE_DELAYS } from "../platform/bridge";
 import { CANVAS_MARGIN, CHECKERBOARD_THEMES, CROP_MARGIN, DEFAULT_DARK_BACKGROUND, DEFAULT_IMAGE_SETTINGS, BLANK_HEIGHT, BLANK_WIDTH, OUTSIDE_DARKNESS, TEXT_MIN_WIDTH, TEXT_MAX_HEIGHT_RATIO } from "./imageSettings";
 import { COUNTDOWN_HASH, DRAWING_HASH_PREFIX, DRAWING_TOOLBAR_HASH, DRAWING_TOOLBAR_SIZE, OVERLAY_HASH_PREFIX, LASER_POINTER_HASH, RELEASES_URL, SETTINGS_HASH } from "./constants";
 import { DEFAULT_LASER_POINTER_SETTINGS, LASER_POINTER_SIZES } from "../platform/bridge";
+import { DEFAULT_SAVED_COLORS } from "./savedColors";
 import { DRAWING_HIGHLIGHTER_OPACITY } from "../drawing/drawingStyles";
 import { LASER_POINTER_WINDOW_SIZE } from "../laserPointer/laserPointerStyle";
 import { DRAWING_TOOLS } from "../drawing/drawingState";
@@ -288,5 +289,10 @@ describe("TS/Rust shared constants", () => {
     }
     expect(drawing).toContain('pub const TOOL_EVENT: &str = "drawing-tool";');
     expect(tauriBridge).toContain('listen<string>("drawing-tool"');
+  });
+
+  it("settings.rs starts with the same Saved colors as the editor", () => {
+    const match = rust("settings.rs").match(/pub const DEFAULT_SAVED_COLORS: \[&str; \d+\] = \[([^\]]*)\];/);
+    expect([...(match?.[1] ?? "").matchAll(/"(#[0-9a-f]{6})"/g)].map((m) => m[1])).toEqual(DEFAULT_SAVED_COLORS);
   });
 });
