@@ -3,6 +3,8 @@
 //   dark:  green = important actions (top bar); purple = selections (style-panel toggles too) and checkboxes/sliders.
 //   light: the two swap: purple = important actions; pale mint = selections; checkboxes/sliders stay purple.
 // Variants on the existing editor route via `?roles=`; flip the theme with the sun/moon button.
+// Round 3: Andrew took `swap` (with Fit staying green in dark) and wants the purple buttons restyled: translucent in
+// dark (`?dark=`, the Style panel toggles), glassier with a fade to white in light (`?light=`, the top-bar actions).
 import { useEffect, useState } from "react";
 import { useVariant } from "./useVariant";
 import type { VariantInfo } from "./PrototypeSwitcher";
@@ -14,6 +16,18 @@ export const ROLE_VARIANTS: VariantInfo[] = [
   { key: "swap-lib", name: "…and Library selection is a selection too" },
 ];
 
+export const DARK_BUTTON_VARIANTS: VariantInfo[] = [
+  { key: "tint", name: "Tool Tint (match the selected tool)" },
+  { key: "glow", name: "Glow Glass (see-through + inner glow)" },
+  { key: "bar", name: "Accent Bar (tint + purple underline)" },
+];
+
+export const LIGHT_BUTTON_VARIANTS: VariantInfo[] = [
+  { key: "frosted", name: "Frosted (white to lilac, purple text)" },
+  { key: "aqua", name: "Aqua Gloss (glossy top half)" },
+  { key: "fade", name: "Lilac Fade (purple to white, dark text)" },
+];
+
 type Theme = "light" | "dark";
 
 export function useRolesVariant() {
@@ -22,6 +36,8 @@ export function useRolesVariant() {
 
 /** Applies the theme and palette to <html> so theme.css's variables (and the prototype overrides) follow. */
 export function useProtoTheme(palette: string | null) {
+  const darkBtn = useVariant("dark");
+  const lightBtn = useVariant("light");
   const [theme, setTheme] = useState<Theme>(() => (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   useEffect(() => {
     const root = document.documentElement;
@@ -32,7 +48,9 @@ export function useProtoTheme(palette: string | null) {
     }
     root.dataset.theme = theme;
     root.dataset.roles = palette;
-  }, [theme, palette]);
+    root.dataset.darkBtn = darkBtn ?? "";
+    root.dataset.lightBtn = lightBtn ?? "";
+  }, [theme, palette, darkBtn, lightBtn]);
   return { theme, toggle: () => setTheme((t) => (t === "dark" ? "light" : "dark")) };
 }
 

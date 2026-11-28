@@ -59,7 +59,7 @@ import { useWellView } from "./useWellView";
 import { visibleCaptureArea } from "./view";
 // PROTOTYPE (throwaway): `?collapse=` and `?roles=` variants, see ./prototype.
 import { COLLAPSE_VARIANTS, LayoutToggles, useCollapseVariant } from "./prototype/collapse.prototype";
-import { ROLE_VARIANTS, ThemeToggle, useRolesVariant, useProtoTheme } from "./prototype/theme.prototype";
+import { DARK_BUTTON_VARIANTS, LIGHT_BUTTON_VARIANTS, ThemeToggle, useRolesVariant, useProtoTheme } from "./prototype/theme.prototype";
 import { PrototypeSwitcher } from "./prototype/PrototypeSwitcher";
 
 /** An image opened in this session: its edit session (the model), and the persister that keeps its Library file current. */
@@ -1083,8 +1083,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       )}
       {del.notice && <UndoNotice count={del.notice.count} onUndo={() => void del.undo()} />}
       {/* PROTOTYPE: variant switchers (dev builds only, and only when their URL param is present). */}
-      <PrototypeSwitcher param="collapse" title="Collapse" variants={COLLAPSE_VARIANTS} keyboard={protoPalette === null} />
-      <PrototypeSwitcher param="roles" title="Colour roles" variants={ROLE_VARIANTS} />
+      {/* Round 3: only the switcher for the theme on screen shows (collapse and roles are decided: header + swap). */}
+      {protoPalette === null && <PrototypeSwitcher param="collapse" title="Collapse" variants={COLLAPSE_VARIANTS} />}
+      {protoPalette !== null && protoTheme.theme === "dark" && <PrototypeSwitcher param="dark" title="Dark toggles" variants={DARK_BUTTON_VARIANTS} />}
+      {protoPalette !== null && protoTheme.theme === "light" && <PrototypeSwitcher param="light" title="Light buttons" variants={LIGHT_BUTTON_VARIANTS} />}
     </div>
   );
 }
