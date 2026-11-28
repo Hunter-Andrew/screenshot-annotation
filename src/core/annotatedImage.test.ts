@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type AnnotatedImage,
+  createBlank,
   createFromCapture,
   decodeLibraryPng,
   encodeLibraryPng,
@@ -10,7 +11,7 @@ import {
 } from "./annotatedImage";
 import { type ArrowAnnotation } from "./annotation";
 import { applyEdit } from "./editSession";
-import { encodeRgbaPng, insertChunk } from "./png";
+import { encodeRgbaPng, insertChunk, readSize } from "./png";
 import { decodePixels, hasChunk } from "./testing";
 
 // 2x2: red, green / blue, translucent grey
@@ -133,5 +134,30 @@ describe("Annotated Image with Annotations", () => {
     await exportPng(createFromCapture(capturePng()), counting);
 
     expect(calls).toBe(0);
+  });
+});
+
+describe("a blank canvas (no screenshot)", () => {
+  it("is an Annotated Image flagged blank, of the asked size, with the Background stored", async () => {
+    const image = await createBlank({ width: 40, height: 30, background: "white", showOutside: false });
+
+    expect(image.model).toMatchObject({ blank: true, background: "white", showOutside: false, annotations: [], crop: null });
+    expect(readSize(image.capture)).toEqual({ width: 40, height: 30 });
+    expect(decodePixels(image.capture).rgba.every((v) => v === 0)).toBe(true);
+  });
+
+  it("keeps the blank flag through a Library PNG", async () => {
+    const image = await createBlank({ width: 4, height: 4, background: "dark" });
+    const decoded = decodeLibraryPng(await encodeLibraryPng(image, async () => finishedPng()));
+
+    expect(decoded.model.blank).toBe(true);
+    expect(decoded.model.background).toBe("dark");
+  });
+
+  it("is never exported as its bare transparent bitmap: the Background needs the renderer", async () => {
+    const image = await createBlank({ width: 4, height: 4, background: "white" });
+
+    await expect(exportPng(image)).rejects.toThrow(/renderer/);
+    expect(decodePixels(await exportPng(image, async () => finishedPng())).width).toBe(2);
   });
 });

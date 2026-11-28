@@ -6,6 +6,7 @@ A Windows desktop tool for taking screenshots, marking them up, copying the resu
 
 **Capture**:
 The original screenshot pixels, exactly as taken from the screen. Never altered.
+A **blank canvas** (the "New blank canvas" button, Ctrl+N) is an Annotated Image made without a screenshot: it has no Capture. It is flagged `blank` in its model and holds only a generated transparent bitmap of the Settings' "New blank canvas" size (1920 x 1080 by default), so Crop, Export and the Library work unchanged. Its Background (the Setting's default) colours it, "Copy original image" is off for it, and otherwise it is annotated like any other image.
 _Avoid_: Screenshot (in code/docs), snap, grab
 
 **Annotation**:

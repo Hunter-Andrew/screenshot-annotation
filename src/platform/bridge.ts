@@ -315,6 +315,9 @@ export interface PlatformBridge {
   setTextMaxHeightRatio(ratio: number): Promise<void>;
   /** Store the least width of a Text box when it is placed (0 to 2000 px). */
   setTextMinWidth(pixels: number): Promise<void>;
+  /** The default width / height of a new blank canvas, in pixels (1 to 8192). */
+  setBlankWidth(pixels: number): Promise<void>;
+  setBlankHeight(pixels: number): Promise<void>;
   /** Store whether the Library Strip is collapsed to a thin bar (kept between launches). */
   setLibraryStripCollapsed(collapsed: boolean): Promise<void>;
   /** The image settings changed (from any window); delivers the new values. Returns an unsubscribe function. */

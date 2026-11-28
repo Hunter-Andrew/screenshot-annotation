@@ -70,6 +70,12 @@ export interface AnnotationModel {
    */
   background?: Background;
   /**
+   * True for a blank canvas: an Annotated Image made without a screenshot. Its `capture` is only a transparent bitmap
+   * of the canvas size (so Crop, Export and the Library work unchanged), never a real Capture; the Background fills it.
+   * Additive: no format bump (an older app opens it as a transparent image with its Background).
+   */
+  blank?: boolean;
+  /**
    * Whether the editor shows what lies outside the visible area (cropped-out parts, off-canvas Annotations),
    * dimmed. Absent means true (every file from before this field looks as it did); a new image gets the
    * Settings default stored at creation. Editor-only: never part of an Export.

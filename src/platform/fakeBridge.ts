@@ -1,5 +1,5 @@
 import { encodeRgbaPng, readSize } from "../core/png";
-import { CANVAS_MARGIN, CROP_MARGIN, DEFAULT_IMAGE_SETTINGS, type ImageSettings, inRange, isDarkBackground, OUTSIDE_DARKNESS, sanitizeImageSettings, TEXT_MIN_WIDTH, TEXT_MAX_HEIGHT_RATIO } from "../shared/imageSettings";
+import { BLANK_HEIGHT, BLANK_WIDTH, CANVAS_MARGIN, CROP_MARGIN, DEFAULT_IMAGE_SETTINGS, type ImageSettings, inRange, isDarkBackground, OUTSIDE_DARKNESS, sanitizeImageSettings, TEXT_MIN_WIDTH, TEXT_MAX_HEIGHT_RATIO } from "../shared/imageSettings";
 import { DEFAULT_TOOL, type DrawingTool } from "../drawing/drawingState";
 import { drawingHighlighterOpacityPercent } from "../drawing/drawingStyles";
 import type { DrawingEdit } from "../drawing/toolbarState";
@@ -854,6 +854,14 @@ export function createFakeBridge(
     setTextMinWidth: async (pixels) => {
       if (!inRange(TEXT_MIN_WIDTH, pixels)) throw new Error(`${pixels} is not a text box minimum width`);
       writeImageSettings({ ...readImageSettings(), textMinWidth: pixels });
+    },
+    setBlankWidth: async (pixels) => {
+      if (!inRange(BLANK_WIDTH, pixels)) throw new Error(`${pixels} is not a blank canvas width`);
+      writeImageSettings({ ...readImageSettings(), blankWidth: pixels });
+    },
+    setBlankHeight: async (pixels) => {
+      if (!inRange(BLANK_HEIGHT, pixels)) throw new Error(`${pixels} is not a blank canvas height`);
+      writeImageSettings({ ...readImageSettings(), blankHeight: pixels });
     },
     setShowOutsideDefault: async (show) => {
       writeImageSettings({ ...readImageSettings(), showOutsideDefault: show });

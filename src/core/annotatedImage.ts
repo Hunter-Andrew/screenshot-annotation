@@ -4,6 +4,7 @@
 // `FinishedRenderer` (the browser build supplies src/canvas/renderFinished.ts). Undo/redo: ticket 13.
 import {
   type AnnotationModel,
+  type Background,
   emptyModel,
   FORMAT_VERSION,
   IMAGE_FORMAT_VERSION,
@@ -12,7 +13,7 @@ import {
 import { tailOffToTextBox } from "./annotations/callout";
 import { tidyRuns } from "./annotations/runs";
 import { contentHash } from "./hash";
-import { addChunk, findChunk, findChunks, insertChunk, isPng, removeChunks } from "./png";
+import { addChunk, encodeRgbaPngCompressed, findChunk, findChunks, insertChunk, isPng, removeChunks } from "./png";
 
 /** Private, ancillary, unsafe-to-copy PNG chunk that only this app reads. */
 export const EMBED_CHUNK = "snAP";
@@ -68,6 +69,17 @@ export function createFromCapture(capturePng: Uint8Array, options: { showOutside
 }
 
 /**
+ * A blank canvas: an Annotated Image with no screenshot. Its `capture` is a generated transparent bitmap of
+ * `width` x `height` (never a real Capture; `model.blank` says so) and the Background colours it.
+ */
+export async function createBlank(options: { width: number; height: number; background: Background; showOutside?: boolean }): Promise<AnnotatedImage> {
+  const { width, height, background, showOutside } = options;
+  const capture = await encodeRgbaPngCompressed(width, height, new Uint8Array(width * height * 4));
+  const model = { ...emptyModel(), blank: true, background, ...(showOutside === undefined ? {} : { showOutside }) };
+  return { capture, model };
+}
+
+/**
  * Draws the finished image: the Capture with the Annotations burned in and the Crop applied, as a
  * PNG. Async because it needs a canvas.
  */
@@ -81,7 +93,7 @@ export interface RenderOptions {
 
 /** The finished image as a plain PNG: Annotations rendered, Crop applied. */
 async function renderFinished(image: AnnotatedImage, render?: FinishedRenderer): Promise<Uint8Array> {
-  if (image.model.annotations.length === 0 && image.model.crop === null) {
+  if (image.model.annotations.length === 0 && image.model.crop === null && !image.model.blank) {
     return stripEmbedded(image.capture);
   }
   // Never fall back to the bare Capture: that would leak the unannotated (or unblurred) pixels.

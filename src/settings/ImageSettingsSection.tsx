@@ -15,6 +15,8 @@ import {
   type NumberRange,
   OUTSIDE_DARKNESS,
   TEXT_MIN_WIDTH,
+  BLANK_HEIGHT,
+  BLANK_WIDTH,
   TEXT_MAX_HEIGHT_RATIO,
 } from "../shared/imageSettings";
 
@@ -260,6 +262,20 @@ export function ImageSettingsSection({ bridge }: { bridge: PlatformBridge }) {
         range={TEXT_MIN_WIDTH}
         value={settings?.textMinWidth}
         onCommit={(value) => save({ textMinWidth: value }, () => bridge.setTextMinWidth(value), "setTextMinWidth")}
+      />
+      <NumberSetting
+        label="New blank canvas width (px)"
+        hint="The width of the canvas the New blank canvas button (Ctrl+N) makes. Range:"
+        range={BLANK_WIDTH}
+        value={settings?.blankWidth}
+        onCommit={(value) => save({ blankWidth: value }, () => bridge.setBlankWidth(value), "setBlankWidth")}
+      />
+      <NumberSetting
+        label="New blank canvas height (px)"
+        hint="The height of the canvas the New blank canvas button (Ctrl+N) makes. Range:"
+        range={BLANK_HEIGHT}
+        value={settings?.blankHeight}
+        onCommit={(value) => save({ blankHeight: value }, () => bridge.setBlankHeight(value), "setBlankHeight")}
       />
     </section>
   );

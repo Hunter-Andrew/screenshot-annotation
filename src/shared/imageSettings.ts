@@ -30,6 +30,9 @@ export interface ImageSettings {
   textMaxHeightRatio: number;
   /** The least width (Capture pixels) a Text gets when it is placed: a narrower drag, or a click, widens to it. Placing only; 0 is no minimum. */
   textMinWidth: number;
+  /** The size a new blank canvas starts with, in pixels (each 1 to 8192, the most an image may be on a side). */
+  blankWidth: number;
+  blankHeight: number;
 }
 
 /**
@@ -50,6 +53,9 @@ export const CROP_MARGIN: NumberRange = { min: 0, max: 400, default: 150 };
 export const TEXT_MAX_HEIGHT_RATIO: NumberRange = { min: 0.5, max: 20, default: 2, decimals: 1 };
 /** The least width of a Text when it is placed (the width of a placed Callout until changed). */
 export const TEXT_MIN_WIDTH: NumberRange = { min: 0, max: 2000, default: 240 };
+/** The width and height of a new blank canvas; 8192 is `MAX_AREA_SIDE`. */
+export const BLANK_WIDTH: NumberRange = { min: 1, max: 8192, default: 1920 };
+export const BLANK_HEIGHT: NumberRange = { min: 1, max: 8192, default: 1080 };
 export { DEFAULT_DARK_BACKGROUND };
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 /** True for a `#RRGGBB` string (either case). */
@@ -69,6 +75,8 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   textAutoWiden: true,
   textMaxHeightRatio: TEXT_MAX_HEIGHT_RATIO.default,
   textMinWidth: TEXT_MIN_WIDTH.default,
+  blankWidth: BLANK_WIDTH.default,
+  blankHeight: BLANK_HEIGHT.default,
 };
 
 /** `value` rounded to the decimal places the range keeps (whole numbers when it says none). */
@@ -108,5 +116,7 @@ export function sanitizeImageSettings(raw: unknown): ImageSettings {
     textAutoWiden: typeof value.textAutoWiden === "boolean" ? value.textAutoWiden : DEFAULT_IMAGE_SETTINGS.textAutoWiden,
     textMaxHeightRatio: clampToRange(TEXT_MAX_HEIGHT_RATIO, value.textMaxHeightRatio),
     textMinWidth: clampToRange(TEXT_MIN_WIDTH, value.textMinWidth),
+    blankWidth: clampToRange(BLANK_WIDTH, value.blankWidth),
+    blankHeight: clampToRange(BLANK_HEIGHT, value.blankHeight),
   };
 }
