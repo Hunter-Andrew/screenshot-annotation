@@ -11,6 +11,11 @@ export interface SavedColorsAccess {
   beginPicker(): void;
   /** The picker closed. `cancel`: take back what it did to the image; true when it did something there (then nothing else needs putting back). */
   endPicker(cancel: boolean): boolean;
+  /**
+   * The picker's eyedropper: the platform freezes the screen and answers the clicked pixel's `#rrggbb`, or null
+   * (Esc). Absent: the picker falls back to the webview's own EyeDropper where there is one (a browser).
+   */
+  pickScreenColor?(): Promise<string | null>;
 }
 
 /** A store of its own, in memory only, starting with the defaults. */

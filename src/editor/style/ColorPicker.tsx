@@ -13,6 +13,8 @@ interface Props {
   onCancel(): void;
   /** Where it opens: fixed, in window coordinates (so it can overlap the canvas). */
   position: React.CSSProperties;
+  /** The platform's eyedropper (see `SavedColorsAccess.pickScreenColor`); without it, the webview's EyeDropper if any. */
+  pickScreenColor?: () => Promise<string | null>;
 }
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
@@ -36,7 +38,7 @@ function track(event: React.PointerEvent<HTMLElement>, at: (x: number, y: number
   element.addEventListener("pointerup", up);
 }
 
-export function ColorPicker({ color, onChange, onCancel, position }: Props) {
+export function ColorPicker({ color, onChange, onCancel, position, pickScreenColor }: Props) {
   // Hue and saturation are kept while the color is gray or black, so dragging the brightness to 0 and back keeps the hue.
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(color));
   useEffect(() => {
@@ -53,6 +55,7 @@ export function ColorPicker({ color, onChange, onCancel, position }: Props) {
   const invalid = parseHexColor(draft) === null;
 
   const Dropper = eyeDropper();
+  const pickColor = pickScreenColor ?? (Dropper ? async () => (await new Dropper().open()).sRGBHex : undefined);
   const angle = (hsv.h * Math.PI) / 180;
 
   return (
@@ -116,11 +119,12 @@ export function ColorPicker({ color, onChange, onCancel, position }: Props) {
           type="button"
           className="color-eyedropper"
           aria-label="Eyedropper"
-          title={Dropper ? "Pick a color from anywhere on the screen" : "The eyedropper is not available here"}
-          disabled={!Dropper}
+          title={pickColor ? "Pick a color from anywhere on the screen" : "The eyedropper is not available here"}
+          disabled={!pickColor}
           onClick={async () => {
             try {
-              const picked = parseHexColor((await new Dropper!().open()).sRGBHex);
+              const answer = await pickColor!();
+              const picked = answer === null ? null : parseHexColor(answer);
               if (picked && picked !== color) onChange(picked);
             } catch {
               // Escape in the eyedropper: nothing picked.

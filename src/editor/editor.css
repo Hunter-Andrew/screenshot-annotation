@@ -312,6 +312,7 @@
   margin-bottom: 8px;
 }
 .editor .swatch {
+  touch-action: none;
   width: 24px;
   height: 24px;
   padding: 0;
@@ -322,8 +323,11 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* The circle being dragged sits where it would land (there is no drag image: pointer events, not HTML5 drag and drop). */
 .editor .swatch.dragging {
-  opacity: 0.35;
+  transform: scale(1.2);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  cursor: grabbing;
 }
 /* The + circle: the Selected color, with a white or black plus (set inline) for contrast. */
 .editor .swatch.add-color {

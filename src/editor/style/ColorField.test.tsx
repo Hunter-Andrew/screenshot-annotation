@@ -23,6 +23,7 @@ const hex = () => screen.getByRole("textbox", { name: "Hex" });
 
 afterEach(() => {
   delete (window as { EyeDropper?: unknown }).EyeDropper;
+  delete (document as { elementFromPoint?: unknown }).elementFromPoint;
 });
 
 describe("ColorField: the Saved colors", () => {
@@ -71,14 +72,30 @@ describe("ColorField: the Saved colors", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("drags a circle to another place", () => {
-    const { saved } = setup();
+  it("drags a circle to another place with the pointer (no HTML5 drag and drop: Tauri takes it on Windows), without picking it", () => {
+    const { saved, onPick } = setup();
     const red = screen.getByRole("button", { name: "Color #e02424" });
-    const dataTransfer = { setData: () => {}, effectAllowed: "" };
-    fireEvent.dragStart(red, { dataTransfer });
-    fireEvent.dragOver(screen.getByRole("button", { name: "Color #2563eb" }), { dataTransfer });
-    fireEvent.dragEnd(screen.getByRole("button", { name: "Color #e02424" }), { dataTransfer });
+    const blue = screen.getByRole("button", { name: "Color #2563eb" });
+    expect(red).not.toHaveAttribute("draggable");
+    document.elementFromPoint = () => blue;
+    fireEvent.pointerDown(red, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { clientX: 80, clientY: 10 });
+    expect(screen.getByRole("button", { name: "Color #e02424" })).toHaveClass("dragging");
+    fireEvent.pointerUp(window, { clientX: 80, clientY: 10 });
+    fireEvent.click(screen.getByRole("button", { name: "Color #e02424" }));
     expect(saved().slice(0, 5)).toEqual(["#f97316", "#ffff00", "#16a34a", "#2563eb", "#e02424"]);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("a press that hardly moves is a click, not a drag", () => {
+    const { saved, onPick } = setup();
+    const red = screen.getByRole("button", { name: "Color #e02424" });
+    fireEvent.pointerDown(red, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { clientX: 12, clientY: 11 });
+    fireEvent.pointerUp(window, { clientX: 12, clientY: 11 });
+    fireEvent.click(red);
+    expect(saved()[0]).toBe("#e02424");
+    expect(onPick).toHaveBeenCalledWith("#e02424");
   });
 
   it("works with no Saved colors at all", () => {
@@ -181,7 +198,26 @@ describe("ColorField: the picker", () => {
     expect(seen).not.toHaveBeenCalled();
   });
 
-  it("the eyedropper picks a color where the webview has one, and is off where it has none", async () => {
+  it("the eyedropper asks the platform (the screen is frozen in the capture overlay), not the webview", async () => {
+    const pickScreenColor = vi.fn(async () => "#ABCDEF");
+    const onPick = vi.fn();
+    render(
+      <SavedColorsContext.Provider value={{ ...localSavedColorsAccess(), pickScreenColor }}>
+        <ColorField label="Color" color="#e02424" onPick={onPick} />
+      </SavedColorsContext.Provider>,
+    );
+    await userEvent.click(bar());
+    await act(async () => void (await userEvent.click(screen.getByRole("button", { name: "Eyedropper" }))));
+    expect(pickScreenColor).toHaveBeenCalledTimes(1);
+    expect(onPick).toHaveBeenLastCalledWith("#abcdef");
+
+    pickScreenColor.mockResolvedValueOnce(null as unknown as string); // Esc in the overlay
+    onPick.mockClear();
+    await act(async () => void (await userEvent.click(screen.getByRole("button", { name: "Eyedropper" }))));
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("without the platform's eyedropper: the webview's where it has one, and off where it has none", async () => {
     setup();
     await userEvent.click(bar());
     expect(screen.getByRole("button", { name: "Eyedropper" })).toBeDisabled();

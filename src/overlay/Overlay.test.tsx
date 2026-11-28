@@ -22,9 +22,14 @@ const storedMagnifier = (value?: "0" | "1") => {
   return { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v) };
 };
 
-async function showOverlay(monitor = 1, windows: typeof WINDOWS = [], storage = storedMagnifier("0")) {
+async function showOverlay(
+  monitor = 1,
+  windows: typeof WINDOWS = [],
+  storage = storedMagnifier("0"),
+  overlayPurpose: "capture" | "color" = "capture",
+) {
   Object.assign(window, { innerWidth: 1000, innerHeight: 500 });
-  bridge = createFakeBridge({ overlayFrames: { [monitor]: FRAME }, overlayWindows: { [monitor]: windows }, storage });
+  bridge = createFakeBridge({ overlayFrames: { [monitor]: FRAME }, overlayWindows: { [monitor]: windows }, storage, overlayPurpose });
   render(<Overlay bridge={bridge} monitor={monitor} />);
   const frozen = await screen.findByRole("img", { name: "Frozen screen" });
   fireEvent.load(frozen); // jsdom never decodes images, so announce the decode ourselves
@@ -359,5 +364,24 @@ describe("Overlay pre-warmed (ADR 0003): loaded and hidden until a capture begin
     });
     await show();
     expect(bridge.overlayFrameRequests).toEqual([0]);
+  });
+});
+
+describe("Overlay color mode (the editor's eyedropper)", () => {
+  it("a click picks that pixel, in native pixels; no window or region is chosen", async () => {
+    await showOverlay(1, WINDOWS, storedMagnifier("0"), "color");
+    move(250, 120);
+    expect(screen.queryByTestId("window-highlight")).toBeNull();
+    expect(screen.getByTestId("magnifier")).toBeVisible(); // shown even with the magnifier setting off
+    press(250, 120);
+    release(250, 120);
+    await waitFor(() => expect(bridge.overlayOutcomes).toEqual([{ kind: "color", monitor: 1, x: 500, y: 240 }]));
+  });
+
+  it("Esc picks nothing, and Space takes no monitor", async () => {
+    await showOverlay(1, [], storedMagnifier("0"), "color");
+    fireEvent.keyDown(window, { key: " ", code: "Space" });
+    fireEvent.keyDown(window, { key: "Escape", code: "Escape" });
+    await waitFor(() => expect(bridge.overlayOutcomes).toEqual([{ kind: "cancel" }]));
   });
 });

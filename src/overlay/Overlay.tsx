@@ -9,7 +9,7 @@ import {
   type Point,
   type Rect,
 } from "../capture/selection";
-import type { OverlayFrame, OverlayOutcome, OverlayRect, PlatformBridge } from "../platform/bridge";
+import type { OverlayFrame, OverlayOutcome, OverlayPurpose, OverlayRect, PlatformBridge } from "../platform/bridge";
 
 import { actionForKeyEvent } from "../shared/shortcutRegistry";
 import { useShortcutBindings } from "../shared/useShortcutBindings";
@@ -60,6 +60,10 @@ export function Overlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: 
 
 /**
  * One capture on one monitor: the frozen frame of that monitor stretched over the whole window.
+ *
+ * The editor's eyedropper opens the same overlay for its color (purpose "color"): the frame is not dimmed,
+ * the magnifier always shows with the hex code of the pixel in its middle, a click picks that pixel and
+ * Esc picks nothing. No region, window or monitor is chosen then.
  * Drag to select (the region stops at this monitor's edge) and release to capture at once;
  * hover highlights the window under the pointer and a click captures its visible rectangle;
  * the monitor key (Space) takes the whole monitor under the mouse pointer, Esc cancels, the magnifier
@@ -68,6 +72,10 @@ export function Overlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: 
  */
 function ActiveOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: number }) {
   const [frame, setFrame] = useState<OverlayFrame | null>(null);
+  const [purpose, setPurpose] = useState<OverlayPurpose | null>(null);
+  const picking = purpose === "color";
+  /** The eyedropper: the color of the pixel in the magnifier's middle. */
+  const [sample, setSample] = useState<string | null>(null);
   const [pointer, setPointer] = useState<Point | null>(null);
   const [drag, setDrag] = useState<{ start: Point; current: Point } | null>(null);
   const [magnifier, setMagnifierState] = useState(false);
@@ -121,6 +129,17 @@ function ActiveOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: n
 
   useEffect(() => {
     let alive = true;
+    bridge.overlayPurpose().then(
+      (p) => alive && setPurpose(p),
+      (e) => alive && failRef.current("overlayPurpose failed", e),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [bridge]);
+
+  useEffect(() => {
+    let alive = true;
     bridge.overlayWindows(monitor).then(
       (list) => alive && setWindows(list),
       (e) => alive && failRef.current("overlayWindows failed", e),
@@ -147,6 +166,7 @@ function ActiveOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: n
       // Space and M never cared whether Ctrl or Alt was down, and still do not.
       const action = actionForKeyEvent(event, bindings, { ignoreCtrlAlt: true });
       if (action === "overlay.cancel") finish({ kind: "cancel" });
+      else if (picking) return; // the eyedropper only picks a pixel or cancels
       else if (action === "overlay.monitor") {
         event.preventDefault();
         finish({ kind: "monitor" });
@@ -193,7 +213,7 @@ function ActiveOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: n
   useEffect(() => {
     const image = imageRef.current;
     const canvas = canvasRef.current;
-    if (!magnifier || !pointer || !frame || !image || !canvas) return;
+    if (!(magnifier || picking) || !pointer || !frame || !image || !canvas) return;
     let context: CanvasRenderingContext2D | null = null;
     try {
       context = canvas.getContext("2d");
@@ -220,14 +240,18 @@ function ActiveOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: n
       MAGNIFIER_BOX.width,
       MAGNIFIER_BOX.height,
     );
+    if (picking) {
+      const [r, g, b] = context.getImageData(half * ZOOM + ZOOM / 2, half * ZOOM + ZOOM / 2, 1, 1).data;
+      setSample(`#${[r, g, b].map((v) => (v ?? 0).toString(16).padStart(2, "0")).join("")}`);
+    }
     context.strokeStyle = "#e11";
     context.strokeRect(half * ZOOM + 0.5, half * ZOOM + 0.5, ZOOM, ZOOM);
-  }, [magnifier, pointer, frame]);
+  }, [magnifier, picking, pointer, frame]);
 
   // The window under the pointer (native pixels in, CSS pixels out) while no drag is under way.
   const scale = frame ? { x: frame.width / viewportSize().width, y: frame.height / viewportSize().height } : null;
   const hovered =
-    !drag && pointer && frame && scale ? windowAt(windows, { x: pointer.x * scale.x, y: pointer.y * scale.y }) : null;
+    !picking && !drag && pointer && frame && scale ? windowAt(windows, { x: pointer.x * scale.x, y: pointer.y * scale.y }) : null;
   const hoveredWindow = hovered !== null ? windows[hovered] : null;
   const highlight: Rect | null =
     hoveredWindow && scale
@@ -239,7 +263,7 @@ function ActiveOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: n
         }
       : null;
 
-  const selection: Rect | null = highlight ?? (drag ? dragRect(drag.start, drag.current, viewportSize()) : null);
+  const selection: Rect | null = picking ? null : highlight ?? (drag ? dragRect(drag.start, drag.current, viewportSize()) : null);
   const region = hoveredWindow ?? (
     selection && frame ? toPhysicalRegion(selection, viewportSize(), { width: frame.width, height: frame.height }) : null);
 
@@ -256,6 +280,19 @@ function ActiveOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: n
   };
   const onPointerUp = (event: PointerEvent) => {
     if (!drag || !frame) return;
+    if (picking) {
+      // The pixel under the release, in native pixels of this monitor.
+      const viewport = viewportSize();
+      const { x, y } = at(event);
+      setDrag(null);
+      finish({
+        kind: "color",
+        monitor,
+        x: Math.min(frame.width - 1, Math.max(0, Math.floor((x * frame.width) / viewport.width))),
+        y: Math.min(frame.height - 1, Math.max(0, Math.floor((y * frame.height) / viewport.height))),
+      });
+      return;
+    }
     if (isClick(drag.start, at(event))) {
       // A click, not a drag: take the window under the pointer, if there is one.
       const viewport = viewportSize();
@@ -283,7 +320,7 @@ function ActiveOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: n
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
     >
-      {imageUrl && (
+      {imageUrl && purpose && (
         <img
           ref={imageRef}
           src={imageUrl}
@@ -295,7 +332,7 @@ function ActiveOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: n
         />
       )}
       {/* Dim everything, or everything but the selection (the box-shadow spills outward). */}
-      {selection ? (
+      {picking ? null : selection ? (
         <div
           data-testid={highlight ? "window-highlight" : undefined}
           style={{
@@ -340,7 +377,7 @@ function ActiveOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: n
           {sizeLabel(region)}
         </div>
       )}
-      {magnifier && placement && (
+      {(magnifier || picking) && placement && (
         <canvas
           data-testid="magnifier"
           ref={canvasRef}
@@ -348,6 +385,28 @@ function ActiveOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: n
           height={MAGNIFIER_BOX.height}
           style={{ position: "fixed", left: placement.x, top: placement.y, border: "2px solid #fff", pointerEvents: "none" }}
         />
+      )}
+      {picking && placement && sample && (
+        <div
+          data-testid="eyedropper-sample"
+          style={{
+            position: "fixed",
+            left: placement.x,
+            // Below the magnifier, or above it when the magnifier sits above the pointer (near the bottom edge).
+            top: pointer && placement.y < pointer.y ? placement.y - 26 : placement.y + MAGNIFIER_BOX.height + 6,
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "2px 6px",
+            font: "12px ui-monospace, monospace",
+            color: "#fff",
+            background: "rgba(0,0,0,0.75)",
+            pointerEvents: "none",
+          }}
+        >
+          <span style={{ width: 12, height: 12, background: sample, border: "1px solid #fff" }} />
+          {sample}
+        </div>
       )}
     </div>
   );

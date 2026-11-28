@@ -158,8 +158,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       },
       beginPicker: () => currentRef.current?.session.beginGroup(),
       endPicker: (cancel) => currentRef.current?.session.endGroup(cancel) ?? false,
+      // Not the webview's EyeDropper: WebView2 has one that does nothing (see the capture overlay's color mode).
+      pickScreenColor: () => bridge.pickScreenColor(),
     }),
-    [savedColors],
+    [savedColors, bridge],
   );
   useEffect(() => {
     const entry = current;

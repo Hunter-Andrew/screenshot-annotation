@@ -1529,6 +1529,8 @@ pub fn run() {
             overlay::overlay_frame,
             overlay::overlay_windows,
             overlay::overlay_attempt,
+            overlay::overlay_purpose,
+            overlay::pick_screen_color,
             overlay::overlay_ready,
             overlay::overlay_log,
             overlay::overlay_finish,

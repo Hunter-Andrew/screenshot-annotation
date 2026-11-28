@@ -14,6 +14,7 @@ import type {
   LibraryFile,
   LibraryItem,
   OverlayFrame,
+  OverlayPurpose,
   OverlayRect,
   PlatformBridge,
 } from "./bridge";
@@ -166,6 +167,8 @@ export function createTauriBridge(): PlatformBridge {
     resetToolStyles: () => invoke<void>("reset_tool_styles"),
     onToolStylesReset: (handler) => listen("tool-styles-reset", () => handler()),
     overlayAttempt: () => invoke<number | null>("overlay_attempt"),
+    overlayPurpose: () => invoke<OverlayPurpose>("overlay_purpose"),
+    pickScreenColor: () => invoke<string | null>("pick_screen_color"),
     onOverlayAttempt: (handler) =>
       listen<number | null>("overlay-attempt", (event) => handler(typeof event.payload === "number" ? event.payload : null)),
     overlayFrame: async (monitor) => unpackFrame(await invoke<ArrayBuffer>("overlay_frame", { monitor })),

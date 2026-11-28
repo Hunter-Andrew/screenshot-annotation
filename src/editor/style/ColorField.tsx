@@ -4,7 +4,8 @@
 //
 // - A circle sets the Selected color (`onPick`); the circle equal to it is ringed.
 // - Right-click a circle: Replace with selected color, Delete (undoable, through the editor).
-// - Drag a circle to reorder (not undoable).
+// - Drag a circle to reorder (not undoable). Pointer events, not HTML5 drag and drop: in the Windows app the
+//   webview's drag and drop belongs to Tauri's file drop handling and never reaches the page.
 // - + saves the Selected color when it is not saved yet.
 // - The bar opens the picker. It changes the color live; a click outside keeps it, Escape or Cancel puts back
 //   the color it opened with. Its edits to the selected Annotation are one undo step.
@@ -33,6 +34,8 @@ const MENU_WIDTH = 230;
 const PICKER_WIDTH = 248;
 /** About the picker's height, to keep it inside the window. */
 const PICKER_HEIGHT = 316;
+/** How far (CSS px) a press must move before it is a drag and not a click. */
+const DRAG_THRESHOLD = 4;
 
 export function ColorField({ label, color, onPick, swatchLabel = label, mixed = false }: ColorFieldProps) {
   const access = useSavedColorsAccess();
@@ -47,6 +50,40 @@ export function ColorField({ label, color, onPick, swatchLabel = label, mixed = 
   const [menu, setMenu] = useState<{ id: number; x: number; y: number } | null>(null);
   /** A circle being dragged, and where it would land. */
   const [drag, setDrag] = useState<{ id: number; to: number } | null>(null);
+  /** A drag just ended: the click that follows the release must not also pick the color. */
+  const dragEnded = useRef(false);
+
+  /** Follow a press on circle `id` (shown at `index`): past the threshold it drags; the release moves it. */
+  const pressCircle = (e: React.PointerEvent, id: number, index: number) => {
+    if (e.button !== 0) return;
+    const start = { x: e.clientX, y: e.clientY };
+    let to: number | null = null;
+    const slotAt = (x: number, y: number) => {
+      const hit = document.elementFromPoint?.(x, y)?.closest<HTMLElement>("[data-slot]");
+      return hit && root.current?.contains(hit) ? Number(hit.dataset.slot) : null;
+    };
+    const move = (ev: PointerEvent) => {
+      if (to === null && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < DRAG_THRESHOLD) return;
+      to = slotAt(ev.clientX, ev.clientY) ?? to ?? index;
+      setDrag({ id, to });
+    };
+    const stop = (commit: boolean) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      if (to !== null) {
+        dragEnded.current = true;
+        setTimeout(() => (dragEnded.current = false), 0);
+        if (commit) access.store.move(id, to);
+      }
+      setDrag(null);
+    };
+    const up = () => stop(true);
+    const cancel = () => stop(false);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+  };
 
   // The latest values, for the window listeners below.
   const latest = useRef({ picking, current, onPick, access });
@@ -138,27 +175,15 @@ export function ColorField({ label, color, onPick, swatchLabel = label, mixed = 
             aria-label={`${swatchLabel} ${saved.color}`}
             aria-pressed={!mixed && current === saved.color}
             title={`${saved.color}: right-click for more, drag to reorder`}
-            draggable
-            onClick={() => onPick(saved.color)}
+            data-slot={index}
+            onPointerDown={(e) => pressCircle(e, saved.id, index)}
+            onClick={() => {
+              if (!dragEnded.current) onPick(saved.color);
+            }}
             onContextMenu={(e) => {
               e.preventDefault();
               closePicker(true);
               setMenu({ id: saved.id, x: e.clientX + MENU_WIDTH > window.innerWidth ? Math.max(4, e.clientX - MENU_WIDTH) : e.clientX, y: e.clientY });
-            }}
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData("text/plain", saved.color);
-              setDrag({ id: saved.id, to: index });
-            }}
-            onDragOver={(e) => {
-              if (!drag) return;
-              e.preventDefault();
-              if (drag.to !== index) setDrag({ ...drag, to: index });
-            }}
-            onDrop={(e) => e.preventDefault()}
-            onDragEnd={() => {
-              if (drag) access.store.move(drag.id, drag.to);
-              setDrag(null);
             }}
           />
         ))}
@@ -196,6 +221,7 @@ export function ColorField({ label, color, onPick, swatchLabel = label, mixed = 
           position={picking.position}
           onChange={(next) => onPick(next)}
           onCancel={() => closePicker(false)}
+          pickScreenColor={access.pickScreenColor}
         />
       )}
       {menu && menuColor && (

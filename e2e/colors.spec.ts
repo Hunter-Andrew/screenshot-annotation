@@ -179,6 +179,36 @@ test.describe("colors", () => {
     await expect(page.getByRole("button", { name: "Color #e02424", exact: true })).toHaveCount(0);
   });
 
+  test("dragging a circle with the mouse reorders the Saved colors, and does not pick the color", async ({ page }) => {
+    await page.goto("/");
+    await capture(page, 400, 300);
+    await page.keyboard.press("r");
+    await pickHex(page, "Color", "#14b8a6");
+    const red = (await page.getByRole("button", { name: "Color #e02424", exact: true }).boundingBox())!;
+    const blue = (await page.getByRole("button", { name: "Color #2563eb", exact: true }).boundingBox())!;
+    await page.mouse.move(red.x + red.width / 2, red.y + red.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(blue.x + blue.width / 2, blue.y + blue.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => savedColors(page)).toEqual(["#f97316", "#ffff00", "#16a34a", "#2563eb", "#e02424", "#9333ea", "#111827", "#ffffff"]);
+    await expect(bar(page, "Color")).toHaveAccessibleName("Color: #14b8a6");
+  });
+
+  test("the eyedropper asks the platform for a screen pixel and applies it; Esc there changes nothing", async ({ page }) => {
+    await page.goto("/");
+    await capture(page, 400, 300);
+    await page.keyboard.press("r");
+    await bar(page, "Color").click();
+    const eyedropper = page.getByRole("button", { name: "Eyedropper" });
+    await expect(eyedropper).toBeEnabled();
+    await page.evaluate(() => (window as unknown as { __fakeBridge: { answerEyedropper(c: string | null): void } }).__fakeBridge.answerEyedropper("#ABCDEF"));
+    await eyedropper.click();
+    await expect(bar(page, "Color")).toHaveAccessibleName("Color: #abcdef");
+    await eyedropper.click(); // the fake answers null: Esc in the overlay
+    await expect(bar(page, "Color")).toHaveAccessibleName("Color: #abcdef");
+    expect(await page.evaluate(() => (window as unknown as { __fakeBridge: { eyedropperRequests: number } }).__fakeBridge.eyedropperRequests)).toBe(2);
+  });
+
   test("typing letters that are tool shortcuts into the hex field keeps the tool and the picture", async ({ page }) => {
     await page.goto("/");
     await capture(page, 400, 300);

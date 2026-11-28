@@ -202,10 +202,12 @@ describe("Replace and Delete of a Saved color", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Replace with selected color" }));
     expect(bridge.savedColors[0]).toBe("#ff69b4");
     // Reorder the pink circle to the 5th place (not undoable).
-    const dataTransfer = { setData: () => {}, effectAllowed: "" };
-    fireEvent.dragStart(screen.getAllByRole("button", { name: "Color #ff69b4" })[0]!, { dataTransfer });
-    fireEvent.dragOver(screen.getByRole("button", { name: "Color #2563eb" }), { dataTransfer });
-    fireEvent.dragEnd(screen.getAllByRole("button", { name: "Color #ff69b4" })[0]!, { dataTransfer });
+    const blue = screen.getByRole("button", { name: "Color #2563eb" });
+    document.elementFromPoint = () => blue;
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Color #ff69b4" })[0]!, { button: 0, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(window, { clientX: 100, clientY: 0 });
+    fireEvent.pointerUp(window, { clientX: 100, clientY: 0 });
+    delete (document as { elementFromPoint?: unknown }).elementFromPoint;
     expect(bridge.savedColors[4]).toBe("#ff69b4");
 
     rightClick("Color #9333ea");

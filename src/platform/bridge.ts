@@ -60,7 +60,12 @@ export type OverlayOutcome =
   | { kind: "window"; monitor: number; window: number }
   /** Space: the monitor under the mouse pointer (the platform knows where the pointer is). */
   | { kind: "monitor" }
+  /** The eyedropper (`pickScreenColor`): the pixel at `x`, `y`, native pixels local to the monitor. */
+  | { kind: "color"; monitor: number; x: number; y: number }
   | { kind: "cancel" };
+
+/** Why the overlay is open: to make a Capture, or for the editor's eyedropper to pick one pixel's color. */
+export type OverlayPurpose = "capture" | "color";
 
 /** A rectangle in native pixels local to one monitor. */
 export interface OverlayRect {
@@ -240,6 +245,13 @@ export interface PlatformBridge {
    * sits idle and hidden. Ask once when the page has loaded; later changes arrive via `onOverlayAttempt`.
    */
   overlayAttempt(): Promise<number | null>;
+  /** Why the overlay of the current attempt is open; asked when an attempt begins. */
+  overlayPurpose(): Promise<OverlayPurpose>;
+  /**
+   * The editor's eyedropper: freeze the screen and show the overlay in its color mode until the user
+   * clicks a pixel (its `#rrggbb`) or presses Esc (null). Null too while a capture is already open.
+   */
+  pickScreenColor(): Promise<string | null>;
   /**
    * A capture began (the attempt number: show your monitor's frame) or ended (null: drop it and go back
    * to idle). Returns an unsubscribe function.

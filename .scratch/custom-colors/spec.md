@@ -31,7 +31,7 @@ Modelled on Microsoft Paint:
 9. Changes in the picker apply live: the bar, the tool's style or the selected Annotation follow at once.
 10. A click outside the picker keeps the change. Escape or Cancel puts the color back to what it was when the picker opened.
 11. The hex field applies a valid `#rgb`/`#rrggbb` as soon as it is typed; an invalid value shows a red border and applies nothing; leaving the field shows the current color again.
-12. The eyedropper uses the webview's EyeDropper (samples anywhere on any screen). Where it is not available the button is disabled.
+12. The eyedropper freezes the screen in the capture overlay's color mode (ADR 0011: WebView2's EyeDropper does nothing): a click picks any pixel on any monitor, the editor included; Esc picks nothing. Circles reorder with pointer events, not HTML5 drag and drop (Tauri takes that on Windows).
 13. Mixed: when the characters being styled have different colors, the bar is striped and says "mixed", the + is hidden and Replace is disabled; a circle or the picker sets them all.
 
 ### Sticky styles

@@ -13,6 +13,7 @@ import {
   type LibraryFile,
   type LibraryItem,
   type OverlayOutcome,
+  type OverlayPurpose,
   type OverlayRect,
   type PlatformBridge,
   type LaserPointerSettings,
@@ -79,6 +80,10 @@ export interface FakeBridge extends PlatformBridge {
   readonly savedColors: string[];
   /** Start or end a capture on the overlay pages: an attempt number, or null for idle. */
   setOverlayAttempt(attempt: number | null): void;
+  /** What the next eyedropper (`pickScreenColor`) answers: a color as if clicked, or null as if Esc (the default). */
+  answerEyedropper(color: string | null): void;
+  /** How many times the editor opened the eyedropper. */
+  readonly eyedropperRequests: number;
   /** How many times the editor asked to open Settings (the gear button). */
   readonly settingsOpened: number;
   /** The next Save as PNG… behaves as if the user cancelled the dialog. */
@@ -195,6 +200,8 @@ export function createFakeBridge(
      * window opened for a capture) or null (a pre-warmed window sitting idle and hidden).
      */
     overlayAttempt?: number | null;
+    /** Why the overlay pages are open: a capture (the default) or the eyedropper. */
+    overlayPurpose?: OverlayPurpose;
   } = {},
 ): FakeBridge {
   const memory = new Map<string, string>();
@@ -216,6 +223,8 @@ export function createFakeBridge(
   const overlayOutcomes: OverlayOutcome[] = [];
   const overlayLogs: { message: string; fatal: boolean }[] = [];
   let overlayFrameFailure: string | null = null;
+  let eyedropperAnswer: string | null = null;
+  let eyedropperRequests = 0;
   let overlayAttempt: number | null = options.overlayAttempt === undefined ? 1 : options.overlayAttempt;
   const overlayAttemptHandlers = new Set<(attempt: number | null) => void>();
   const delayedCaptures: number[] = [];
@@ -735,6 +744,19 @@ export function createFakeBridge(
       };
     },
     overlayAttempt: async () => overlayAttempt,
+    overlayPurpose: async () => options.overlayPurpose ?? "capture",
+    pickScreenColor: async () => {
+      eyedropperRequests++;
+      const answer = eyedropperAnswer;
+      eyedropperAnswer = null;
+      return answer;
+    },
+    answerEyedropper: (color) => {
+      eyedropperAnswer = color;
+    },
+    get eyedropperRequests() {
+      return eyedropperRequests;
+    },
     onOverlayAttempt: async (handler) => {
       overlayAttemptHandlers.add(handler);
       return () => {
