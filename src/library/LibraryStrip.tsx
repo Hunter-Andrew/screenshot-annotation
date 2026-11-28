@@ -25,9 +25,7 @@ export function LibraryStrip({ images, loaded, loader, currentPath, selected, on
   const proto = useCollapseVariant(); // PROTOTYPE: `?collapse=` swaps the toggle below
   return (
     <section className={collapsed ? "library-strip collapsed" : "library-strip"} aria-label="Library Strip" data-collapsed={collapsed}>
-      {proto && proto !== "now" ? (
-        onToggleCollapsed && <PanelToggle variant={proto} panel="library" collapsed={collapsed} onToggle={onToggleCollapsed} count={images.length} />
-      ) : onToggleCollapsed && (
+      {proto && proto !== "now" ? null : onToggleCollapsed && (
         <button type="button" className="strip-chevron" aria-label={label} title={label} aria-expanded={!collapsed} onClick={onToggleCollapsed}>
           {collapsed ? "▴" : "▾"}
         </button>
@@ -47,9 +45,19 @@ export function LibraryStrip({ images, loaded, loader, currentPath, selected, on
           />
         ))}
       </div>
-      <button type="button" className="all-captures" hidden={collapsed} onClick={onShowAll}>
-        All Captures ({images.length})
-      </button>
+      {proto && proto !== "now" ? (
+        // PROTOTYPE: the header (label + panel icon) stacks above All Captures at the strip's right.
+        <div className="proto-lib-side">
+          {onToggleCollapsed && <PanelToggle variant={proto} panel="library" collapsed={collapsed} onToggle={onToggleCollapsed} count={images.length} />}
+          <button type="button" className="all-captures" hidden={collapsed} onClick={onShowAll}>
+            All Captures ({images.length})
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="all-captures" hidden={collapsed} onClick={onShowAll}>
+          All Captures ({images.length})
+        </button>
+      )}
     </section>
   );
 }

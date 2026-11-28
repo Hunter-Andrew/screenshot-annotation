@@ -5,11 +5,11 @@ import { useVariant } from "./useVariant";
 import type { VariantInfo } from "./PrototypeSwitcher";
 import "./collapse.prototype.css";
 
+// Round 1 tried rail / header / topbar; Andrew picked "header", with the Library header moved to the strip's right,
+// above All Captures. Round 2 confirms that design against today's buttons.
 export const COLLAPSE_VARIANTS: VariantInfo[] = [
   { key: "now", name: "Today (for comparison)" },
-  { key: "rail", name: "Edge rail" },
-  { key: "header", name: "Labelled header + panel icon" },
-  { key: "topbar", name: "Layout toggles in the top bar" },
+  { key: "header", name: "Header + panel icon (Library on the right)" },
 ];
 
 export type Panel = "tools" | "library";

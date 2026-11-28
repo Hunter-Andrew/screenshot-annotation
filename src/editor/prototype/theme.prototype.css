@@ -1,4 +1,4 @@
-/* PROTOTYPE (throwaway): the explicit theme for the `?palette=` prototype. theme.css follows the system theme with a
+/* PROTOTYPE (throwaway): the explicit theme for the `?roles=` prototype. theme.css follows the system theme with a
    media query; here <html data-theme> wins instead (higher specificity than :root). The dark block repeats theme.css's
    dark values so dark works on a light system too. */
 :root[data-theme="dark"] {
@@ -62,81 +62,105 @@
   border-color: var(--line);
 }
 
-/* ---------- teal: in light, the green deepens to a teal that carries white text; mint stays for dark ---------- */
-:root[data-theme="light"][data-palette="teal"] {
-  --accent2: #0b7a62; /* white on it 5.3:1 */
-  --accent2-hi: #129476;
-  --accent2-fg: #ffffff;
-  --accent2-edge: #08664f;
-  --accent2-text: #046a50;
-  --pressed2: #e1f5ef;
-  --accent2-shadow: rgba(4, 60, 46, 0.35);
+/* ---------- roles: which colour does which job (`?roles=swap` and `?roles=swap-lib`) ----------
+   --r-cta*   important actions (New Blank Canvas, Capture, Copy) and the Style panel's section headers
+   --r-sel*   selections: the selected tool, pressed toggles (Thickness, Arrowheads, Fit…), the chosen colour
+   --r-lib*   the Library's current/selected thumbnail (a selection only in swap-lib)
+   --r-control  native checkboxes and sliders: purple in both themes, never the system blue */
+:root[data-theme="dark"][data-roles^="swap"] {
+  --r-cta: #25e8b7;
+  --r-cta-hi: #7cf5d6;
+  --r-cta-fg: #0b1f1a;
+  --r-cta-edge: #25e8b7;
+  --r-cta-shadow: rgba(0, 0, 0, 0.5);
+  --r-head-text: #25e8b7;
+  --r-head-line: #25e8b7;
+  --r-sel-fill: #6d32f5;
+  --r-sel-fg: #ffffff;
+  --r-sel-edge: #8b5cf6;
+  --r-sel-tint: #2d2358;
+  --r-sel-icon: #b39bff;
+  --r-sel-ring: #a78bfa;
+  --r-lib: #25e8b7;
+  --r-lib-tint: #12392f;
+  --r-control: #9b6dff;
 }
-:root[data-theme="light"][data-palette="teal"] .style-panel h3 {
-  text-decoration-color: #25e8b7;
+:root[data-theme="dark"][data-roles="swap-lib"] {
+  --r-lib: #a78bfa;
+  --r-lib-tint: #2d2358;
+}
+:root[data-theme="light"][data-roles^="swap"] {
+  --r-cta: #520df2;
+  --r-cta-hi: #7c46f8;
+  --r-cta-fg: #ffffff;
+  --r-cta-edge: #4209c4;
+  --r-cta-shadow: rgba(60, 18, 160, 0.3);
+  --r-head-text: #520df2;
+  --r-head-line: #c2aefc;
+  --r-sel-fill: #c4f5e5;
+  --r-sel-fg: #0b1f1a;
+  --r-sel-edge: #3fe0b8;
+  --r-sel-tint: #e2faf2;
+  --r-sel-icon: #08856a;
+  --r-sel-ring: #25d4a6;
+  --r-lib: #520df2;
+  --r-lib-tint: #ece6fe;
+  --r-control: #520df2;
+}
+:root[data-theme="light"][data-roles="swap-lib"] {
+  --r-lib: #25d4a6;
+  --r-lib-tint: #e2faf2;
 }
 
-/* ---------- mint: a pale mint fill with teal ink and a teal edge; flat, quiet, still clearly green ---------- */
-:root[data-theme="light"][data-palette="mint"] {
-  --accent2: #d6f7ec; /* #04533f on it 7.9:1 */
-  --accent2-hi: #ecfdf7;
-  --accent2-fg: #04533f;
-  --accent2-edge: #0f9f7c; /* 3.3:1 on white */
-  --accent2-text: #046a50;
-  --pressed2: #e6faf3;
-  --accent2-shadow: rgba(8, 90, 66, 0.18);
+/* Important actions. */
+:root[data-roles^="swap"] .editor button.secondary {
+  background: linear-gradient(180deg, var(--r-cta-hi) 0%, var(--r-cta) 60%);
+  color: var(--r-cta-fg);
+  border-color: var(--r-cta-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 1px 2px var(--r-cta-shadow);
 }
-:root[data-theme="light"][data-palette="mint"] .editor button.secondary {
-  box-shadow: 0 1px 2px var(--accent2-shadow);
+:root[data-roles^="swap"] .editor button.secondary:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 10px -2px var(--r-cta-shadow);
 }
-:root[data-theme="light"][data-palette="mint"] .editor button.secondary svg {
-  color: #0b7a62;
-}
-:root[data-theme="light"][data-palette="mint"] .style-panel h3 {
-  text-decoration: none;
+:root[data-roles^="swap"] .style-panel h3 {
+  color: var(--r-head-text);
+  text-decoration-color: var(--r-head-line);
 }
 
-/* ---------- ink: light buttons are neutral; the green survives only as a mark (icon chip, header dot, edges) ---------- */
-:root[data-theme="light"][data-palette="ink"] {
-  --accent2: #ffffff;
-  --accent2-hi: #ffffff;
-  --accent2-fg: #1b1e27;
-  --accent2-edge: #08856a;
-  --accent2-text: #1b1e27;
-  --pressed2: #e3fbf4;
-  --accent2-shadow: rgba(20, 24, 33, 0.14);
+/* Selections: pressed toggles (not tools, swatches, thumbnails or the layout icons, which have their own looks). */
+:root[data-roles^="swap"] .editor button[aria-pressed="true"]:not(.tool):not(.swatch):not(.lib-open):not(.laser-pointer-toggle):not(.proto-layout-btn) {
+  background: var(--r-sel-fill);
+  border-color: var(--r-sel-edge);
+  color: var(--r-sel-fg);
 }
-:root[data-theme="light"][data-palette="ink"] .editor button.secondary {
-  border-color: var(--line);
-  padding-left: 5px;
+:root[data-roles^="swap"] .tools .tool[aria-pressed="true"],
+:root[data-roles^="swap"] .tools .laser-pointer-toggle[aria-pressed="true"] {
+  background: var(--r-sel-tint);
+  border-color: var(--r-sel-edge);
 }
-:root[data-theme="light"][data-palette="ink"] .editor button.secondary svg {
-  box-sizing: content-box;
-  padding: 3px;
-  margin: -3px 0;
-  border-radius: 5px;
-  background: #25e8b7;
-  color: #0b1f1a;
+:root[data-roles^="swap"] .tools .tool[aria-pressed="true"] .tool-icon {
+  color: var(--r-sel-icon);
 }
-/* Pressed toggles (Thickness 4, One end, Fit…) use the main accent's pressed tint instead of a green fill. */
-:root[data-theme="light"][data-palette="ink"] .editor button[aria-pressed="true"]:not(.tool):not(.swatch) {
-  background: var(--pressed);
-  border-color: var(--accent);
-  color: var(--accent-text);
-  font-weight: 600;
+:root[data-roles^="swap"] .editor .swatch[aria-pressed="true"] {
+  outline-color: var(--r-sel-ring);
 }
-:root[data-theme="light"][data-palette="ink"] .style-panel h3 {
-  text-decoration: none;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 6px;
+:root[data-roles^="swap"] .proto-panel-fill {
+  color: var(--r-sel-icon);
 }
-:root[data-theme="light"][data-palette="ink"] .style-panel h3::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: #25e8b7;
-  box-shadow: inset 0 0 0 1px #08856a;
+
+/* The Library's current and selected thumbnails. */
+:root[data-roles^="swap"] .editor .lib-card[data-current="true"] .lib-open {
+  border-color: var(--r-lib);
+}
+:root[data-roles^="swap"] .editor .lib-card[data-selected="true"] .lib-open {
+  background: var(--r-lib-tint);
+  border-color: var(--r-lib);
+  outline-color: var(--r-lib);
+}
+
+/* Checkboxes and sliders. */
+:root[data-roles^="swap"] .editor input[type="checkbox"],
+:root[data-roles^="swap"] .editor input[type="radio"],
+:root[data-roles^="swap"] .editor input[type="range"] {
+  accent-color: var(--r-control);
 }

@@ -57,9 +57,9 @@ import { SavedColorsContext, type SavedColorsAccess } from "./style/savedColorsA
 import { createSavedColorsStore, DEFAULT_SAVED_COLORS } from "../shared/savedColors";
 import { useWellView } from "./useWellView";
 import { visibleCaptureArea } from "./view";
-// PROTOTYPE (throwaway): `?collapse=` and `?palette=` variants, see ./prototype.
+// PROTOTYPE (throwaway): `?collapse=` and `?roles=` variants, see ./prototype.
 import { COLLAPSE_VARIANTS, LayoutToggles, useCollapseVariant } from "./prototype/collapse.prototype";
-import { PALETTE_VARIANTS, ThemeToggle, usePaletteVariant, useProtoTheme } from "./prototype/theme.prototype";
+import { ROLE_VARIANTS, ThemeToggle, useRolesVariant, useProtoTheme } from "./prototype/theme.prototype";
 import { PrototypeSwitcher } from "./prototype/PrototypeSwitcher";
 
 /** An image opened in this session: its edit session (the model), and the persister that keeps its Library file current. */
@@ -93,7 +93,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   // is stored against its Library file, so opening it again brings the history back.
   const [current, setCurrent] = useState<Entry | null>(null);
   const protoCollapse = useCollapseVariant(); // PROTOTYPE
-  const protoPalette = usePaletteVariant(); // PROTOTYPE
+  const protoPalette = useRolesVariant(); // PROTOTYPE
   const protoTheme = useProtoTheme(protoPalette); // PROTOTYPE
   const currentRef = useRef(current);
   currentRef.current = current;
@@ -1084,7 +1084,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       {del.notice && <UndoNotice count={del.notice.count} onUndo={() => void del.undo()} />}
       {/* PROTOTYPE: variant switchers (dev builds only, and only when their URL param is present). */}
       <PrototypeSwitcher param="collapse" title="Collapse" variants={COLLAPSE_VARIANTS} keyboard={protoPalette === null} />
-      <PrototypeSwitcher param="palette" title="Light palette" variants={PALETTE_VARIANTS} />
+      <PrototypeSwitcher param="roles" title="Colour roles" variants={ROLE_VARIANTS} />
     </div>
   );
 }

@@ -111,25 +111,30 @@
 .proto-panel-fill {
   color: var(--accent-text);
 }
-/* The Library header stands as a column at the strip's left; collapsed, the strip is just that header in a row. */
-.editor[data-proto-collapse="header"] .library-strip {
-  padding-left: 8px;
+/* The Library header sits at the strip's right, above All Captures (round 2). Collapsed, the strip is one slim row
+   with the header at the same right edge, so the icon does not jump when the strip opens and closes. */
+.proto-lib-side {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 4px;
+}
+.library-strip.collapsed .proto-lib-side {
+  margin-left: auto;
 }
 .proto-head-library {
-  flex-direction: column-reverse;
-  justify-content: center;
-  align-self: center;
-  gap: 2px;
-  writing-mode: horizontal-tb;
+  padding-left: 4px;
 }
-.library-strip.collapsed .proto-head-library {
-  flex-direction: row-reverse;
-  justify-content: flex-end;
-  gap: 6px;
-  padding: 2px 0;
+.editor[data-proto-collapse="header"] .library-strip .all-captures {
+  align-self: stretch;
 }
 .editor[data-proto-collapse="header"] .library-strip.collapsed {
   min-height: 0;
+  padding-top: 2px;
+  padding-bottom: 2px;
 }
 .proto-head-count {
   font-weight: 400;

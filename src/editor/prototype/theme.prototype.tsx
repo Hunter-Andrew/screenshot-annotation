@@ -1,22 +1,23 @@
-// PROTOTYPE (throwaway): a light/dark toggle in the top-right corner, and alternative light palettes for the second
-// accent (green #25E8B7). Plan: four light palettes on the existing editor route, switchable via `?palette=`; the
-// sun/moon toggle flips the theme. Dark is unchanged in every variant. The choice lives in memory only.
+// PROTOTYPE (throwaway): a light/dark toggle in the top-right corner, and a re-think of which colour does which job.
+// Round 1 (`?palette=`) compared light palettes; Andrew kept today's colours but wants the roles re-assigned:
+//   dark:  green = important actions (top bar); purple = selections (style-panel toggles too) and checkboxes/sliders.
+//   light: the two swap: purple = important actions; pale mint = selections; checkboxes/sliders stay purple.
+// Variants on the existing editor route via `?roles=`; flip the theme with the sun/moon button.
 import { useEffect, useState } from "react";
 import { useVariant } from "./useVariant";
 import type { VariantInfo } from "./PrototypeSwitcher";
 import "./theme.prototype.css";
 
-export const PALETTE_VARIANTS: VariantInfo[] = [
-  { key: "now", name: "Today's light palette" },
-  { key: "teal", name: "Deep teal (solid, white text)" },
-  { key: "mint", name: "Mint tint (soft fill, teal ink)" },
-  { key: "ink", name: "Neutral buttons, green as a mark" },
+export const ROLE_VARIANTS: VariantInfo[] = [
+  { key: "now", name: "Today's colours" },
+  { key: "swap", name: "Roles swapped, as asked" },
+  { key: "swap-lib", name: "…and Library selection is a selection too" },
 ];
 
 type Theme = "light" | "dark";
 
-export function usePaletteVariant() {
-  return useVariant("palette");
+export function useRolesVariant() {
+  return useVariant("roles");
 }
 
 /** Applies the theme and palette to <html> so theme.css's variables (and the prototype overrides) follow. */
@@ -26,11 +27,11 @@ export function useProtoTheme(palette: string | null) {
     const root = document.documentElement;
     if (palette === null) {
       delete root.dataset.theme;
-      delete root.dataset.palette;
+      delete root.dataset.roles;
       return;
     }
     root.dataset.theme = theme;
-    root.dataset.palette = palette;
+    root.dataset.roles = palette;
   }, [theme, palette]);
   return { theme, toggle: () => setTheme((t) => (t === "dark" ? "light" : "dark")) };
 }
