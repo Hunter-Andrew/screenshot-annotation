@@ -1,4 +1,5 @@
-// The menu a right-click on the canvas opens: Paste (Ctrl+V), Copy (Ctrl+C or the Copy button) and Copy Original Image.
+// A right-click menu: the canvas's (Paste, Copy, Copy Original Image, Duplicate, Duplicate Original Image) and a Library
+// thumbnail's (Open, Copy, Copy Original Image, Duplicate, Duplicate Original Image, Delete).
 import { useEffect, useRef } from "react";
 
 export interface CanvasMenuItem {
@@ -6,6 +7,8 @@ export interface CanvasMenuItem {
   /** The key that does the same, shown on the right. */
   hint?: string;
   disabled?: boolean;
+  /** A divider is drawn above this item. */
+  divided?: boolean;
   onPick(): void;
 }
 
@@ -14,9 +17,11 @@ interface Props {
   at: { x: number; y: number };
   items: readonly CanvasMenuItem[];
   onClose(): void;
+  /** The menu's accessible name. */
+  name?: string;
 }
 
-export function CanvasContextMenu({ at, items, onClose }: Props) {
+export function CanvasContextMenu({ at, items, onClose, name = "Canvas" }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   // Closes on a press anywhere else, on Escape, and whenever the window changes under it.
   useEffect(() => {
@@ -47,8 +52,9 @@ export function CanvasContextMenu({ at, items, onClose }: Props) {
     menu.style.top = `${Math.max(0, Math.min(at.y, window.innerHeight - height))}px`;
   }, [at]);
   return (
-    <div className="context-menu" role="menu" aria-label="Canvas" ref={ref} style={{ left: at.x, top: at.y }} onContextMenu={(e) => e.preventDefault()}>
-      {items.map((item) => (
+    <div className="context-menu" role="menu" aria-label={name} ref={ref} style={{ left: at.x, top: at.y }} onContextMenu={(e) => e.preventDefault()}>
+      {items.map((item) => [
+        item.divided ? <hr key={`${item.label}-divider`} role="separator" /> : null,
         <button
           key={item.label}
           type="button"
@@ -61,8 +67,8 @@ export function CanvasContextMenu({ at, items, onClose }: Props) {
         >
           <span>{item.label}</span>
           {item.hint && <kbd>{item.hint}</kbd>}
-        </button>
-      ))}
+        </button>,
+      ])}
     </div>
   );
 }

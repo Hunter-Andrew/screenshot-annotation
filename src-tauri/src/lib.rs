@@ -578,7 +578,7 @@ fn set_tool_column_collapsed(app: AppHandle, state: tauri::State<'_, AppSettings
     saved.or_else(|e| if e.kind() == std::io::ErrorKind::InvalidInput { Err(e.to_string()) } else { Ok(()) })
 }
 
-/// Stores whether the Library Strip is collapsed; same rules as `set_show_outside_default`.
+/// Stores whether the Library Strip is collapsed; same rules as `set_image_background`.
 #[tauri::command]
 fn set_library_strip_collapsed(app: AppHandle, state: tauri::State<'_, AppSettings>, collapsed: bool) -> Result<(), String> {
     let mut data = state.data.lock().unwrap();
@@ -592,7 +592,7 @@ fn set_library_strip_collapsed(app: AppHandle, state: tauri::State<'_, AppSettin
     saved.or_else(|e| if e.kind() == std::io::ErrorKind::InvalidInput { Err(e.to_string()) } else { Ok(()) })
 }
 
-/// Stores whether narrow Text boxes widen themselves; same rules as `set_show_outside_default`.
+/// Stores whether narrow Text boxes widen themselves; same rules as `set_image_background`.
 #[tauri::command]
 fn set_text_auto_widen(app: AppHandle, state: tauri::State<'_, AppSettings>, enabled: bool) -> Result<(), String> {
     let mut data = state.data.lock().unwrap();
@@ -669,20 +669,6 @@ fn set_outside_darkness(app: AppHandle, state: tauri::State<'_, AppSettings>, pe
     let saved = settings::set_outside_darkness(&state.dir, &mut data, percent);
     if let Err(e) = &saved {
         diag::log(&format!("the outside darkness set to {percent}; could not save settings.json (kept in memory): {e}"));
-    }
-    let now = data.image_settings();
-    drop(data);
-    let _ = app.emit(IMAGE_SETTINGS_EVENT, now);
-    saved.or_else(|e| if e.kind() == std::io::ErrorKind::InvalidInput { Err(e.to_string()) } else { Ok(()) })
-}
-
-/// Stores show-outside-by-default; same rules as `set_image_background` (a value outside its range is refused).
-#[tauri::command]
-fn set_show_outside_default(app: AppHandle, state: tauri::State<'_, AppSettings>, show: bool) -> Result<(), String> {
-    let mut data = state.data.lock().unwrap();
-    let saved = settings::set_show_outside_default(&state.dir, &mut data, show);
-    if let Err(e) = &saved {
-        diag::log(&format!("show-outside-by-default set to {show}; could not save settings.json (kept in memory): {e}"));
     }
     let now = data.image_settings();
     drop(data);
@@ -862,6 +848,19 @@ fn copy_image(app: AppHandle, request: Request<'_>) -> Result<(), String> {
         return Err("expected raw PNG bytes".into());
     };
     write_plain_png_to_clipboard(&app, png)
+}
+
+/// The picture on the clipboard as a PNG (New From Clipboard), read natively so no webview permission prompt is
+/// involved. Empty when the clipboard holds no picture.
+#[tauri::command]
+fn read_clipboard_image(app: AppHandle) -> Result<Response, String> {
+    let Ok(image) = app.clipboard().read_image() else {
+        return Ok(Response::new(Vec::new()));
+    };
+    let mut rgba = image.rgba().to_vec();
+    capture_image::opaque_if_alpha_unset(&mut rgba);
+    let png = capture_image::encode_png(image.width(), image.height(), &rgba)?;
+    Ok(Response::new(png))
 }
 
 /// The one clipboard-writing path, for the Copy button and the automatic copy of a new Capture:
@@ -1496,6 +1495,7 @@ pub fn run() {
             countdown::countdown_remaining,
             take_capture,
             copy_image,
+            read_clipboard_image,
             library_save,
             library_discard,
             library_update,
@@ -1565,7 +1565,6 @@ pub fn run() {
             set_tool_column_collapsed,
             set_dark_background,
             set_outside_darkness,
-            set_show_outside_default,
             set_text_auto_widen,
             set_text_max_height_ratio,
             set_text_min_width,

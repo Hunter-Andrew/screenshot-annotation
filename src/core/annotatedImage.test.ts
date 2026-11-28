@@ -5,11 +5,13 @@ import {
   createBlank,
   createFromCapture,
   decodeLibraryPng,
+  duplicateOf,
   encodeLibraryPng,
   exportPng,
   type FinishedRenderer,
+  originalOf,
 } from "./annotatedImage";
-import { type ArrowAnnotation } from "./annotation";
+import { type ArrowAnnotation, emptyModel } from "./annotation";
 import { applyEdit } from "./editSession";
 import { encodeRgbaPng, insertChunk, readSize } from "./png";
 import { decodePixels, hasChunk } from "./testing";
@@ -139,9 +141,9 @@ describe("Annotated Image with Annotations", () => {
 
 describe("a blank canvas (no screenshot)", () => {
   it("is an Annotated Image flagged blank, of the asked size, with the Background stored", async () => {
-    const image = await createBlank({ width: 40, height: 30, background: "white", showOutside: false });
+    const image = await createBlank({ width: 40, height: 30, background: "white" });
 
-    expect(image.model).toMatchObject({ blank: true, background: "white", showOutside: false, annotations: [], crop: null });
+    expect(image.model).toMatchObject({ blank: true, background: "white", annotations: [], crop: null });
     expect(readSize(image.capture)).toEqual({ width: 40, height: 30 });
     expect(decodePixels(image.capture).rgba.every((v) => v === 0)).toBe(true);
   });
@@ -159,5 +161,33 @@ describe("a blank canvas (no screenshot)", () => {
 
     await expect(exportPng(image)).rejects.toThrow(/renderer/);
     expect(decodePixels(await exportPng(image, async () => finishedPng())).width).toBe(2);
+  });
+});
+
+describe("duplicateOf and originalOf", () => {
+  const source = () => {
+    const image = createFromCapture(encodeRgbaPng(1, 1, new Uint8Array([1, 2, 3, 255])));
+    image.model.annotations.push({ id: "a", type: "rect", x: 0, y: 0, width: 1, height: 1, stroke: { color: "#ff0000", width: 2 }, fill: { mode: "none", color: "#ffffff", opacity: 1 } } as never);
+    image.model.crop = { x: 0, y: 0, width: 1, height: 1 };
+    image.model.background = "dark";
+    return image;
+  };
+
+  it("a duplicate is the whole image, sharing nothing with the source", () => {
+    const from = source();
+    const copy = duplicateOf(from);
+    expect(copy.model).toEqual(from.model);
+    expect(Array.from(copy.capture)).toEqual(Array.from(from.capture));
+    copy.model.annotations.length = 0;
+    copy.capture[0] = 0;
+    expect(from.model.annotations).toHaveLength(1);
+    expect(from.capture[0]).not.toBe(0);
+  });
+
+  it("the original is the Capture alone with the source's Background, and a blank canvas has none", async () => {
+    const original = originalOf(source());
+    expect(original.model).toEqual({ ...emptyModel(), background: "dark" });
+    const blank = await createBlank({ width: 2, height: 2, background: "white" });
+    expect(() => originalOf(blank)).toThrow();
   });
 });

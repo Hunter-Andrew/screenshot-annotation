@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { fabricKit } from "../canvas/kit";
 import type { AnnotationCanvas, CanvasEvents, CanvasKit, TextSelection } from "../canvas/types";
 import {
@@ -7,8 +7,11 @@ import {
   createBlank,
   createFromCapture,
   decodeLibraryPng,
+  duplicateOf,
+  encodeLibraryPng,
   exportPng,
   imageIdFor,
+  originalOf,
   stripEmbedded,
 } from "../core/annotatedImage";
 import { type Annotation, type Background, type Crop, emptyModel, newAnnotationId } from "../core/annotation";
@@ -73,6 +76,8 @@ interface Entry {
 /** The status line when a read-only image (saved by a newer version) is opened, and when a paste is refused on it. */
 const READ_ONLY_NOTICE = "Opened read-only: it was saved by a newer version of Sigil";
 const NOTHING_OPEN_NOTICE = "Take or open a capture before pasting an image";
+/** --outside in theme.css as "r, g, b": what the cropped-out parts fade into while cropping. */
+const OUTSIDE_RGB = { dark: "7, 9, 13", light: "244, 243, 240" } as const;
 
 function useSessionImage(session: EditSession | null): AnnotatedImage | null {
   return useSyncExternalStore(
@@ -316,7 +321,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             : capture.clipboard === "failed"
               ? "Could not copy to the clipboard (see capture.log). "
               : "";
-        const entry = createEntry(createFromCapture(capture.png, { showOutside: imageSettingsRef.current.showOutsideDefault }), capture.capturedAt, { note });
+        const entry = createEntry(createFromCapture(capture.png), capture.capturedAt, { note });
         openToken.current++; // an open that is still reading loses to the new Capture
         void currentRef.current?.persister.flush();
         setCurrent(entry);
@@ -407,8 +412,9 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   const view = useWellView(area, current?.id ?? null, area ?? undefined, wellMargin);
   /** What fills the area outside the Capture: the image's own choice, else the Settings default. */
   const background: Background = image?.model.background ?? imageSettings.background;
-  /** Whether the editor shows what lies outside the visible area: the image's own choice; a file without one shows it. */
-  const showOutside = image?.model.showOutside ?? true;
+  /** What lies outside the visible area (cropped-out parts, off-canvas Annotations) shows only while cropping, faded
+   *  into the well's colour; otherwise the margin is one flat fill (Andrew, Nov 2026). */
+  const showOutside = cropping;
   const readOnly = current?.readOnly ?? false;
 
   // --- model <-> canvas -------------------------------------------------------------------------
@@ -583,12 +589,6 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     if (edit) current.session.apply(edit);
   };
 
-  /** The Image section's "Show outside the canvas": one undo step, kept with the image. */
-  const chooseShowOutside = (next: boolean) => {
-    if (!current || readOnly) return;
-    current.session.apply({ kind: "setShowOutside", showOutside: next });
-  };
-
   /** The Image section's Background: one undo step, kept with the image. */
   const chooseBackground = (next: Background) => {
     if (!current || readOnly) return;
@@ -605,21 +605,63 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     }
   };
 
+  /**
+   * Show a new image in the editor, made just now and saved to the Library at once as its newest entry: a blank canvas,
+   * a Duplicate, or a picture from the clipboard. `note` leads the status line ("Duplicated. Saved to …").
+   */
+  const startNewImage = (made: AnnotatedImage, note = "") => {
+    const entry = createEntry(made, new Date(), { note });
+    openToken.current++; // an open that is still reading loses to the new image
+    void currentRef.current?.persister.flush();
+    setCurrent(entry);
+    setScreen("editor");
+    setSelection(NO_SELECTION);
+    setStatus(`${note}Saving…`);
+    entry.persister.start().catch((e) => setStatus(`${note}Could not save to the Library: ${String(e)}`));
+  };
+
   /** The "New Blank Canvas" button and Ctrl+N: an image with no screenshot, of the Settings' size, saved to the Library at once. */
   const newBlank = async () => {
-    const { blankWidth, blankHeight, background, showOutsideDefault } = imageSettingsRef.current;
+    const { blankWidth, blankHeight, background } = imageSettingsRef.current;
     try {
-      const blank = await createBlank({ width: blankWidth, height: blankHeight, background, showOutside: showOutsideDefault });
-      const entry = createEntry(blank, new Date());
-      openToken.current++; // an open that is still reading loses to the new canvas
-      void currentRef.current?.persister.flush();
-      setCurrent(entry);
-      setScreen("editor");
-      setSelection(NO_SELECTION);
-      setStatus("Saving…");
-      entry.persister.start().catch((e) => setStatus(`Could not save to the Library: ${String(e)}`));
+      startNewImage(await createBlank({ width: blankWidth, height: blankHeight, background }));
     } catch (e) {
       setStatus(`Could not make a blank canvas: ${String(e)}`);
+    }
+  };
+
+  /**
+   * The "New From Clipboard" button: the picture on the clipboard becomes the Capture of a new image, as if it had been
+   * captured here (it is already on the clipboard, so it is not copied again).
+   */
+  const newFromClipboard = async () => {
+    let png: Uint8Array | null;
+    try {
+      const native = await bridge.readClipboardImage();
+      if (native !== undefined) png = native;
+      else {
+        const file = await readClipboardImage();
+        png = file ? await pictureAsPng(file) : null;
+      }
+    } catch {
+      return setStatus("Could not read the clipboard");
+    }
+    if (!png) return setStatus("The clipboard has no picture to use");
+    try {
+      startNewImage(createFromCapture(png), "From the clipboard. ");
+    } catch {
+      setStatus("The clipboard picture could not be read as an image");
+    }
+  };
+
+  /** The canvas menu's "Duplicate" and "Duplicate Original Image": a new image, opened at once. */
+  const duplicateOpen = (original: boolean) => {
+    const open = currentRef.current;
+    if (!open) return;
+    try {
+      startNewImage(original ? originalOf(open.session.image) : duplicateOf(open.session.image), original ? "Duplicated the original image. " : "Duplicated. ");
+    } catch (e) {
+      setStatus(`Could not duplicate: ${String(e)}`);
     }
   };
 
@@ -729,6 +771,63 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     }
   };
   const deleteSelection = () => void del.deletePaths([...selection.selected]);
+
+  // --- the Library's right-click menu ----------------------------------------------------------------
+
+  /** A Library image as it stands: the open one from its edit session (with any edit not saved yet), else its file. */
+  const libraryImageAt = async (path: string): Promise<{ image: AnnotatedImage; readOnly: boolean }> => {
+    const open = currentRef.current;
+    if (open && open.persister.path === path) return { image: open.session.image, readOnly: open.readOnly };
+    const decoded = decodeLibraryPng((await bridge.readLibraryFile(path)).png);
+    return { image: decoded, readOnly: decoded.readOnly };
+  };
+  /** Copy Original Image from the Library: the Capture as taken. */
+  const copyLibraryOriginal = async (path: string) => {
+    try {
+      const { image: source } = await libraryImageAt(path);
+      if (source.model.blank) return setStatus("A blank canvas has no original image");
+      await bridge.copyImage(source.capture);
+      setStatus("Copied the original image");
+    } catch (e) {
+      setStatus(`Could not copy: ${String(e)}`);
+    }
+  };
+  /** Duplicate (or Duplicate Original Image) from the Library: saved as the newest entry, without switching images. */
+  const duplicateLibraryImage = async (path: string, original: boolean) => {
+    try {
+      const { image: source, readOnly: newer } = await libraryImageAt(path);
+      if (!original && newer) return setStatus("An image saved by a newer version of Sigil cannot be duplicated");
+      const copy = original ? originalOf(source) : duplicateOf(source);
+      const saved = await bridge.saveToLibrary(await encodeLibraryPng(copy, renderForExport), new Date());
+      await library.refresh();
+      setStatus(`${original ? "Duplicated the original image" : "Duplicated"}. Saved to ${saved}`);
+    } catch (e) {
+      setStatus(`Could not duplicate: ${String(e)}`);
+    }
+  };
+  /** The thumbnail a right-click opened the menu on, and whether it is a blank canvas (null until its file is read). */
+  const [libraryMenu, setLibraryMenu] = useState<{ x: number; y: number; path: string; blank: boolean | null } | null>(null);
+  const closeLibraryMenu = useCallback(() => setLibraryMenu(null), []);
+  const openLibraryMenu = (event: React.MouseEvent, at: LibraryImage) => {
+    setLibraryMenu({ x: event.clientX, y: event.clientY, path: at.path, blank: null });
+    libraryImageAt(at.path).then(
+      ({ image: source }) => setLibraryMenu((now) => (now?.path === at.path ? { ...now, blank: source.model.blank === true } : now)),
+      () => {},
+    );
+  };
+  const libraryMenuItems = (path: string, blank: boolean | null) => {
+    // On one image of a multi-selection only Delete applies, to all of them (Andrew, Nov 2026).
+    const many = selection.selected.size > 1 && selection.selected.has(path);
+    const image = library.images.find((i) => i.path === path);
+    return [
+      { label: "Open", disabled: many, onPick: () => (setSelection(NO_SELECTION), void openImage(path)) },
+      { label: "Copy", disabled: many || !image, onPick: () => image && void copyLibraryImage(image) },
+      { label: "Copy Original Image", disabled: many || blank !== false, onPick: () => void copyLibraryOriginal(path) },
+      { label: "Duplicate", disabled: many, onPick: () => void duplicateLibraryImage(path, false) },
+      { label: "Duplicate Original Image", disabled: many || blank !== false, onPick: () => void duplicateLibraryImage(path, true) },
+      { label: "Delete", divided: true, onPick: () => (many ? deleteSelection() : void del.deletePaths([path])) },
+    ];
+  };
 
   // --- paste: Ctrl+V with a picture on the clipboard (ticket 38) ------------------------------------
 
@@ -889,6 +988,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             <TopBarIcon kind="newBlank" />
             New Blank Canvas
           </button>
+          <button className="secondary" onClick={() => void newFromClipboard()} title="A new capture of the picture on the clipboard">
+            <TopBarIcon kind="clipboard" />
+            New From Clipboard
+          </button>
           <button className="secondary" onClick={() => void bridge.startCapture()}>
             <TopBarIcon kind="capture" />
             Capture
@@ -936,7 +1039,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             // Over the image only (not the empty well before a capture), and never on a text field in it.
             event.preventDefault();
             if (image && !isTypingTarget(event.target as HTMLElement)) setMenu({ x: event.clientX, y: event.clientY });
-          }} style={{ "--outside-darkness": Number((imageSettings.outsideDarkness / 100).toFixed(4)) } as CSSProperties}>
+          }}>
           {image && imageUrl && size && area ? (
             <Stage
               key={current!.id}
@@ -947,6 +1050,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
               background={background}
               darkBackground={imageSettings.darkBackground}
               darkness={imageSettings.outsideDarkness}
+              outsideRgb={theme === "dark" ? OUTSIDE_RGB.dark : OUTSIDE_RGB.light}
               showOutside={showOutside}
               textWidenRatio={imageSettings.textAutoWiden ? imageSettings.textMaxHeightRatio : null}
               textMinWidth={imageSettings.textMinWidth}
@@ -975,7 +1079,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           image={
             // With the Select tool and nothing selected, and while the Crop tool is on: the image's own settings.
             image && !readOnly && ((tool === SELECT_TOOL.id && selectedIds.length === 0) || tool === CROP_TOOL.id)
-              ? { background, onChange: chooseBackground, showOutside, onShowOutside: chooseShowOutside }
+              ? { background, onChange: chooseBackground }
               : null
           }
           crop={
@@ -1021,6 +1125,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           onClick={onThumbnailClick}
           onCopy={(i) => void copyLibraryImage(i)}
           onDelete={(i) => void del.deletePaths([i.path])}
+          onMenu={openLibraryMenu}
           onShowAll={() => setScreen("grid")}
           collapsed={imageSettings.libraryStripCollapsed}
           onToggleCollapsed={() => {
@@ -1061,6 +1166,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           onClick={onThumbnailClick}
           onCopy={(i) => void copyLibraryImage(i)}
           onDelete={(i) => void del.deletePaths([i.path])}
+          onMenu={openLibraryMenu}
           onDeleteSelected={deleteSelection}
           onClearSelection={clearSelection}
           onBack={() => setScreen("editor")}
@@ -1074,8 +1180,13 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             { label: "Paste", hint: "Ctrl+V", disabled: readOnly, onPick: () => void pasteFromClipboard() },
             { label: "Copy", hint: keyLabel("editor.copy", bindings), onPick: () => void copy() },
             { label: "Copy Original Image", disabled: image.model.blank === true, onPick: () => void copyOriginal() },
+            { label: "Duplicate", divided: true, disabled: readOnly, onPick: () => duplicateOpen(false) },
+            { label: "Duplicate Original Image", disabled: image.model.blank === true, onPick: () => duplicateOpen(true) },
           ]}
         />
+      )}
+      {libraryMenu && (
+        <CanvasContextMenu name="Library image" at={libraryMenu} onClose={closeLibraryMenu} items={libraryMenuItems(libraryMenu.path, libraryMenu.blank)} />
       )}
       {del.notice && <UndoNotice count={del.notice.count} onUndo={() => void del.undo()} />}
     </div>
@@ -1083,13 +1194,21 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
 }
 
 /** The small line icons on the green top-bar buttons. Decorative: the button's text is its name. */
-function TopBarIcon({ kind }: { kind: "newBlank" | "capture" | "copy" }) {
+function TopBarIcon({ kind }: { kind: "newBlank" | "clipboard" | "capture" | "copy" }) {
   const common = { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.7, "aria-hidden": true } as const;
   if (kind === "newBlank")
     return (
       <svg {...common}>
         <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
         <path d="M8 5.5v5M5.5 8h5" />
+      </svg>
+    );
+  if (kind === "clipboard")
+    return (
+      <svg {...common}>
+        <rect x="3" y="3" width="10" height="11.5" rx="1.5" />
+        <path d="M6 3V2.5A.5.5 0 0 1 6.5 2h3a.5.5 0 0 1 .5.5V3M6 1.8h4v2.4H6z" />
+        <path d="M5.5 11.5l2-2.2 1.4 1.4 1.6-1.9" />
       </svg>
     );
   if (kind === "capture")

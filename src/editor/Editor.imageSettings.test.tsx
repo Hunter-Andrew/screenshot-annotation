@@ -11,13 +11,12 @@ describe("the other image settings", () => {
     await bridge.onImageSettings((settings) => seen.push(settings));
     await bridge.setCanvasMargin(100);
     await bridge.setOutsideDarkness(99.9);
-    await bridge.setShowOutsideDefault(false);
-    expect(await bridge.getImageSettings()).toMatchObject({ canvasMargin: 100, outsideDarkness: 99.9, showOutsideDefault: false });
-    expect(seen).toHaveLength(3);
+    expect(await bridge.getImageSettings()).toMatchObject({ canvasMargin: 100, outsideDarkness: 99.9 });
+    expect(seen).toHaveLength(2);
 
     await expect(bridge.setCanvasMargin(201)).rejects.toThrow();
     await expect(bridge.setOutsideDarkness(100)).rejects.toThrow();
     await expect(bridge.setOutsideDarkness(50.55)).rejects.toThrow();
-    expect(seen).toHaveLength(3);
+    expect(seen).toHaveLength(2);
   });
 });

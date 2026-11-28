@@ -22,10 +22,8 @@ export interface ImageSettings {
   cropMargin: number;
   /** The colour a Dark background is drawn in, `#rrggbb` (applied when drawing, never stored with an image). */
   darkBackground: string;
-  /** How dark the area outside the canvas is shown, in percent (0 to 99.9, to a tenth). */
+  /** While cropping, how far the parts outside the canvas fade into the editor's background, in percent (0 to 99.9, to a tenth). */
   outsideDarkness: number;
-  /** Whether a new image shows the area outside its canvas. */
-  showOutsideDefault: boolean;
   /** The Library Strip is collapsed to one slim row (a view preference of the editor, kept between launches). */
   libraryStripCollapsed: boolean;
   /** The editor's tool column is collapsed to icons only (a view preference, kept between launches). */
@@ -78,7 +76,6 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   cropMargin: CROP_MARGIN.default,
   darkBackground: DEFAULT_DARK_BACKGROUND,
   outsideDarkness: OUTSIDE_DARKNESS.default,
-  showOutsideDefault: true,
   libraryStripCollapsed: false,
   toolColumnCollapsed: false,
   appTheme: "system",
@@ -122,7 +119,6 @@ export function sanitizeImageSettings(raw: unknown): ImageSettings {
     cropMargin: clampToRange(CROP_MARGIN, value.cropMargin),
     darkBackground: isDarkBackground(value.darkBackground) ? value.darkBackground.toLowerCase() : DEFAULT_DARK_BACKGROUND,
     outsideDarkness: clampToRange(OUTSIDE_DARKNESS, value.outsideDarkness),
-    showOutsideDefault: typeof value.showOutsideDefault === "boolean" ? value.showOutsideDefault : DEFAULT_IMAGE_SETTINGS.showOutsideDefault,
     libraryStripCollapsed: value.libraryStripCollapsed === true,
     toolColumnCollapsed: value.toolColumnCollapsed === true,
     appTheme: isAppTheme(value.appTheme) ? value.appTheme : DEFAULT_IMAGE_SETTINGS.appTheme,

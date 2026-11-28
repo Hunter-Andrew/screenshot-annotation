@@ -173,7 +173,9 @@
   color: var(--fg);
 }
 .panel-icon-fill {
-  fill: var(--select-icon);
+  fill: var(--panel-fill);
+  stroke: var(--panel-edge);
+  stroke-width: 0.8;
 }
 .panel-header-tools {
   padding: 0 0 4px 4px;
@@ -239,12 +241,9 @@
   overflow: auto;
   min-width: 0;
   min-height: 0;
-  /* The margin and everything outside the visible area: the well colour darkened by the Outside-canvas darkness
-     setting (set on this element as 0 to 0.999). The canvas dims what it draws outside the area by the same amount,
-     and draws nothing at all there when "Show outside the canvas" is off, so this shows through as one flat fill. */
-  background:
-    linear-gradient(rgba(6, 8, 12, var(--outside-darkness, 0.95)), rgba(6, 8, 12, var(--outside-darkness, 0.95))),
-    var(--well);
+  /* The margin and everything outside the visible area: one flat colour per theme. While cropping, the canvas draws
+     the cropped-out parts faded into this same colour (OUTSIDE_RGB in Editor.tsx); otherwise it draws nothing there. */
+  background: var(--outside);
 }
 .well .empty {
   margin: auto;
@@ -782,6 +781,12 @@
 }
 .editor .context-menu button:disabled {
   opacity: 0.45;
+}
+.editor .context-menu hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
 }
 .editor .context-menu kbd {
   font: 12px ui-monospace, monospace;

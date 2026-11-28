@@ -212,27 +212,13 @@ export function ImageSettingsSection({ bridge }: { bridge: PlatformBridge }) {
         onCommit={(value) => save({ cropMargin: value }, () => bridge.setCropMargin(value), "setCropMargin")}
       />
       <NumberSetting
-        label="Outside-canvas darkness (%)"
-        hint="How dark the area outside the canvas is shown, to a tenth."
+        label="Outside darkness while cropping (%)"
+        hint="While the Crop tool is on, how far the parts outside the canvas fade into the background, to a tenth."
         range={OUTSIDE_DARKNESS}
-        slider="Outside-canvas darkness slider"
+        slider="Outside darkness while cropping slider"
         value={settings?.outsideDarkness}
         onCommit={(value) => save({ outsideDarkness: value }, () => bridge.setOutsideDarkness(value), "setOutsideDarkness")}
       />
-      <p>
-        <label>
-          <input
-            type="checkbox"
-            checked={settings?.showOutsideDefault ?? true}
-            disabled={settings === null}
-            onChange={(event) => {
-              const show = event.target.checked;
-              save({ showOutsideDefault: show }, () => bridge.setShowOutsideDefault(show), "setShowOutsideDefault");
-            }}
-          />{" "}
-          Show outside the canvas on new images
-        </label>
-      </p>
       <p>
         <label>
           <input

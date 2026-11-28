@@ -43,9 +43,10 @@
 //! - `cropMargin` (0 to 400 pixels, default 150): the same room while the Crop tool is active.
 //! - `darkBackground` (`#RRGGBB`, default `#191919`): the colour of a Dark image background, applied when the
 //!   image is drawn (never stored with an image). Anything that is not `#RRGGBB` is the default.
-//! - `outsideDarkness` (0 to 99.9 percent, to a tenth, default 95): how dark the area outside the canvas is shown.
-//!   A stored value such as 60 stays as stored; one with more decimals is rounded to a tenth.
-//! - `showOutsideDefault` (true by default): whether a new image shows the area outside its canvas.
+//! - `outsideDarkness` (0 to 99.9 percent, to a tenth, default 95): while the Crop tool is on, how far the parts
+//!   outside the canvas fade into the editor's background ("Outside darkness while cropping"). A stored value such
+//!   as 60 stays as stored; one with more decimals is rounded to a tenth. (An older file's `showOutsideDefault` is
+//!   ignored and dropped on the next save: the editor shows the outside only while cropping.)
 //!   A number outside its range is brought into the range; anything that is not a number is the default.
 //!   (A whole-number setting also takes a fraction as the default.)
 //! - `textAutoWiden` (true by default): whether a Text box or Callout widens itself while it is typed in, when its
@@ -145,12 +146,9 @@ pub struct Settings {
     /// The colour of a Dark image background, `#rrggbb` (`DEFAULT_DARK_BACKGROUND`).
     #[serde(deserialize_with = "dark_background_or_default")]
     pub dark_background: String,
-    /// How dark the area outside the canvas is shown, in percent to a tenth (`OUTSIDE_DARKNESS`).
+    /// While cropping, how far the outside of the canvas fades into the background, in percent to a tenth (`OUTSIDE_DARKNESS`).
     #[serde(deserialize_with = "outside_darkness_or_default")]
     pub outside_darkness: f64,
-    /// Whether a new image shows the area outside its canvas.
-    #[serde(deserialize_with = "bool_or_true")]
-    pub show_outside_default: bool,
     /// The Library Strip is collapsed to one slim row (the panel icon in its header toggles it).
     #[serde(deserialize_with = "bool_or_false")]
     pub library_strip_collapsed: bool,
@@ -248,7 +246,6 @@ pub fn is_hex_color(value: &str) -> bool {
     value.len() == 7 && value.starts_with('#') && value[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
 pub const OUTSIDE_DARKNESS: DecimalRange = DecimalRange { min: 0.0, max: 99.9, default: 95.0 };
-pub const DEFAULT_SHOW_OUTSIDE: bool = true;
 
 /// What the editor and the Library read: both image settings, as the frontend spells them.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -260,7 +257,6 @@ pub struct ImageSettings {
     pub crop_margin: u32,
     pub dark_background: String,
     pub outside_darkness: f64,
-    pub show_outside_default: bool,
     pub library_strip_collapsed: bool,
     pub tool_column_collapsed: bool,
     pub app_theme: String,
@@ -382,7 +378,7 @@ fn laser_pointer_size_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Resu
 fn bool_or_true<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
     Ok(match serde_json::Value::deserialize(d)? {
         serde_json::Value::Bool(b) => b,
-        _ => DEFAULT_SHOW_OUTSIDE,
+        _ => true,
     })
 }
 
@@ -446,7 +442,6 @@ impl Settings {
             crop_margin: self.crop_margin,
             dark_background: self.dark_background.clone(),
             outside_darkness: self.outside_darkness,
-            show_outside_default: self.show_outside_default,
             library_strip_collapsed: self.library_strip_collapsed,
             tool_column_collapsed: self.tool_column_collapsed,
             app_theme: self.app_theme.clone(),
@@ -484,7 +479,6 @@ impl Default for Settings {
             crop_margin: CROP_MARGIN.default,
             dark_background: DEFAULT_DARK_BACKGROUND.into(),
             outside_darkness: OUTSIDE_DARKNESS.default,
-            show_outside_default: DEFAULT_SHOW_OUTSIDE,
             library_strip_collapsed: false,
             tool_column_collapsed: false,
             app_theme: DEFAULT_APP_THEME.into(),
@@ -686,12 +680,6 @@ pub fn set_drawing_highlighter_opacity(dir: &Path, settings: &mut Settings, perc
         return Err(out_of_range("Drawing mode Highlighter opacity", percent, DRAWING_HIGHLIGHTER_OPACITY));
     }
     settings.drawing_highlighter_opacity = percent;
-    save(dir, settings)
-}
-
-/// Sets whether new images show the area outside the canvas.
-pub fn set_show_outside_default(dir: &Path, settings: &mut Settings, show: bool) -> io::Result<()> {
-    settings.show_outside_default = show;
     save(dir, settings)
 }
 
@@ -1224,7 +1212,6 @@ mod tests {
                 crop_margin: 150,
                 dark_background: "#191919".into(),
                 outside_darkness: 95.0,
-                show_outside_default: true,
                 library_strip_collapsed: false,
                 tool_column_collapsed: false,
                 app_theme: "system".into(),
@@ -1244,7 +1231,7 @@ mod tests {
         assert_eq!(json["cropMargin"], 150);
         assert_eq!(json["darkBackground"], "#191919");
         assert_eq!(json["outsideDarkness"], 95.0);
-        assert_eq!(json["showOutsideDefault"], true);
+        assert!(json.get("showOutsideDefault").is_none());
         assert_eq!(json["libraryStripCollapsed"], false);
         assert_eq!(json["toolColumnCollapsed"], false);
         assert_eq!(json["appTheme"], "system");
@@ -1298,12 +1285,11 @@ mod tests {
         set_outside_darkness(&dir, &mut s, 99.9).unwrap();
         assert_eq!(s.outside_darkness, 99.9);
         set_outside_darkness(&dir, &mut s, 0.0).unwrap();
-        set_show_outside_default(&dir, &mut s, false).unwrap();
         let back = load(&dir);
-        assert_eq!((back.canvas_margin, back.outside_darkness, back.show_outside_default), (200, 0.0, false));
+        assert_eq!((back.canvas_margin, back.outside_darkness), (200, 0.0));
         assert_eq!(back.crop_margin, 400);
         let text = fs::read_to_string(dir.join(FILE_NAME)).unwrap();
-        assert!(text.contains("\"canvasMargin\": 200") && text.contains("\"showOutsideDefault\": false"), "{text}");
+        assert!(text.contains("\"canvasMargin\": 200") && !text.contains("showOutsideDefault"), "{text}");
 
         fs::write(
             dir.join(FILE_NAME),
@@ -1311,7 +1297,7 @@ mod tests {
         )
         .unwrap();
         let back = load(&dir);
-        assert_eq!((back.canvas_margin, back.outside_darkness, back.show_outside_default), (3, 95.0, true));
+        assert_eq!((back.canvas_margin, back.outside_darkness), (3, 95.0));
         fs::write(dir.join(FILE_NAME), br#"{"canvasMargin":1.5,"outsideDarkness":null}"#).unwrap();
         let back = load(&dir);
         assert_eq!((back.canvas_margin, back.outside_darkness), (16, 95.0));

@@ -13,6 +13,8 @@ interface Props {
   onClick: (event: React.MouseEvent, image: LibraryImage) => void;
   onCopy: (image: LibraryImage) => void;
   onDelete: (image: LibraryImage) => void;
+  /** A right-click on a thumbnail. */
+  onMenu?: (event: React.MouseEvent, image: LibraryImage) => void;
   onShowAll: () => void;
   /** Collapsed to one slim row (only the header shows), and the header's toggle. */
   collapsed?: boolean;
@@ -23,7 +25,7 @@ interface Props {
  * The Library Strip: thumbnails along the bottom of the editor, newest on the left. On the right, its header (name and
  * collapse toggle) sits above "All Captures (N)"; collapsed, the strip is just that header, at the same right edge.
  */
-export function LibraryStrip({ images, loaded, loader, currentPath, selected, onClick, onCopy, onDelete, onShowAll, collapsed = false, onToggleCollapsed }: Props) {
+export function LibraryStrip({ images, loaded, loader, currentPath, selected, onClick, onCopy, onDelete, onMenu, onShowAll, collapsed = false, onToggleCollapsed }: Props) {
   return (
     <section className={collapsed ? "library-strip collapsed" : "library-strip"} aria-label="Library Strip" data-collapsed={collapsed}>
       <div className="strip-scroll" hidden={collapsed} role="list" aria-label="Recent captures">
@@ -38,6 +40,7 @@ export function LibraryStrip({ images, loaded, loader, currentPath, selected, on
             onClick={onClick}
             onCopy={onCopy}
             onDelete={onDelete}
+            onMenu={onMenu}
           />
         ))}
       </div>

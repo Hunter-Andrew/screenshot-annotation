@@ -10,6 +10,14 @@ pub fn bgra_to_opaque_rgba(pixels: &mut [u8]) {
 }
 
 /// Encode 8-bit RGBA pixels as a PNG.
+/// Some programs put a 32-bit bitmap on the Windows clipboard whose alpha bytes are all zero (they never filled
+/// them in); read as is, that picture would be fully transparent. All-zero alpha is taken as "opaque".
+pub fn opaque_if_alpha_unset(rgba: &mut [u8]) {
+    if rgba.chunks_exact(4).all(|px| px[3] == 0) {
+        rgba.chunks_exact_mut(4).for_each(|px| px[3] = 255);
+    }
+}
+
 pub fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
     if rgba.len() != (width as usize) * (height as usize) * 4 {
         return Err("pixel buffer does not match the image size".into());
@@ -35,6 +43,16 @@ mod tests {
         let mut px = [10, 20, 30, 0, 1, 2, 3, 77];
         bgra_to_opaque_rgba(&mut px);
         assert_eq!(px, [30, 20, 10, 255, 3, 2, 1, 255]);
+    }
+
+    #[test]
+    fn all_zero_alpha_is_read_as_opaque_and_real_alpha_is_kept() {
+        let mut unset = vec![1, 2, 3, 0, 4, 5, 6, 0];
+        opaque_if_alpha_unset(&mut unset);
+        assert_eq!(unset, vec![1, 2, 3, 255, 4, 5, 6, 255]);
+        let mut real = vec![1, 2, 3, 0, 4, 5, 6, 128];
+        opaque_if_alpha_unset(&mut real);
+        assert_eq!(real, vec![1, 2, 3, 0, 4, 5, 6, 128]);
     }
 
     #[test]

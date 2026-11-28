@@ -28,7 +28,6 @@ export type Edit =
   /** What fills the area outside the Capture (ticket 37); null is "not chosen yet" (the Settings default applies). */
   | { kind: "setBackground"; background: Background | null }
   /** Whether the editor shows what lies outside the visible area; null is "not stored" (counts as true). */
-  | { kind: "setShowOutside"; showOutside: boolean | null }
   /** The base area and the Annotations that grew the area past it (M4 polish B); null: nothing grew it (or the user set the area). */
   | { kind: "setGrowth"; growth: Growth | null }
   /** Several edits applied in order as one step: an Annotation and the growth of the area that includes it. */
@@ -75,11 +74,6 @@ export function applyEdit(image: AnnotatedImage, edit: Edit): AnnotatedImage {
       if ((model.background ?? null) === edit.background) return image;
       const { background: _old, ...rest } = model;
       return { ...image, model: edit.background === null ? rest : { ...rest, background: edit.background } };
-    }
-    case "setShowOutside": {
-      if ((model.showOutside ?? null) === edit.showOutside) return image;
-      const { showOutside: _old, ...rest } = model;
-      return { ...image, model: edit.showOutside === null ? rest : { ...rest, showOutside: edit.showOutside } };
     }
     case "setGrowth": {
       if (sameGrowth(growthOf(model), edit.growth)) return image;

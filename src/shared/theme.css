@@ -26,6 +26,8 @@
   --muted: #5f6676;
   --line: #d8dbe3;
   --well: #c9cdd6;
+  /* The editor around the canvas (keep OUTSIDE_RGB in src/editor/Editor.tsx equal). */
+  --outside: #f4f3f0;
   --accent: #520df2;
   --accent-fg: #ffffff;
   --accent-text: #520df2;
@@ -50,6 +52,9 @@
   --select-edge: #3fe0b8;
   --select-icon: #08856a;
   --select-ring: #12a27f;
+  /* The open panel's region in a collapse toggle's panel icon: the mint selection fill with a mint edge. */
+  --panel-fill: #c4f5e5;
+  --panel-edge: #3fe0b8;
   --control: #520df2;
   --danger: #c81e1e;
   --warn: #8a5200;
@@ -65,6 +70,7 @@
   --muted: #9aa1b2;
   --line: #333847;
   --well: #0e1015;
+  --outside: #07090d;
   --accent: #6d32f5;
   --accent-fg: #ffffff;
   --accent-text: #b39bff;
@@ -87,6 +93,8 @@
   --select-edge: #6d32f5;
   --select-icon: #b39bff;
   --select-ring: #a78bfa;
+  --panel-fill: #b39bff;
+  --panel-edge: #b39bff;
   --control: #9b6dff;
   --danger: #f87171;
   --warn: #fbbf24;

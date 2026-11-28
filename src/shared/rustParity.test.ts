@@ -85,7 +85,6 @@ describe("TS/Rust shared constants", () => {
     expect(decimalRange("TEXT_MAX_HEIGHT_RATIO")).toEqual(TEXT_MAX_HEIGHT_RATIO);
     expect(text("DEFAULT_DARK_BACKGROUND")).toBe(DEFAULT_DARK_BACKGROUND);
     expect(decimalRange("OUTSIDE_DARKNESS")).toEqual(OUTSIDE_DARKNESS);
-    expect(rust("settings.rs").match(/pub const DEFAULT_SHOW_OUTSIDE: bool = (\w+);/)?.[1]).toBe(String(DEFAULT_IMAGE_SETTINGS.showOutsideDefault));
   });
 
   it("the bridge's image-setting commands exist in lib.rs, are registered, and use the argument names Rust expects", () => {
@@ -99,7 +98,6 @@ describe("TS/Rust shared constants", () => {
       set_app_theme: "theme: String",
       set_dark_background: "color: String",
       set_outside_darkness: "percent: f64",
-      set_show_outside_default: "show: bool",
       set_text_auto_widen: "enabled: bool",
       set_text_max_height_ratio: "ratio: f64",
       set_text_min_width: "pixels: u32",

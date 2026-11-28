@@ -78,7 +78,7 @@ const DARK = [0x19, 0x19, 0x19, 255]; // the Dark image background setting's def
 const zoomLevel = (page: Page) => page.getByLabel("Zoom level").textContent();
 
 // Big enough for a 300 x 200 Capture to be at 100% with its whole dark margin on screen.
-test.use({ viewport: { width: 1000, height: 700 } });
+test.use({ viewport: { width: 1000, height: 700 }, colorScheme: "dark" });
 
 test.beforeEach(async ({ page }) => {
   await shapesReturnToSelect(page);
@@ -375,13 +375,17 @@ test.describe("the view", () => {
     const stage = await stageBox(page);
     await drag(page, { x: stage.x + 100, y: stage.y + 50 }, { x: stage.x + 250, y: stage.y + 150 });
     await expect.poll(async () => Math.round((await page.locator(".area").boundingBox())!.width)).toBe(150);
+    // The outside shows only while cropping: back to the Crop tool if the drag returned to Select.
+    const crop = page.getByRole("button", { name: /^Crop \(/ });
+    if ((await crop.getAttribute("aria-pressed")) !== "true") await page.keyboard.press("c");
+    await expect(crop).toHaveAttribute("aria-pressed", "true");
 
     const inside = (await liveArea(page, { x: 10, y: 10, w: 1, h: 1 }))!.data;
     expect(inside).toEqual(pattern(110, 60));
     // The cropped-out Capture is at area (-20, 20) = Capture (80, 70): 5% of its own colour plus 95% of the dim.
     const outside = await liveArea(page, { x: -20, y: 20, w: 1, h: 1 });
     const own = pattern(80, 70);
-    const dim = [6, 8, 12];
+    const dim = [7, 9, 13]; // the dark theme's --outside
     [0, 1, 2].forEach((k) => expect(Math.abs(outside!.data[k]! - (own[k]! * 0.05 + dim[k]! * 0.95))).toBeLessThanOrEqual(2));
     expect(outside!.data[3]).toBe(255);
     // The margin is not painted by the canvas at all: it is the well's own dark fill.

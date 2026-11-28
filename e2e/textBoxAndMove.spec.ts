@@ -152,7 +152,7 @@ test("dragging a callout keeps its tail's tip where it was; with Shift the tip m
   expect(shifted!.tip).toEqual(moved!.tip);
 });
 
-test("right-clicking the canvas opens Paste, Copy and Copy Original Image; the last copies the bare Capture", async ({ page }) => {
+test("right-clicking the canvas opens Paste, Copy, Copy Original Image and the two Duplicates; the last copies the bare Capture", async ({ page }) => {
   const at = await open(page);
   // An annotation, so that the two copies differ.
   await page.keyboard.press("r");
@@ -168,7 +168,7 @@ test("right-clicking the canvas opens Paste, Copy and Copy Original Image; the l
   await page.mouse.click(p.x, p.y, { button: "right" });
   const menu = page.getByRole("menu", { name: "Canvas" });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitem")).toHaveText([/Paste/, /^Copy/, /Copy Original Image/]);
+  await expect(menu.getByRole("menuitem")).toHaveText([/Paste/, /^Copy/, /Copy Original Image/, /^Duplicate$/, /Duplicate Original Image/]);
   await menu.getByRole("menuitem", { name: /^Copy(?! Original)/ }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as InPage).__fakeBridge.copiedImages.length)).toBe(1);
 

@@ -138,6 +138,10 @@ export function createTauriBridge(): PlatformBridge {
     },
     openKeyboardSettings: () => invoke<void>("open_keyboard_settings"),
     copyImage: (png) => invoke<void>("copy_image", png),
+    readClipboardImage: async () => {
+      const png = new Uint8Array(asBuffer(await invoke<ArrayBuffer>("read_clipboard_image")));
+      return png.length > 0 ? png : null;
+    },
     saveToLibrary: (png, capturedAt) =>
       invoke<string>("library_save", png, { headers: { "x-captured-at": formatStamp(capturedAt) } }),
     // The path travels in a header, which cannot carry arbitrary characters: percent-encode it.
@@ -208,7 +212,6 @@ export function createTauriBridge(): PlatformBridge {
     setCropMargin: (pixels) => invoke<void>("set_crop_margin", { pixels }),
     setDarkBackground: (color) => invoke<void>("set_dark_background", { color }),
     setOutsideDarkness: (percent) => invoke<void>("set_outside_darkness", { percent }),
-    setShowOutsideDefault: (show) => invoke<void>("set_show_outside_default", { show }),
     setTextAutoWiden: (enabled) => invoke<void>("set_text_auto_widen", { enabled }),
     setTextMaxHeightRatio: (ratio) => invoke<void>("set_text_max_height_ratio", { ratio }),
     setTextMinWidth: (pixels) => invoke<void>("set_text_min_width", { pixels }),
