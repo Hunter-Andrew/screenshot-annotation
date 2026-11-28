@@ -22,7 +22,7 @@ import { kindOf } from "../core/annotations";
 import { DEFAULT_IMAGE_STYLE } from "../core/annotations/image";
 import { checkPastedImage, placeImage } from "../core/pasteImage";
 import { createEditSession, type EditSession } from "../core/editSession";
-import type { HistoryState } from "../core/history";
+import { type HistoryState, withoutSavedColorSteps } from "../core/history";
 import { readSize } from "../core/png";
 import type { Font, GroupId, PropertyGroups, Style } from "../core/propertyGroups";
 import type { PlatformBridge } from "../platform/bridge";
@@ -53,6 +53,8 @@ import { ToolColumn } from "./ToolColumn";
 import { DelayCapture } from "./DelayCapture";
 import { useEasedNumber } from "./useEasedNumber";
 import { useStickyStyles } from "./stickyStyles";
+import { SavedColorsContext, type SavedColorsAccess } from "./style/savedColorsAccess";
+import { createSavedColorsStore, DEFAULT_SAVED_COLORS } from "../shared/savedColors";
 import { useWellView } from "./useWellView";
 import { visibleCaptureArea } from "./view";
 
@@ -99,6 +101,11 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   const [selection, setSelection] = useState(NO_SELECTION);
   const openToken = useRef(0);
   const image = useSessionImage(current?.session ?? null);
+  // Undo and Redo follow the history too: a Saved color step leaves the image as it was.
+  useSyncExternalStore(
+    useCallback((onChange) => current?.session.subscribe(onChange) ?? (() => {}), [current]),
+    () => current?.session.history ?? null,
+  );
   const nextId = useRef(0);
   const [status, setStatus] = useState<string | null>(null);
   // The real capture hotkey, for the empty-state hint; null until the platform has answered.
@@ -134,6 +141,36 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   const stickyStyles = useStickyStyles(bridge, setToolStyles, setBehavior);
   // Undo history of each Library image, kept in local app data between runs (ticket 13).
   const historyStore = useMemo(() => createHistoryStore({ bridge }), [bridge]);
+  // The Saved colors, shared with every other window through settings.json.
+  const savedColors = useMemo(() => createSavedColorsStore(bridge, DEFAULT_SAVED_COLORS), [bridge]);
+  useEffect(() => savedColors.connect(), [savedColors]);
+  // Saved color undo steps are never written to the history file (ADR 0010); an image's whole history is kept here
+  // when another image replaces it, so opening it again in this run brings them back.
+  const keptHistories = useRef(new Map<string, HistoryState>());
+  const savedColorsAccess = useMemo<SavedColorsAccess>(
+    () => ({
+      store: savedColors,
+      // Replace and Delete are undo steps of the open image; with none open they simply happen.
+      change: (change) => {
+        const entry = currentRef.current;
+        if (entry && !entry.readOnly) entry.session.apply({ kind: "savedColors", change });
+        else savedColors.apply(change);
+      },
+      beginPicker: () => currentRef.current?.session.beginGroup(),
+      endPicker: (cancel) => currentRef.current?.session.endGroup(cancel) ?? false,
+    }),
+    [savedColors],
+  );
+  useEffect(() => {
+    const entry = current;
+    return () => {
+      const path = entry?.persister.path;
+      if (!entry || !path) return;
+      const history = entry.session.history;
+      if ([...history.undo, ...history.redo].some((step) => step.redo.kind === "savedColors")) keptHistories.current.set(path, history);
+      else keptHistories.current.delete(path);
+    };
+  }, [current]);
 
   useEffect(() => {
     let cancelled = false;
@@ -173,7 +210,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       options: { path?: string; readOnly?: boolean; note?: string; history?: HistoryState } = {},
     ): Entry => {
       const id = nextId.current++;
-      const session = createEditSession(decoded, { history: options.history });
+      const session = createEditSession(decoded, { history: options.history, savedColors });
       const note = options.note ?? "";
       const persister = createPersister({
         bridge,
@@ -196,10 +233,11 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           );
         },
       });
-      session.subscribe(() => persister.markDirty());
+      // A Saved color step does not change the image: nothing to save.
+      session.subscribe(({ edit }) => edit.kind !== "savedColors" && persister.markDirty());
       return { id, session, persister, capturedAt, readOnly: options.readOnly === true };
     },
-    [bridge, renderForExport, historyStore, refreshLibrary],
+    [bridge, renderForExport, historyStore, refreshLibrary, savedColors],
   );
 
   /**
@@ -223,7 +261,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
         if (token !== openToken.current) return;
         // The pixels of pasted images that were deleted come back with the history, for Undo.
         const decoded = restored ? { ...fromFile, images: { ...restored.images, ...fromFile.images } } : fromFile;
-        const history = restored?.history;
+        // Opened again in this run: its Saved color steps come back too, if the file still holds the rest of that history.
+        const kept = keptHistories.current.get(file.path);
+        const history =
+          kept && restored && JSON.stringify(withoutSavedColorSteps(kept)) === JSON.stringify(restored.history) ? kept : restored?.history;
         const entry = createEntry(decoded, capturedAtFromPath(file.path) ?? new Date(), {
           path: file.path,
           readOnly: decoded.readOnly,
@@ -907,6 +948,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             <p className="empty">Press {formatCombo(hotkey)} to capture</p>
           ) : null}
         </main>
+        <SavedColorsContext.Provider value={savedColorsAccess}>
         <StylePanel
           kind={readOnly ? null : (styledKind ?? null)}
           selectedCount={selectedIds.length}
@@ -957,6 +999,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
                 }
           }
         />
+        </SavedColorsContext.Provider>
         <LibraryStrip
           images={library.images}
           loaded={library.loaded}

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { LASER_POINTER_SIZES, type PlatformBridge, type LaserPointerSettings, type LaserPointerSize } from "../platform/bridge";
-import { ColorField } from "../editor/style/ColorField";
+import { SavedColorChoice } from "./SavedColorChoice";
 
 const SIZE_LABELS: Record<LaserPointerSize, string> = { small: "Small", medium: "Medium", large: "Large" };
 
 /**
- * Settings > Demo tools > the laser pointer's look (ticket 50): colour (the editor's palette, picker and hex
- * field), size and the click ripple, each stored at once and shown on a visible Laser pointer at once. Also a switch that
+ * Settings > Demo tools > the laser pointer's look (ticket 50): colour (one of the editor's Saved colors),
+ * size and the click ripple, each stored at once and shown on a visible Laser pointer at once. Also a switch that
  * shows whether the Laser pointer is on (the hotkey and the tray item change it too) so the look can be tried here.
  */
 export function LaserPointerSettings({ bridge }: { bridge: PlatformBridge }) {
@@ -70,7 +70,7 @@ export function LaserPointerSettings({ bridge }: { bridge: PlatformBridge }) {
         Laser pointer is on
       </label>
       <p className="muted">Off at every start. Switch it on here, from the tray menu or with its hotkey to see changes on the Laser pointer.</p>
-      <ColorField label="Laser pointer color" color={look?.color ?? "#e02424"} onPick={(color) => change({ color })} />
+      <SavedColorChoice bridge={bridge} label="Laser pointer color" color={look?.color ?? "#e02424"} onPick={(color) => change({ color })} />
       <fieldset disabled={look === null} style={{ border: 0, padding: 0, margin: "8px 0" }}>
         <legend>Size</legend>
         {LASER_POINTER_SIZES.map((size) => (

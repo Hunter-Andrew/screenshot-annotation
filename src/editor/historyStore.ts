@@ -3,7 +3,7 @@
 // them to the bridge's four file operations. Nothing here throws on a bad or unreadable history: it
 // is a convenience, and an image must always open.
 import { contentHash } from "../core/hash";
-import { HISTORY_CAP, type HistoryState, historyImageIds } from "../core/history";
+import { HISTORY_CAP, type HistoryState, historyImageIds, withoutSavedColorSteps } from "../core/history";
 import { expiryCutoff, restoreHistory, serializeHistory } from "../core/historyFile";
 import type { PlatformBridge } from "../platform/bridge";
 
@@ -79,10 +79,12 @@ export function createHistoryStore(options: {
   return {
     openWithImages,
     open: async (path, png) => (await openWithImages(path, png)).history,
-    save: (path, png, history, pasted) =>
+    save: (path, png, full, pasted) =>
       enqueue(() =>
         quietly(async () => {
           const key = await historyKey(path);
+          // Saved color steps last for the run only (ADR 0010): the file holds the image's own steps.
+          const history = withoutSavedColorSteps(full);
           if (history.undo.length === 0 && history.redo.length === 0) return bridge.deleteHistory(key);
           const capped = { undo: history.undo.slice(-HISTORY_CAP), redo: history.redo.slice(-HISTORY_CAP) };
           // The bytes of images the steps can put back and the Library PNG does not hold.

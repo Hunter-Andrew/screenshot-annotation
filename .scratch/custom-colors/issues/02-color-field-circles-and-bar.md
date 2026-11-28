@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 - [ ] Every color control of every tool shows the same saved colors; a change shows everywhere at once

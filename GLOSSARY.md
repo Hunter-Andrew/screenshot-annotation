@@ -49,6 +49,14 @@ _Avoid_: Callout without a tail, label
 Part of the text of a Text or Callout that has its own size, Bold, Italic, Underline or color, chosen while editing the box with the characters selected. Each such range of characters is a run (stored in the Annotation's `runs`, the text itself stays plain) and overrides only the properties it names; the rest follows the box's Font. Characters are selected with the keyboard or the mouse (a drag, a double-click on a word) and the Font controls then change only them; with a caret only they change the whole box. Alignment and the Text outline always belong to the whole box. A change of the whole box's size, Bold, Italic, Underline or color clears that property on every run, so "make everything 24 px" does what it says. A bigger run makes its line taller.
 _Avoid_: Rich text (in code and docs), span, formatting, mixed font
 
+**Saved colors**:
+The user's own list of colors, shown as circles in every color control of every tool (Stroke, Fill, Border, Font and run color, Text outline) and, for choosing only, for the Laser pointer in Settings. One list for all of them, kept in settings.json; it starts as 8 defaults and "Reset colors" in Settings puts those back. A click on a circle sets the Selected color; right-click offers Replace with selected color and Delete (both undoable in the open image, for the run only: ADR 0010); a circle can be dragged to another place; a + circle saves a Selected color that is not saved yet. A Saved color is copied into what uses it, never linked: replacing or deleting one changes no Annotation and no tool's color.
+_Avoid_: Palette, swatches, custom colors, presets
+
+**Selected color**:
+The color a color control is set to now: the tool's, or the selected Annotation's. Shown as a long rounded bar under the Saved colors; a click on it opens the color picker (a wheel, brightness, hex code, eyedropper, Cancel). It may be a color that is not saved. A change sticks to the tool only while no Annotation is selected.
+_Avoid_: Current color, active color, custom color
+
 **Pasted image**:
 A picture pasted from the clipboard into an Annotated Image as an Annotation of its own, which can be moved, resized, given a border and made translucent. It is not part of the Capture.
 _Avoid_: Sticker, overlay image

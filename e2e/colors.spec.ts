@@ -2,9 +2,9 @@ import { expect, type Page, test } from "@playwright/test";
 import { shapesReturnToSelect } from "./legacyStyles";
 import { decodePixels } from "../src/core/testing";
 
-// The hex field of the Style panel's ColorField (ticket 34) in real Chromium with the real Fabric
-// canvas and the fake platform bridge: typed colors reach the Export's pixels and survive a restart,
-// an invalid value changes nothing.
+// Saved colors and the Selected color (custom-colors spec) in real Chromium with the real Fabric canvas
+// and the fake platform bridge: a picked color reaches the Export's pixels, a tool's color and the Saved
+// colors survive a restart, an invalid hex changes nothing, and Replace/Delete are undo steps.
 
 interface Shape {
   type: string;
@@ -66,33 +66,38 @@ async function drawRect(page: Page, width: number) {
   await expectSaved(page, ([r]) => r?.type === "rect", "the rectangle is saved");
 }
 
-async function typeHex(page: Page, name: string, text: string) {
-  const field = page.getByRole("textbox", { name, exact: true });
+const bar = (page: Page, label: string) => page.getByRole("button", { name: new RegExp(`^${label}: #`) });
+/** Open the picker of `label`, type `text` into its hex field, and close it with a click outside (keeps the color). */
+async function pickHex(page: Page, label: string, text: string) {
+  await bar(page, label).click();
+  const field = page.getByRole("textbox", { name: "Hex" });
   await field.fill(text);
   await field.press("Enter");
-  return field;
+  await page.getByRole("heading", { name: "Style" }).click();
+  await expect(page.getByRole("dialog", { name: "Color picker" })).toHaveCount(0);
 }
+const savedColors = (page: Page) => page.evaluate(() => (window as unknown as { __fakeBridge: { savedColors: string[] } }).__fakeBridge.savedColors);
 
 test.beforeEach(async ({ page }) => {
   await shapesReturnToSelect(page);
 });
 
-test.describe("hex color field", () => {
+test.describe("colors", () => {
   test.use({ viewport: { width: 760, height: 520 } });
 
-  test("typed stroke and fill hex colors reach the Export's pixels and are remembered after a reload", async ({ page }) => {
+  test("picked stroke and fill colors reach the Export's pixels; a tool's own color is remembered after a reload", async ({ page }) => {
     await page.goto("/");
     await capture(page, 400, 300);
     await drawRect(page, 400);
 
     await page.getByRole("button", { name: "Solid" }).click();
-    await typeHex(page, "Color hex", "#2563EB"); // upper case, with #
-    await typeHex(page, "Fill color hex", "f80"); // short form, no #
-    await expect(page.getByRole("textbox", { name: "Fill color hex" })).toHaveValue("#ff8800");
+    await pickHex(page, "Color", "#2563EB"); // upper case, with #
+    await pickHex(page, "Fill color", "f80"); // short form, no #
+    await expect(bar(page, "Fill color")).toHaveAccessibleName("Fill color: #ff8800");
     await expectSaved(
       page,
       ([r]) => r?.stroke.color === "#2563eb" && r.fill.color === "#ff8800" && r.fill.mode === "solid",
-      "typed colors saved in the stored #rrggbb format",
+      "picked colors saved in the stored #rrggbb format",
     );
     const [r] = await savedShapes(page);
     const [x, y, w, h] = [Math.round(r!.x), Math.round(r!.y), Math.round(r!.width), Math.round(r!.height)];
@@ -109,41 +114,69 @@ test.describe("hex color field", () => {
     expect(px(x + w / 2, y + h / 2)).toEqual([255, 136, 0, 255]); // the inside: #ff8800
     expect(px(5, 5)).toEqual([200, 200, 200, 255]);
 
+    // Restyling the selected rectangle did not change the tool; with nothing selected, it does.
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("r");
+    await expect(bar(page, "Color")).toHaveAccessibleName("Color: #e02424");
+    await pickHex(page, "Color", "#9333ea");
+
     // The "app restarts": the fake platform keeps its settings like settings.json.
     await expect
       .poll(() => page.evaluate(() => JSON.stringify((window as unknown as InPage).__fakeBridge.toolStyles)), { timeout: 4000 })
-      .toContain("#ff8800");
+      .toContain("#9333ea");
     await page.reload();
     await expect(page.getByRole("img", { name: "Capture" })).toBeVisible();
     await expect(page.locator(".canvas-container")).toHaveCount(1);
 
     await page.keyboard.press("r");
-    await expect(page.getByRole("textbox", { name: "Color hex", exact: true })).toHaveValue("#2563eb");
-    await expect(page.getByRole("textbox", { name: "Fill color hex" })).toHaveValue("#ff8800");
-    // The reopened rectangle itself kept its colors too.
+    await expect(bar(page, "Color")).toHaveAccessibleName("Color: #9333ea");
+    // The reopened rectangle itself kept its colors.
     await expectSaved(page, ([s]) => s?.stroke.color === "#2563eb" && s.fill.color === "#ff8800", "still saved");
   });
 
-  test("invalid input shows an error and leaves the color alone; the field follows the palette", async ({ page }) => {
+  test("an invalid hex shows red and leaves the color alone; Escape puts the color back", async ({ page }) => {
     await page.goto("/");
     await capture(page, 400, 300);
     await drawRect(page, 400);
-    const field = page.getByRole("textbox", { name: "Color hex", exact: true });
-    await expect(field).toHaveValue("#e02424");
+    await expect(bar(page, "Color")).toHaveAccessibleName("Color: #e02424");
 
-    await typeHex(page, "Color hex", "#12345g");
+    await bar(page, "Color").click();
+    const field = page.getByRole("textbox", { name: "Hex" });
+    await field.fill("#12345g");
     await expect(field).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByRole("alert")).toBeVisible();
     await page.waitForTimeout(1300); // longer than the auto-save pause
     expect((await savedShapes(page))[0]!.stroke.color).toBe("#e02424");
 
-    await field.blur();
-    await expect(field).toHaveValue("#e02424");
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await field.fill("#16a34a");
+    await expect(bar(page, "Color")).toHaveAccessibleName("Color: #16a34a"); // live
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Color picker" })).toHaveCount(0);
+    await expect(bar(page, "Color")).toHaveAccessibleName("Color: #e02424");
+    await page.waitForTimeout(1300);
+    expect((await savedShapes(page))[0]!.stroke.color).toBe("#e02424");
+  });
 
-    await page.getByRole("button", { name: "Color #16a34a" }).click();
-    await expect(field).toHaveValue("#16a34a");
-    await expectSaved(page, ([r]) => r?.stroke.color === "#16a34a", "palette still works");
+  test("a saved color is kept after a reload; Replace and Delete are undone and redone", async ({ page }) => {
+    await page.goto("/");
+    await capture(page, 400, 300);
+    await page.keyboard.press("r");
+    await pickHex(page, "Color", "#14b8a6");
+    await page.getByRole("button", { name: "Save color #14b8a6" }).click();
+    await expect.poll(() => savedColors(page)).toContain("#14b8a6");
+
+    await page.getByRole("button", { name: "Color #e02424" }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect.poll(() => savedColors(page)).not.toContain("#e02424");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(() => savedColors(page)).toContain("#e02424");
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect.poll(() => savedColors(page)).not.toContain("#e02424");
+
+    await page.reload();
+    await expect(page.getByRole("img", { name: "Capture" })).toBeVisible();
+    await page.keyboard.press("a");
+    await expect(page.getByRole("button", { name: "Color #14b8a6" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Color #e02424", exact: true })).toHaveCount(0);
   });
 
   test("typing letters that are tool shortcuts into the hex field keeps the tool and the picture", async ({ page }) => {
@@ -151,7 +184,8 @@ test.describe("hex color field", () => {
     await capture(page, 400, 300);
     await drawRect(page, 400);
 
-    const field = page.getByRole("textbox", { name: "Color hex", exact: true });
+    await bar(page, "Color").click();
+    const field = page.getByRole("textbox", { name: "Hex" });
     await field.click();
     await page.keyboard.press("Control+A");
     await page.keyboard.type("aelrtpv");

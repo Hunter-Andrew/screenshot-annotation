@@ -4,6 +4,9 @@ import { type ArrowAnnotation } from "./annotation";
 import { createFromCapture } from "./annotatedImage";
 import { applyEdit, createEditSession } from "./editSession";
 import { encodeRgbaPng } from "./png";
+import { withoutSavedColorSteps } from "./history";
+
+const blank = () => createFromCapture(capture());
 
 const capture = () => encodeRgbaPng(1, 1, new Uint8Array([1, 2, 3, 255]));
 const arrow = (id: string, x2 = 50): ArrowAnnotation => ({
@@ -179,5 +182,112 @@ describe("EditSession undo and redo", () => {
     while (session.undo()) undone++;
     expect(undone).toBe(200);
     expect(session.image.model.annotations).toHaveLength(30);
+  });
+});
+
+describe("a group (one color picker session)", () => {
+  const rect = (color: string) =>
+    ({ id: "r", type: "rect", x: 0, y: 0, width: 10, height: 10, rotation: 0, stroke: { color, width: 4 }, fill: { mode: "none", color: "#ffffff", opacity: 1 } }) as never;
+  const start = () => {
+    const session = createEditSession(blank(), { now: (() => { let t = 0; return () => (t += 10_000); })() });
+    session.apply({ kind: "add", annotation: rect("#e02424") });
+    return session;
+  };
+  const color = (session: ReturnType<typeof start>) => (session.image.model.annotations[0] as unknown as { stroke: { color: string } }).stroke.color;
+
+  it("is one undo step however many edits it holds, even far apart in time", () => {
+    const session = start();
+    session.beginGroup();
+    for (const c of ["#000001", "#000002", "#000003"]) session.apply({ kind: "update", id: "r", patch: { stroke: { color: c, width: 4 } } as never });
+    session.endGroup();
+    expect(session.history.undo).toHaveLength(2);
+    session.undo();
+    expect(color(session)).toBe("#e02424");
+    session.redo();
+    expect(color(session)).toBe("#000003");
+  });
+
+  it("starts a step of its own: reverting it never takes back the quick edit just before it", () => {
+    const session = createEditSession(blank(), { now: () => 0 }); // every edit at once: updates would merge
+    session.apply({ kind: "add", annotation: rect("#e02424") });
+    session.apply({ kind: "update", id: "r", patch: { stroke: { color: "#00ff00", width: 4 } } as never });
+    session.beginGroup();
+    session.apply({ kind: "update", id: "r", patch: { stroke: { color: "#000001", width: 4 } } as never });
+    session.endGroup(true);
+    expect(color(session)).toBe("#00ff00");
+  });
+
+  it("that ends where it began leaves no step and keeps Redo", () => {
+    const session = start();
+    session.apply({ kind: "update", id: "r", patch: { stroke: { color: "#00ff00", width: 4 } } as never });
+    session.undo();
+    session.beginGroup();
+    session.apply({ kind: "update", id: "r", patch: { stroke: { color: "#000001", width: 4 } } as never });
+    session.apply({ kind: "update", id: "r", patch: { stroke: { color: "#e02424", width: 4 } } as never });
+    session.endGroup();
+    expect(session.history.undo).toHaveLength(1);
+    expect(session.canRedo).toBe(true);
+  });
+});
+
+describe("Saved color steps", () => {
+  const target = () => {
+    let colors = [{ id: 1, color: "#e02424" }, { id: 2, color: "#2563eb" }];
+    return {
+      get colors() {
+        return colors;
+      },
+      apply(change: { op: string; id: number; color?: string; index?: number }) {
+        const at = colors.findIndex((c) => c.id === change.id);
+        if (change.op === "set") {
+          if (at < 0 || colors[at]!.color === change.color) return false;
+          colors = colors.map((c) => (c.id === change.id ? { id: c.id, color: change.color! } : c));
+        } else if (change.op === "remove") {
+          if (at < 0) return false;
+          colors = colors.filter((c) => c.id !== change.id);
+        } else {
+          if (at >= 0) return false;
+          colors = [...colors.slice(0, change.index), { id: change.id, color: change.color! }, ...colors.slice(change.index)];
+        }
+        return true;
+      },
+      invert(change: { op: string; id: number; color?: string }) {
+        const at = colors.findIndex((c) => c.id === change.id);
+        if (change.op === "set") return at < 0 || colors[at]!.color === change.color ? null : { op: "set", id: change.id, color: colors[at]!.color };
+        if (change.op === "remove") return at < 0 ? null : { op: "insert", id: change.id, color: colors[at]!.color, index: at };
+        return at >= 0 ? null : { op: "remove", id: change.id };
+      },
+    };
+  };
+
+  it("undo and redo through the session's target, without changing the image", () => {
+    const colors = target();
+    const session = createEditSession(blank(), { savedColors: colors as never });
+    const before = session.image;
+    session.apply({ kind: "savedColors", change: { op: "set", id: 1, color: "#ff00ff" } });
+    session.apply({ kind: "savedColors", change: { op: "remove", id: 2 } });
+    expect(colors.colors).toEqual([{ id: 1, color: "#ff00ff" }]);
+    session.undo();
+    session.undo();
+    expect(colors.colors).toEqual([{ id: 1, color: "#e02424" }, { id: 2, color: "#2563eb" }]);
+    session.redo();
+    expect(colors.colors[0]!.color).toBe("#ff00ff");
+    expect(session.image).toBe(before);
+  });
+
+  it("a step whose circle is gone is skipped like any stale step", () => {
+    const colors = target();
+    const session = createEditSession(blank(), { savedColors: colors as never });
+    session.apply({ kind: "add", annotation: { id: "a", type: "line", x1: 0, y1: 0, x2: 1, y2: 1, stroke: { color: "#000000", width: 2 } } as never });
+    session.apply({ kind: "savedColors", change: { op: "set", id: 1, color: "#ff00ff" } });
+    colors.apply({ op: "remove", id: 1 }); // gone some other way
+    expect(session.undo()).toBe(true); // skips the color step, takes back the add
+    expect(session.image.model.annotations).toHaveLength(0);
+  });
+
+  it("are left out of what is written to the history file", () => {
+    const session = createEditSession(blank(), { savedColors: target() as never });
+    session.apply({ kind: "savedColors", change: { op: "remove", id: 2 } });
+    expect(withoutSavedColorSteps(session.history).undo).toHaveLength(0);
   });
 });

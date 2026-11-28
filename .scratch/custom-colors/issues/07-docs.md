@@ -4,4 +4,4 @@
 
 **Blocked by:** 01-06
 
-**Status:** ready-for-agent
+**Status:** resolved

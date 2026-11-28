@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 - [ ] Picker overlaps the canvas, aligned to the panel's right edge

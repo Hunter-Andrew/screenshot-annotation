@@ -7,6 +7,11 @@ const memory = () => {
   return { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => void items.set(k, v) };
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const connected = (bridge: Parameters<typeof createSavedColorsStore>[0]) => {
+  const store = createSavedColorsStore(bridge);
+  store.connect();
+  return store;
+};
 const hexes = (store: { colors: readonly { color: string }[] }) => store.colors.map((c) => c.color);
 
 describe("cleanSavedColors", () => {
@@ -18,15 +23,15 @@ describe("cleanSavedColors", () => {
 
 describe("the Saved colors store", () => {
   it("starts with the defaults on a fresh install", async () => {
-    const store = createSavedColorsStore(createFakeBridge({ storage: memory() }));
+    const store = connected(createFakeBridge({ storage: memory() }));
     await settle();
     expect(hexes(store)).toEqual(DEFAULT_SAVED_COLORS);
   });
 
   it("writes changes through the bridge, and another window follows", async () => {
     const bridge = createFakeBridge({ storage: memory() });
-    const editor = createSavedColorsStore(bridge);
-    const settings = createSavedColorsStore(bridge);
+    const editor = connected(bridge);
+    const settings = connected(bridge);
     await settle();
     editor.add("#14B8A6");
     await settle();
@@ -35,7 +40,7 @@ describe("the Saved colors store", () => {
   });
 
   it("keeps a circle's id when it is moved, so a change can find it", async () => {
-    const store = createSavedColorsStore(createFakeBridge({ storage: memory() }));
+    const store = connected(createFakeBridge({ storage: memory() }));
     await settle();
     const red = store.colors[0]!;
     store.move(red.id, 4);
@@ -45,7 +50,7 @@ describe("the Saved colors store", () => {
   });
 
   it("inverts set and remove, and refuses stale changes", async () => {
-    const store = createSavedColorsStore(createFakeBridge({ storage: memory() }));
+    const store = connected(createFakeBridge({ storage: memory() }));
     await settle();
     const blue = store.colors[4]!;
     const undoSet = store.invert({ op: "set", id: blue.id, color: "#000001" });
@@ -59,7 +64,7 @@ describe("the Saved colors store", () => {
   });
 
   it("puts a removed circle back at the end when the list got shorter", async () => {
-    const store = createSavedColorsStore(createFakeBridge({ storage: memory() }));
+    const store = connected(createFakeBridge({ storage: memory() }));
     await settle();
     const white = store.colors[7]!;
     const undo = store.invert({ op: "remove", id: white.id })!;
@@ -69,9 +74,20 @@ describe("the Saved colors store", () => {
     expect(store.colors.at(-1)!.id).toBe(white.id);
   });
 
-  it("Reset colors (from any window) puts back the defaults", async () => {
+  it("follows nothing once disconnected, and again after connecting again (React StrictMode)", async () => {
     const bridge = createFakeBridge({ storage: memory() });
     const store = createSavedColorsStore(bridge);
+    store.connect()();
+    store.connect();
+    await settle();
+    expect(hexes(store)).toEqual(DEFAULT_SAVED_COLORS);
+    await bridge.setSavedColors(["#010203"]);
+    expect(hexes(store)).toEqual(["#010203"]);
+  });
+
+  it("Reset colors (from any window) puts back the defaults", async () => {
+    const bridge = createFakeBridge({ storage: memory() });
+    const store = connected(bridge);
     await settle();
     store.apply({ op: "remove", id: store.colors[0]!.id });
     await bridge.resetSavedColors();

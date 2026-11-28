@@ -242,8 +242,7 @@ test("the panel shows mixed when the selection holds different values, then the 
   await page.getByRole("region", { name: "Font" }).getByRole("button", { name: "Color #2563eb" }).click();
   await select(page, 0, 6);
   await expect(page.getByRole("spinbutton", { name: "Font size" })).toHaveValue("10");
-  await expect(page.getByRole("textbox", { name: "Text color hex" })).toHaveValue("");
-  await expect(page.getByRole("textbox", { name: "Text color hex" })).toHaveAttribute("placeholder", "mixed");
+  await expect(page.getByRole("button", { name: "Text color: mixed" })).toHaveText("mixed");
 });
 
 test("a Callout styles its selection the same way", async ({ page }) => {

@@ -32,18 +32,15 @@ test("colour, size and ripple are set in Demo tools and survive reopening Settin
   await expect(ripple(page)).not.toBeChecked();
 });
 
-test("a custom colour can be typed as hex and picked with the colour picker", async ({ page }) => {
+test("the colour is chosen from the editor's Saved colors only, and follows them", async ({ page }) => {
   await page.goto("/#settings");
-  const hex = page.getByRole("textbox", { name: "Laser pointer color hex" });
-  await hex.fill("#12ab34");
-  await hex.press("Enter");
+  await expect(page.getByRole("button", { name: /^Laser pointer color #/ })).toHaveCount(8);
+  await expect(page.getByText("Uses the editor's saved colors.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /hex/i })).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { __fakeBridge: { setSavedColors(c: string[]): Promise<void> } }).__fakeBridge.setSavedColors(["#12ab34", "#e02424"]));
+  await expect(page.getByRole("button", { name: /^Laser pointer color #/ })).toHaveCount(2);
+  await page.getByRole("button", { name: "Laser pointer color #12ab34" }).click();
   expect((await fake(page, (f) => f.laserPointerSettings)).color).toBe("#12ab34");
-  await page.getByLabel("Custom laser pointer color").fill("#ff8800");
-  expect((await fake(page, (f) => f.laserPointerSettings)).color).toBe("#ff8800");
-  await hex.fill("12");
-  await hex.press("Enter");
-  await expect(page.getByRole("alert")).toContainText("Use #RGB or #RRGGBB");
-  expect((await fake(page, (f) => f.laserPointerSettings)).color).toBe("#ff8800");
 });
 
 test("the on/off state follows the hotkey and the tray item, and is not saved", async ({ page }) => {

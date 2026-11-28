@@ -56,8 +56,8 @@ export interface SavedColorsStore {
   apply(change: SavedColorChange): boolean;
   /** The change that takes `change` back, as the list is now; null when `change` would change nothing. */
   invert(change: SavedColorChange): SavedColorChange | null;
-  /** Stop following the other windows. */
-  dispose(): void;
+  /** Read the stored list and follow the other windows until the returned function is called (an effect's cleanup). */
+  connect(): () => void;
 }
 
 /** Ids for every store of this window: an id never names two circles, even across a reload of the list. */
@@ -77,13 +77,17 @@ function withIds(colors: readonly string[], previous: readonly SavedColor[]): Sa
 const sameList = (a: readonly SavedColor[], b: readonly string[]) => a.length === b.length && a.every((c, i) => c.color === b[i]);
 
 /**
- * The store of one window. It starts empty, then holds what the bridge reads and whatever any window
- * writes later. Changes are written at once (they are rare: a click each).
+ * The store of one window. It starts with `initial`; once connected it holds what the bridge reads and
+ * whatever any window writes later. Changes are written at once (they are rare: a click each).
  */
-export function createSavedColorsStore(bridge: Pick<PlatformBridge, "getSavedColors" | "setSavedColors" | "onSavedColors">): SavedColorsStore {
-  let colors: readonly SavedColor[] = [];
+export function createSavedColorsStore(
+  bridge: Pick<PlatformBridge, "getSavedColors" | "setSavedColors" | "onSavedColors">,
+  /** What to show until the bridge has answered. */
+  initial: readonly string[] = [],
+): SavedColorsStore {
+  let colors: readonly SavedColor[] = withIds(cleanSavedColors(initial), []);
   let changedHere = false;
-  let disposed = false;
+  let connected = 0;
   const listeners = new Set<() => void>();
   const set = (next: readonly SavedColor[], write: boolean) => {
     colors = next;
@@ -95,17 +99,8 @@ export function createSavedColorsStore(bridge: Pick<PlatformBridge, "getSavedCol
   };
   const receive = (list: readonly string[]) => {
     const clean = cleanSavedColors(list);
-    if (!disposed && !sameList(colors, clean)) set(withIds(clean, colors), false);
+    if (!sameList(colors, clean)) set(withIds(clean, colors), false);
   };
-
-  bridge.getSavedColors().then(
-    (list) => {
-      // A change made before the first read wins: it is already on its way to settings.json.
-      if (!changedHere) receive(list);
-    },
-    () => {},
-  );
-  const unlisten = bridge.onSavedColors(receive);
 
   const indexOf = (id: number) => colors.findIndex((c) => c.id === id);
   const store: SavedColorsStore = {
@@ -163,9 +158,20 @@ export function createSavedColorsStore(bridge: Pick<PlatformBridge, "getSavedCol
           return index >= 0 ? null : { op: "remove", id: change.id };
       }
     },
-    dispose() {
-      disposed = true;
-      void unlisten.then((stop) => stop());
+    connect() {
+      const session = ++connected;
+      let unlisten: (() => void) | null = null;
+      let live = true;
+      void bridge.onSavedColors((list) => live && receive(list)).then((stop) => (live ? (unlisten = stop) : stop()));
+      bridge.getSavedColors().then(
+        // A change made here before the first read wins: it is already on its way to settings.json.
+        (list) => live && session === connected && !changedHere && receive(list),
+        () => {},
+      );
+      return () => {
+        live = false;
+        unlisten?.();
+      };
     },
   };
   return store;
