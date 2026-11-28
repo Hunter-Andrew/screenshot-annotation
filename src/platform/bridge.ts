@@ -8,7 +8,7 @@
 import type { Background } from "../core/annotation";
 import type { DrawingTool } from "../drawing/drawingState";
 import type { DrawingEdit } from "../drawing/toolbarState";
-import type { CheckerboardTheme, ImageSettings } from "../shared/imageSettings";
+import type { AppTheme, CheckerboardTheme, ImageSettings } from "../shared/imageSettings";
 
 /** A Capture handed to the editor: a plain PNG of one monitor at native resolution. */
 export interface CaptureResult {
@@ -330,7 +330,9 @@ export interface PlatformBridge {
   /** The default width / height of a new blank canvas, in pixels (1 to 8192). */
   setBlankWidth(pixels: number): Promise<void>;
   setBlankHeight(pixels: number): Promise<void>;
-  /** Store whether the Library Strip is collapsed to a thin bar (kept between launches). */
+  /** Store the app's theme ("system", "dark" or "light") and tell every window via `onImageSettings`. */
+  setAppTheme(theme: AppTheme): Promise<void>;
+  /** Store whether the Library Strip is collapsed to one slim row (kept between launches). */
   setLibraryStripCollapsed(collapsed: boolean): Promise<void>;
   /** Store whether the editor's tool column is collapsed to icons only (kept between launches). */
   setToolColumnCollapsed(collapsed: boolean): Promise<void>;

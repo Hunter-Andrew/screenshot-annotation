@@ -2,7 +2,7 @@ import { type Bindings, keyLabel } from "../shared/shortcutRegistry";
 import { formatCombo } from "../settings/hotkey";
 import { ToolIcon } from "./toolIcons";
 import type { Tool } from "./tools";
-import { PanelToggle, useCollapseVariant } from "./prototype/collapse.prototype"; // PROTOTYPE
+import { PanelHeader } from "./PanelIcon";
 
 interface Props {
   tools: readonly Tool[];
@@ -12,7 +12,7 @@ interface Props {
   onPick(tool: string): void;
   /** The global laser pointer's toggle at the bottom (not a tool): pressed while on; the tooltip names its hotkey. */
   laserPointer?: { on: boolean; hotkey: string | null; onToggle(): void };
-  /** Collapsed to icons only (names and keys hidden, still in each button's tooltip); the button at the top toggles it. */
+  /** Collapsed to icons only (names and keys hidden, still in each button's tooltip); the header's panel icon toggles it. */
   collapsed?: boolean;
   onToggleCollapsed?(): void;
 }
@@ -28,17 +28,9 @@ export function ToolColumn({
   collapsed = false,
   onToggleCollapsed,
 }: Props) {
-  const toggleLabel = collapsed ? "Expand Tools" : "Collapse Tools";
-  const proto = useCollapseVariant(); // PROTOTYPE: `?collapse=` swaps the toggle below
   return (
     <nav className="tools" aria-label="Tools" data-collapsed={collapsed}>
-      {proto && proto !== "now" ? (
-        onToggleCollapsed ? <PanelToggle variant={proto} panel="tools" collapsed={collapsed} onToggle={onToggleCollapsed} /> : null
-      ) : onToggleCollapsed ? (
-        <button type="button" className="tools-chevron" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} onClick={onToggleCollapsed}>
-          {collapsed ? "▸" : "◂"}
-        </button>
-      ) : null}
+      {onToggleCollapsed ? <PanelHeader panel="tools" name="Tools" collapsed={collapsed} onToggle={onToggleCollapsed} /> : null}
       {tools.map((tool) => {
         const name = `${tool.label} (${keyLabel(tool.shortcutAction, bindings)})`;
         return (

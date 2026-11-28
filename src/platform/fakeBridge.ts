@@ -859,6 +859,9 @@ export function createFakeBridge(
       if (!inRange(CANVAS_MARGIN, pixels)) throw new Error(`${pixels} is not a canvas margin`);
       writeImageSettings({ ...readImageSettings(), canvasMargin: pixels });
     },
+    setAppTheme: async (appTheme) => {
+      writeImageSettings({ ...readImageSettings(), appTheme });
+    },
     setLibraryStripCollapsed: async (collapsed) => {
       writeImageSettings({ ...readImageSettings(), libraryStripCollapsed: collapsed });
     },

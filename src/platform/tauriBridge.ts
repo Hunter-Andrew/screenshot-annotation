@@ -201,6 +201,7 @@ export function createTauriBridge(): PlatformBridge {
     getImageSettings: async () => sanitizeImageSettings(await invoke<unknown>("get_image_settings")),
     setImageBackground: (background) => invoke<void>("set_image_background", { background }),
     setCheckerboard: (theme) => invoke<void>("set_checkerboard", { theme }),
+    setAppTheme: (theme) => invoke<void>("set_app_theme", { theme }),
     setCanvasMargin: (pixels) => invoke<void>("set_canvas_margin", { pixels }),
     setLibraryStripCollapsed: (collapsed) => invoke<void>("set_library_strip_collapsed", { collapsed }),
     setToolColumnCollapsed: (collapsed) => invoke<void>("set_tool_column_collapsed", { collapsed }),

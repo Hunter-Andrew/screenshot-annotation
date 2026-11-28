@@ -507,6 +507,21 @@ fn set_checkerboard(app: AppHandle, state: tauri::State<'_, AppSettings>, theme:
     saved.or_else(|e| if e.kind() == std::io::ErrorKind::InvalidInput { Err(e.to_string()) } else { Ok(()) })
 }
 
+/// Stores the app's theme ("system", "dark" or "light"); same rules as `set_image_background`. Every window
+/// hears the change and recolours itself.
+#[tauri::command]
+fn set_app_theme(app: AppHandle, state: tauri::State<'_, AppSettings>, theme: String) -> Result<(), String> {
+    let mut data = state.data.lock().unwrap();
+    let saved = settings::set_app_theme(&state.dir, &mut data, &theme);
+    if let Err(e) = &saved {
+        diag::log(&format!("app theme set to {theme}; could not save settings.json (kept in memory): {e}"));
+    }
+    let now = data.image_settings();
+    drop(data);
+    let _ = app.emit(IMAGE_SETTINGS_EVENT, now);
+    saved.or_else(|e| if e.kind() == std::io::ErrorKind::InvalidInput { Err(e.to_string()) } else { Ok(()) })
+}
+
 /// Stores the canvas margin; same rules as `set_image_background` (a value outside its range is refused).
 #[tauri::command]
 fn set_canvas_margin(app: AppHandle, state: tauri::State<'_, AppSettings>, pixels: u32) -> Result<(), String> {
@@ -1543,6 +1558,7 @@ pub fn run() {
             get_image_settings,
             set_image_background,
             set_checkerboard,
+            set_app_theme,
             set_canvas_margin,
             set_crop_margin,
             set_library_strip_collapsed,

@@ -4,12 +4,14 @@ import { DrawingToolbar } from "./drawing/DrawingToolbar";
 import { Editor } from "./editor/Editor";
 import type { PlatformBridge } from "./platform/bridge";
 import { Settings } from "./settings/Settings";
+import { useAppTheme } from "./shared/useAppTheme";
 import { Overlay } from "./overlay/Overlay";
 import { LaserPointerDot } from "./laserPointer/LaserPointerDot";
 import { COUNTDOWN_HASH, DRAWING_HASH_PREFIX, DRAWING_TOOLBAR_HASH, OVERLAY_HASH_PREFIX, LASER_POINTER_HASH, SETTINGS_HASH, SHORTCUTS_HASH } from "./shared/constants";
 
 /** The Settings window loads this same page at `SETTINGS_HASH`; every other URL is the editor. */
 export function App({ bridge }: { bridge: PlatformBridge }) {
+  useAppTheme(bridge); // every window follows the App theme
   const { hash } = window.location;
   if (hash.startsWith(OVERLAY_HASH_PREFIX)) {
     return <Overlay bridge={bridge} monitor={Number(hash.slice(OVERLAY_HASH_PREFIX.length)) || 0} />;

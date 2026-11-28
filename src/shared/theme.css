@@ -1,11 +1,24 @@
-/* The app's own colours, defined once (ticket 42). Purple leads (selected tool, Copy, focus ring, canvas selection);
-   green (#25E8B7, Andrew 2026-11-19) is the second accent (Style panel headers, toggles, Library selection). #25E8B7
-   is very light: it is a FILL (with dark --accent2-fg text) and a decorative mark, never text or a lone indicator on a
-   light surface. There, --accent2-edge (borders, outlines, 3:1) and --accent2-text (text, 4.5:1) are darker shades of
-   the same hue; in the dark theme all three are #25E8B7. The Annotation palette (ColorField)
-   is the user's content and is not part of this. Both themes follow the system theme. Every pair is checked
-   against WCAG AA in theme.test.ts, so change a value there and here together. The canvas selection colour lives in
-   src/canvas/selectionColor.ts and must stay equal to the light --accent. */
+/* The app's own colours, defined once (ticket 42), as roles rather than hues. The two themes swap the app's two
+   colours, purple and green (#25E8B7, Andrew 2026-11-19):
+
+   role        dark                         light
+   ----------  ---------------------------  ---------------------------
+   action      green  (Lift gradient)       purple (Lift gradient)       New Blank Canvas, Capture, Copy, Fit
+   heading     green                        purple                       Style panel and Settings section headers
+   library     green                        purple                       the Library's current and selected images
+   select      purple tint ("Tool Tint")    pale mint                    selected tool, Laser Pointer, pressed
+                                                                         toggles, the chosen colour circle
+   control     purple                       purple                       checkboxes, radios and sliders (never mint:
+                                                                         they must stand out on white)
+
+   --accent (purple) stays for the focus ring, primary buttons and the canvas selection. Decided with Andrew in the
+   editor-aesthetics prototypes (Nov 2026, see .scratch/editor-aesthetics/spec.md).
+
+   The light theme is :root; the dark theme is <html data-theme="dark">, which main.tsx and useAppTheme.ts set from
+   the App theme setting (or from Windows while it is "system"). Every pair is checked against WCAG AA in
+   theme.test.ts, so change a value there and here together. The Annotation palette (ColorField) is the user's
+   content and is not part of this. The canvas selection colour lives in src/canvas/selectionColor.ts and must stay
+   equal to the light --accent. */
 :root {
   --bg: #eef0f4;
   --chrome: #ffffff;
@@ -18,13 +31,26 @@
   --accent-text: #520df2;
   --focus: #520df2;
   --pressed: #ece6fe;
-  --accent2: #25e8b7;
-  --accent2-fg: #0b1f1a;
-  --accent2-edge: #08856a;
-  --accent2-text: #046a50;
-  --pressed2: #e3fbf4;
-  --accent2-hi: #6ff3d1;
-  --accent2-shadow: rgba(8, 60, 46, 0.28);
+  /* Lift: --action-hi at the top easing into --action by 60%. The text sits on --action and keeps its contrast. */
+  --action: #4c0be0;
+  --action-hi: #7b45f7;
+  --action-fg: #ffffff;
+  --action-edge: #33068f;
+  --action-shadow: rgba(50, 10, 140, 0.35);
+  --action-text-shadow: 0 1px 1px rgba(20, 0, 80, 0.5);
+  --heading: #520df2;
+  --heading-line: #c2aefc;
+  --library: #520df2;
+  --library-tint: #ece6fe;
+  /* Pale mint is a quiet selection on white: the fill, a bold label and the icon carry the state; the mint border
+     is decoration (below 3:1 on white, by choice). The colour circle's ring has nothing else, so it is a deeper mint. */
+  --select-fill: #c4f5e5;
+  --select-tint: #e2faf2;
+  --select-fg: #0b1f1a;
+  --select-edge: #3fe0b8;
+  --select-icon: #08856a;
+  --select-ring: #12a27f;
+  --control: #520df2;
   --danger: #c81e1e;
   --warn: #8a5200;
   --toast-bg: #1b1e27;
@@ -32,28 +58,43 @@
   --toast-accent: #a78bfa;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #15171d;
-    --chrome: #1f222b;
-    --fg: #e8eaf0;
-    --muted: #9aa1b2;
-    --line: #333847;
-    --well: #0e1015;
-    --accent: #6d32f5;
-    --accent-fg: #ffffff;
-    --accent-text: #b39bff;
-    --focus: #a78bfa;
-    --pressed: #2d2358;
-    --accent2: #25e8b7;
-    --accent2-fg: #0b1f1a;
-    --accent2-edge: #25e8b7;
-    --accent2-text: #25e8b7;
-    --pressed2: #12392f;
-    --accent2-hi: #7cf5d6;
-    --accent2-shadow: rgba(0, 0, 0, 0.5);
-    --danger: #f87171;
-    --warn: #fbbf24;
-    color-scheme: dark;
-  }
+:root[data-theme="dark"] {
+  --bg: #15171d;
+  --chrome: #1f222b;
+  --fg: #e8eaf0;
+  --muted: #9aa1b2;
+  --line: #333847;
+  --well: #0e1015;
+  --accent: #6d32f5;
+  --accent-fg: #ffffff;
+  --accent-text: #b39bff;
+  --focus: #a78bfa;
+  --pressed: #2d2358;
+  --action: #25e8b7;
+  --action-hi: #7cf5d6;
+  --action-fg: #0b1f1a;
+  --action-edge: #25e8b7;
+  --action-shadow: rgba(0, 0, 0, 0.5);
+  --action-text-shadow: none;
+  --heading: #25e8b7;
+  --heading-line: #25e8b7;
+  --library: #25e8b7;
+  --library-tint: #12392f;
+  /* Tool Tint: the same dark purple fill and purple border for every selection. */
+  --select-fill: #2d2358;
+  --select-tint: #2d2358;
+  --select-fg: #ffffff;
+  --select-edge: #6d32f5;
+  --select-icon: #b39bff;
+  --select-ring: #a78bfa;
+  --control: #9b6dff;
+  --danger: #f87171;
+  --warn: #fbbf24;
+  color-scheme: dark;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--control);
 }

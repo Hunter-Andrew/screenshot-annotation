@@ -66,7 +66,7 @@ The collection of every Annotated Image the user has made.
 _Avoid_: History, gallery
 
 **Library Strip**:
-The horizontal row of Annotated Image thumbnails along the bottom of the editor; one of two views of the Library (the other is the full grid). A chevron on its top edge collapses it to a thin bar and expands it again; the choice is kept between launches.
+The horizontal row of Annotated Image thumbnails along the bottom of the editor; one of two views of the Library (the other is the full grid). The panel icon in its header (at the right, above "All Captures") collapses it to one slim row and expands it again; the choice is kept between launches.
 _Avoid_: Tray (means the Windows system tray), filmstrip, recent captures
 
 **Delay timer**:

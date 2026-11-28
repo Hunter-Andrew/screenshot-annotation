@@ -36,25 +36,30 @@
      the drag ended); let the pointer fall through to what is beneath. */
   pointer-events: none;
 }
-/* A toggle that is on: the second accent (green) as a fill with dark text. The selected tool overrides this with the main accent. */
+/* A toggle that is on (Thickness, Arrowheads, Bold…): the selection colours (purple tint in dark, pale mint in light). */
 .editor button[aria-pressed="true"] {
-  background: var(--accent2);
-  border-color: var(--accent2-edge);
-  color: var(--accent2-fg);
+  background: var(--select-fill);
+  border-color: var(--select-edge);
+  color: var(--select-fg);
+  font-weight: 600;
 }
-/* The second accent (green/turquoise) as a standing fill: New Blank Canvas, Capture and Copy.
-   A light-to-full gradient with a 1px top highlight gives it depth; it lifts on hover and presses in on click.
-   --accent2-hi is decorative only (top of the gradient); the text sits on --accent2 and keeps its contrast. */
+/* The action buttons: New Blank Canvas, Capture, Copy, and the Fit toggle while on. The "Lift" look: a lighter top
+   easing into the action colour by 60% (green in dark, purple in light), with a 1px top highlight; it lifts on hover
+   and presses in on click. --action-hi is decorative only; the text sits on --action and keeps its contrast. */
+.editor button.secondary,
+.editor .statusbar button[aria-pressed="true"] {
+  background: linear-gradient(180deg, var(--action-hi) 0%, var(--action) 60%);
+  color: var(--action-fg);
+  border-color: var(--action-edge);
+  font-weight: 600;
+  text-shadow: var(--action-text-shadow);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 2px var(--action-shadow);
+}
 .editor button.secondary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: linear-gradient(180deg, var(--accent2-hi) 0%, var(--accent2) 60%);
-  color: var(--accent2-fg);
-  border-color: var(--accent2-edge);
   border-radius: 7px;
-  font-weight: 600;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 2px var(--accent2-shadow);
   transition: transform 0.08s, box-shadow 0.15s;
 }
 .editor button.secondary svg {
@@ -64,7 +69,7 @@
 }
 .editor button.secondary:hover {
   transform: translateY(-1px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 10px -2px var(--accent2-shadow);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 10px -2px var(--action-shadow);
 }
 .editor button.secondary:active {
   transform: translateY(0);
@@ -93,6 +98,21 @@
   padding: 8px 16px;
   border-bottom: 1px solid var(--line);
 }
+/* The sun/moon theme toggle at the far right: an icon only, quieter than the buttons beside it. */
+.editor .theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.editor .theme-toggle:hover {
+  color: var(--fg);
+  border-color: var(--line);
+}
 .delay-capture {
   display: inline-flex;
   gap: 2px;
@@ -120,14 +140,51 @@
   justify-content: center;
   gap: 0;
 }
-/* The expand/collapse button at the top of the column. */
-.tools .tools-chevron {
-  align-self: flex-end;
-  padding: 0 8px;
-  line-height: 1.4;
+/* The panel headers (tool column and Library Strip): the panel's name and its collapse toggle, a panel-layout icon. */
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
-.tools[data-collapsed="true"] .tools-chevron {
-  align-self: center;
+.panel-header-extra {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.editor .panel-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.editor .panel-toggle:hover {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--fg);
+}
+.panel-icon-fill {
+  fill: var(--select-icon);
+}
+.panel-header-tools {
+  padding: 0 0 4px 4px;
+}
+/* Collapsed to icons: only the toggle, centred over them. */
+.tools[data-collapsed="true"] .panel-header-tools {
+  justify-content: center;
+  padding-left: 0;
+}
+.tools[data-collapsed="true"] .panel-header-name {
+  display: none;
 }
 .tools .tool {
   display: flex;
@@ -141,16 +198,17 @@
 .tools .tool-label {
   flex: 1;
 }
-/* Selected tool: the accent border and tint from the shared pressed style, plus an accent icon, a bold name and a bar on the left. */
-.tools .tool[aria-pressed="true"] {
-  background: var(--pressed);
-  border-color: var(--accent);
-  color: var(--fg);
-  border-width: 1px 1px 1px 4px;
+/* The selected tool and the switched-on Laser Pointer look the same as a pressed toggle: the selection tint, its
+   border all round, a bold name and a coloured icon. */
+.tools .tool[aria-pressed="true"],
+.tools .laser-pointer-toggle[aria-pressed="true"] {
+  background: var(--select-tint);
+  border-color: var(--select-edge);
+  color: var(--select-fg);
   font-weight: 600;
 }
 .tools .tool[aria-pressed="true"] .tool-icon {
-  color: var(--accent-text);
+  color: var(--select-icon);
 }
 /* The laser pointer toggle: at the bottom of the column, pressed like a selected tool but not one. */
 .tools .laser-pointer-toggle {
@@ -165,12 +223,6 @@
 }
 .tools .laser-pointer-toggle .tool-label {
   flex: 1;
-}
-.tools .laser-pointer-toggle[aria-pressed="true"] {
-  background: var(--pressed);
-  border-color: var(--accent);
-  color: var(--fg);
-  font-weight: 600;
 }
 .tools kbd {
   font: 12px ui-monospace, monospace;
@@ -291,9 +343,8 @@
 .style-panel h3 {
   margin: 0 0 6px;
   font-size: 12px;
-  color: var(--accent2-text);
-  /* #25E8B7 is too light for text on a light surface: the text is a darker shade, the bright green is the underline. */
-  text-decoration: underline 2px solid var(--accent2);
+  color: var(--heading);
+  text-decoration: underline 2px solid var(--heading-line);
   text-underline-offset: 3px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -320,7 +371,7 @@
   border: 1px solid var(--line);
 }
 .editor .swatch[aria-pressed="true"] {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--select-ring);
   outline-offset: 2px;
 }
 /* The circle being dragged sits where it would land (there is no drag image: pointer events, not HTML5 drag and drop). */
@@ -523,26 +574,8 @@
   position: relative;
 }
 .library-strip.collapsed {
-  padding-top: 0;
-  padding-bottom: 0;
-  min-height: 14px;
-}
-/* The chevron sits on the strip's top edge, centred; the collapsed strip is just a thin bar holding it. */
-.editor .strip-chevron {
-  position: absolute;
-  top: -10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2;
-  width: 36px;
-  height: 18px;
-  padding: 0;
-  line-height: 1;
-  font-size: 11px;
-  border-radius: 9px;
-}
-.library-strip.collapsed .strip-chevron {
-  top: -2px;
+  padding-top: 2px;
+  padding-bottom: 2px;
 }
 .library-strip [hidden] {
   display: none;
@@ -560,9 +593,19 @@
   color: var(--muted);
   font-size: 13px;
 }
-.library-strip .all-captures {
+/* The strip's right end: its header above All Captures. Collapsed, the header alone stays at the right edge. */
+.strip-side {
   flex: none;
-  align-self: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.library-strip.collapsed .strip-side {
+  margin-left: auto;
+}
+.panel-header-library {
+  padding-left: 4px;
 }
 
 .lib-card {
@@ -578,12 +621,14 @@
   overflow: hidden;
   text-align: left;
 }
+/* The Library's current and selected images: the action colour (green in dark, purple in light). */
 .editor .lib-card[data-current="true"] .lib-open {
-  border-color: var(--accent2-edge);
+  border-color: var(--library);
 }
 .editor .lib-card[data-selected="true"] .lib-open {
-  background: var(--pressed2);
-  outline: 3px solid var(--accent2-edge);
+  background: var(--library-tint);
+  border-color: var(--library);
+  outline: 3px solid var(--library);
   outline-offset: -1px;
 }
 .lib-thumb {

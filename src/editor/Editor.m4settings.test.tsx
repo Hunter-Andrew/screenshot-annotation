@@ -1,10 +1,12 @@
 // The M4 settings the editor reads: the Crop margin (the view re-fits to it while the Crop tool is on), the Dark
-// image background colour (applied when drawing, never stored), and the collapsible Library Strip.
+// image background colour (applied when drawing, never stored), the collapsible Library Strip and tool column, and
+// the sun/moon theme toggle.
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStubKit, type StubKit } from "../canvas/stubKit";
 import { createFakeBridge, type FakeBridge } from "../platform/fakeBridge";
+import { App } from "../App";
 import { Editor } from "./Editor";
 
 const PIXELS = Array.from({ length: 40 * 30 }, () => [10, 20, 30, 255]).flat();
@@ -91,7 +93,7 @@ describe("Dark image background", () => {
 });
 
 describe("Library Strip collapse", () => {
-  it("the chevron collapses the strip to a thin bar and expands it again, and the choice is kept", async () => {
+  it("the panel icon in its header collapses the strip to one row and expands it again, and the choice is kept", async () => {
     const bridge = createFakeBridge();
     const { unmount } = render(<Editor bridge={bridge} kit={createStubKit()} />);
     await act(async () => {});
@@ -100,6 +102,7 @@ describe("Library Strip collapse", () => {
     await userEvent.click(screen.getByRole("button", { name: "Collapse Library Strip" }));
     expect(strip).toHaveAttribute("data-collapsed", "true");
     expect(screen.queryByRole("button", { name: /All Captures/ })).toBeNull();
+    expect(strip).toHaveTextContent("Library · 0"); // collapsed, the header names the strip and how many images it holds
     expect(bridge.imageSettings.libraryStripCollapsed).toBe(true);
     unmount();
 
@@ -132,5 +135,31 @@ describe("the tool column's collapse", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Expand Tools" }));
     expect(screen.getByRole("navigation", { name: "Tools" })).toHaveAttribute("data-collapsed", "false");
     expect(bridge.imageSettings.toolColumnCollapsed).toBe(false);
+  });
+});
+
+describe("the theme toggle", () => {
+  afterEach(() => delete document.documentElement.dataset.theme);
+
+  it("shows the theme a click switches to, stores an explicit theme, and every window recolours", async () => {
+    const bridge = createFakeBridge();
+    render(<App bridge={bridge} />);
+    await act(async () => {});
+    // "system" with no system preference (jsdom) is light.
+    expect(document.documentElement.dataset.theme).toBe("light");
+    await userEvent.click(screen.getByRole("button", { name: "Switch to dark mode" }));
+    expect(bridge.imageSettings.appTheme).toBe("dark");
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
+    await userEvent.click(screen.getByRole("button", { name: "Switch to light mode" }));
+    expect(bridge.imageSettings.appTheme).toBe("light");
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe("light"));
+  });
+
+  it("a window opens in the stored theme", async () => {
+    const bridge = createFakeBridge();
+    await bridge.setAppTheme("dark");
+    render(<App bridge={bridge} />);
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
+    expect(screen.getByRole("button", { name: "Switch to light mode" })).toBeVisible();
   });
 });

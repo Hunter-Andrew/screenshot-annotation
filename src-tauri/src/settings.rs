@@ -55,9 +55,12 @@
 //!   drag, or a click, widens to it). It applies only while placing; 0 means no minimum.
 //! - `blankWidth` / `blankHeight` (1 to 8192 pixels, default 1920 x 1080): the size of a new blank canvas.
 //! - `libraryStripCollapsed` (false by default): whether the Library Strip along the bottom of the editor is
-//!   collapsed to a thin bar. The chevron on the strip's edge changes it; it is kept between launches.
+//!   collapsed to one slim row. The panel icon in the strip's header changes it; it is kept between launches.
 //! - `toolColumnCollapsed` (false by default): whether the tool column on the left of the editor is collapsed to
-//!   a thin column of icons. The button at its top changes it; it is kept between launches.
+//!   a thin column of icons. The panel icon in its header changes it; it is kept between launches.
+//! - `appTheme`: "system" (the default, also when the field is missing or not one of these: follow Windows),
+//!   "dark" or "light": the app's own colours in every window. The sun/moon button in the editor's top bar sets
+//!   "dark" or "light"; setting the field back to "system" (with the app closed) follows Windows again.
 //! - `trayNoticeShown`: true once the one-time "still running in the tray" message, shown the first time
 //!   the editor is closed, has been shown. Setting it back to false (with the app closed) shows it once more.
 
@@ -148,12 +151,15 @@ pub struct Settings {
     /// Whether a new image shows the area outside its canvas.
     #[serde(deserialize_with = "bool_or_true")]
     pub show_outside_default: bool,
-    /// The Library Strip is collapsed to a thin bar (the chevron on its edge toggles it).
+    /// The Library Strip is collapsed to one slim row (the panel icon in its header toggles it).
     #[serde(deserialize_with = "bool_or_false")]
     pub library_strip_collapsed: bool,
-    /// The editor's tool column is collapsed to icons only (the button at its top toggles it).
+    /// The editor's tool column is collapsed to icons only (the panel icon in its header toggles it).
     #[serde(deserialize_with = "bool_or_false")]
     pub tool_column_collapsed: bool,
+    /// The app's own colours: one of `APP_THEMES` ("system" follows Windows).
+    #[serde(deserialize_with = "app_theme_or_default")]
+    pub app_theme: String,
     /// Whether a Text box or Callout widens itself when its lines are too tall for its width.
     #[serde(deserialize_with = "bool_or_true")]
     pub text_auto_widen: bool,
@@ -175,6 +181,8 @@ pub const BACKGROUNDS: [&str; 3] = ["white", "dark", "transparent"];
 pub const CHECKERBOARDS: [&str; 2] = ["dark", "light"];
 pub const DEFAULT_IMAGE_BACKGROUND: &str = "transparent";
 pub const DEFAULT_CHECKERBOARD: &str = "light";
+pub const APP_THEMES: [&str; 3] = ["system", "dark", "light"];
+pub const DEFAULT_APP_THEME: &str = "system";
 pub const LASER_POINTER_SIZES: [&str; 3] = ["small", "medium", "large"];
 pub const DEFAULT_LASER_POINTER_SIZE: &str = "medium";
 pub const DEFAULT_LASER_POINTER_COLOR: &str = "#e02424";
@@ -255,6 +263,7 @@ pub struct ImageSettings {
     pub show_outside_default: bool,
     pub library_strip_collapsed: bool,
     pub tool_column_collapsed: bool,
+    pub app_theme: String,
     pub text_auto_widen: bool,
     pub text_max_height_ratio: f64,
     pub text_min_width: u32,
@@ -279,6 +288,10 @@ fn background_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Strin
 
 fn checkerboard_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     choice_or(d, &CHECKERBOARDS, DEFAULT_CHECKERBOARD)
+}
+
+fn app_theme_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    choice_or(d, &APP_THEMES, DEFAULT_APP_THEME)
 }
 
 /// A stored whole number is brought into `range`; anything else (text, a fraction, null) is the default.
@@ -436,6 +449,7 @@ impl Settings {
             show_outside_default: self.show_outside_default,
             library_strip_collapsed: self.library_strip_collapsed,
             tool_column_collapsed: self.tool_column_collapsed,
+            app_theme: self.app_theme.clone(),
             text_auto_widen: self.text_auto_widen,
             text_max_height_ratio: self.text_max_height_ratio,
             text_min_width: self.text_min_width,
@@ -473,6 +487,7 @@ impl Default for Settings {
             show_outside_default: DEFAULT_SHOW_OUTSIDE,
             library_strip_collapsed: false,
             tool_column_collapsed: false,
+            app_theme: DEFAULT_APP_THEME.into(),
             text_auto_widen: true,
             text_max_height_ratio: TEXT_MAX_HEIGHT_RATIO.default,
             text_min_width: TEXT_MIN_WIDTH.default,
@@ -587,6 +602,15 @@ pub fn set_transparency_checkerboard(dir: &Path, settings: &mut Settings, theme:
         return Err(invalid_choice("checkerboard", theme));
     }
     settings.transparency_checkerboard = theme.to_string();
+    save(dir, settings)
+}
+
+/// Sets the app's theme (`APP_THEMES`) and then tries to save; same rules as `set_image_background`.
+pub fn set_app_theme(dir: &Path, settings: &mut Settings, theme: &str) -> io::Result<()> {
+    if !APP_THEMES.contains(&theme) {
+        return Err(invalid_choice("theme", theme));
+    }
+    settings.app_theme = theme.to_string();
     save(dir, settings)
 }
 
@@ -1203,6 +1227,7 @@ mod tests {
                 show_outside_default: true,
                 library_strip_collapsed: false,
                 tool_column_collapsed: false,
+                app_theme: "system".into(),
                 text_auto_widen: true,
                 text_max_height_ratio: 2.0,
                 text_min_width: 240,
@@ -1222,6 +1247,25 @@ mod tests {
         assert_eq!(json["showOutsideDefault"], true);
         assert_eq!(json["libraryStripCollapsed"], false);
         assert_eq!(json["toolColumnCollapsed"], false);
+        assert_eq!(json["appTheme"], "system");
+    }
+
+    #[test]
+    fn the_app_theme_is_kept_when_known_follows_windows_otherwise_and_refuses_an_unknown_set() {
+        let dir = temp_dir("app-theme");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(FILE_NAME), br#"{"appTheme":"light"}"#).unwrap();
+        assert_eq!(load(&dir).app_theme, "light");
+        for stored in [r#"{"appTheme":"pink"}"#, r#"{"appTheme":3}"#, r#"{"hotkey":"alt+x"}"#] {
+            fs::write(dir.join(FILE_NAME), stored).unwrap();
+            assert_eq!(load(&dir).app_theme, "system", "stored {stored}");
+        }
+        let mut s = load(&dir);
+        set_app_theme(&dir, &mut s, "dark").unwrap();
+        assert_eq!(load(&dir).app_theme, "dark");
+        assert!(set_app_theme(&dir, &mut s, "pink").is_err());
+        assert_eq!(s.app_theme, "dark");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
