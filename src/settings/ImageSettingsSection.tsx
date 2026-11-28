@@ -14,6 +14,7 @@ import {
   isDarkBackground,
   type NumberRange,
   OUTSIDE_DARKNESS,
+  TEXT_MIN_WIDTH,
   TEXT_MAX_HEIGHT_RATIO,
 } from "../shared/imageSettings";
 
@@ -252,6 +253,13 @@ export function ImageSettingsSection({ bridge }: { bridge: PlatformBridge }) {
         range={TEXT_MAX_HEIGHT_RATIO}
         value={settings?.textMaxHeightRatio}
         onCommit={(value) => save({ textMaxHeightRatio: value }, () => bridge.setTextMaxHeightRatio(value), "setTextMaxHeightRatio")}
+      />
+      <NumberSetting
+        label="Text minimum width (px)"
+        hint="Text you place with the Text tool is at least this wide: a narrower drag, or a click, widens it to this. It applies only when placing; resizing by hand is never overridden. 0 means no minimum. The default is the width of a placed Callout. Range:"
+        range={TEXT_MIN_WIDTH}
+        value={settings?.textMinWidth}
+        onCommit={(value) => save({ textMinWidth: value }, () => bridge.setTextMinWidth(value), "setTextMinWidth")}
       />
     </section>
   );
