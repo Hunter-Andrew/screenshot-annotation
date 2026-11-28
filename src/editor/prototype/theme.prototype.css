@@ -166,15 +166,6 @@
 }
 
 /* ---------- round 3 ---------- */
-/* Dark: Fit keeps the green toggle look (it is a view control, not a Style panel choice). */
-:root[data-theme="dark"][data-roles^="swap"] .editor .statusbar button[aria-pressed="true"] {
-  background: var(--accent2) !important;
-  border-color: var(--accent2-edge) !important;
-  color: var(--accent2-fg) !important;
-  box-shadow: none !important;
-  font-weight: normal !important;
-}
-
 /* Dark Style-panel toggles (`?dark=`). The selector repeats the base selection rule so these win. */
 :root[data-theme="dark"][data-roles^="swap"][data-dark-btn="tint"] .editor button[aria-pressed="true"]:not(.tool):not(.swatch):not(.lib-open):not(.laser-pointer-toggle):not(.proto-layout-btn) {
   background: #2d2358;
@@ -195,53 +186,58 @@
   font-weight: 600;
 }
 
-/* Light top-bar actions and the Fit toggle (`?light=`): each variant sets these, one rule paints them. */
-:root[data-theme="light"][data-roles^="swap"] .editor button.secondary,
-:root[data-theme="light"][data-roles^="swap"] .editor .statusbar button[aria-pressed="true"] {
-  background: var(--lb-bg) !important;
-  color: var(--lb-fg) !important;
-  border-color: var(--lb-border) !important;
-  text-shadow: var(--lb-text-shadow, none);
-  box-shadow: var(--lb-shadow) !important;
+/* Round 5: one action-button style for both themes (`?cta=`). Each theme supplies four stops of its own colour
+   (green in dark, purple in light) plus text and edge; each variant arranges the same stops the same way. Applies to
+   New Blank Canvas, Capture, Copy and the Fit toggle. */
+:root[data-theme="dark"][data-roles^="swap"] {
+  --c-deep: #10b98a; /* dark text 6.8:1 */
+  --c-base: #25e8b7;
+  --c-light: #7cf5d6;
+  --c-top: #e6fff8;
+  --c-fg: #0b1f1a;
+  --c-edge: #12c896;
+  --c-text-shadow: none;
+  --c-shadow: rgba(0, 0, 0, 0.5);
+}
+:root[data-theme="light"][data-roles^="swap"] {
+  --c-deep: #3a07a8;
+  --c-base: #4c0be0; /* white text 8.6:1 */
+  --c-light: #7b45f7; /* white text 5.2:1 */
+  --c-top: #d9ccff;
+  --c-fg: #ffffff;
+  --c-edge: #33068f;
+  --c-text-shadow: 0 1px 1px rgba(20, 0, 80, 0.5);
+  --c-shadow: rgba(50, 10, 140, 0.35);
+}
+:root[data-roles^="swap"][data-cta] .editor button.secondary,
+:root[data-roles^="swap"][data-cta] .editor .statusbar button[aria-pressed="true"] {
+  color: var(--c-fg) !important;
+  border-color: var(--c-edge) !important;
+  text-shadow: var(--c-text-shadow);
   font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 3px var(--c-shadow) !important;
 }
-:root[data-theme="light"][data-roles^="swap"] .editor button.secondary:hover {
-  box-shadow: var(--lb-shadow-hover) !important;
+:root[data-roles^="swap"][data-cta] .editor button.secondary:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 10px -2px var(--c-shadow) !important;
 }
-/* Deeper Lilac: round 3's Lilac Fade, a step darker. Dark text (4:1 at the very bottom, 6:1+ behind the words). */
-:root[data-theme="light"][data-light-btn="deeper"] {
-  --lb-bg: linear-gradient(0deg, #8a5ff9 0%, #b496fc 55%, #f6f2ff 100%);
-  --lb-fg: #1e0466;
-  --lb-border: #6a2cf5;
-  --lb-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(60, 18, 160, 0.3);
-  --lb-shadow-hover: inset 0 1px 0 #ffffff, 0 4px 10px -2px rgba(60, 18, 160, 0.4);
+/* Dusk: Twilight, darker. Deep at the bottom, the base colour behind the words, a short fade to near-white on top. */
+:root[data-roles^="swap"][data-cta="dusk"] .editor button.secondary,
+:root[data-roles^="swap"][data-cta="dusk"] .editor .statusbar button[aria-pressed="true"] {
+  background: linear-gradient(0deg, var(--c-deep) 0%, var(--c-base) 50%, var(--c-light) 82%, var(--c-top) 100%) !important;
 }
-/* Twilight: deep purple at the bottom, one smooth blend up through lilac to near-white at the top edge; white text. */
-:root[data-theme="light"][data-light-btn="twilight"] {
-  --lb-bg: linear-gradient(0deg, #4a0bd9 0%, #6a2cf5 30%, #b9a2fc 68%, #ffffff 100%);
-  --lb-fg: #ffffff;
-  --lb-border: #3d08b5;
-  --lb-text-shadow: 0 1px 2px rgba(30, 4, 102, 0.75);
-  --lb-shadow: 0 1px 3px rgba(60, 18, 160, 0.35);
-  --lb-shadow-hover: 0 4px 10px -2px rgba(60, 18, 160, 0.45);
+/* Lift: today's dark-mode buttons exactly (a lighter top easing into the base by 60%), used for both themes. */
+:root[data-roles^="swap"][data-cta="lift"] .editor button.secondary,
+:root[data-roles^="swap"][data-cta="lift"] .editor .statusbar button[aria-pressed="true"] {
+  background: linear-gradient(180deg, var(--c-light) 0%, var(--c-base) 60%) !important;
 }
-/* Glass Rim: deep purple with a white sheen that fades out smoothly by two-thirds down, and a thin white inner rim. */
-:root[data-theme="light"][data-light-btn="rim"] {
-  --lb-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.45) 45%, rgba(255, 255, 255, 0) 80%),
-    linear-gradient(180deg, #6a2cf5 0%, #4a0bd9 100%);
-  --lb-fg: #ffffff;
-  --lb-border: #3d08b5;
-  --lb-text-shadow: 0 1px 2px rgba(30, 4, 102, 0.75);
-  --lb-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 1px 3px rgba(60, 18, 160, 0.35);
-  --lb-shadow-hover: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 4px 10px -2px rgba(60, 18, 160, 0.45);
+/* Crown: the middle ground. Lift's shape plus a thin near-white crown at the top and the deep shade at the bottom. */
+:root[data-roles^="swap"][data-cta="crown"] .editor button.secondary,
+:root[data-roles^="swap"][data-cta="crown"] .editor .statusbar button[aria-pressed="true"] {
+  background: linear-gradient(180deg, var(--c-top) 0%, var(--c-light) 22%, var(--c-base) 55%, var(--c-deep) 100%) !important;
 }
-/* Halo: deep purple on a diagonal, with a soft white glow coming from the top-left corner. */
-:root[data-theme="light"][data-light-btn="halo"] {
-  --lb-bg: radial-gradient(160% 200% at 0% 0%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.4) 35%, rgba(255, 255, 255, 0) 65%),
-    linear-gradient(135deg, #7b45f7 0%, #4a0bd9 100%);
-  --lb-fg: #ffffff;
-  --lb-border: #3d08b5;
-  --lb-text-shadow: 0 1px 2px rgba(30, 4, 102, 0.75);
-  --lb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 3px rgba(60, 18, 160, 0.35);
-  --lb-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 10px -2px rgba(60, 18, 160, 0.45);
+/* Sheen: a solid base-to-deep fill with a see-through white shine over the top half, fading out smoothly. */
+:root[data-roles^="swap"][data-cta="sheen"] .editor button.secondary,
+:root[data-roles^="swap"][data-cta="sheen"] .editor .statusbar button[aria-pressed="true"] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.15) 40%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, var(--c-base) 0%, var(--c-deep) 100%) !important;
 }

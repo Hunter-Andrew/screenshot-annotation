@@ -16,14 +16,15 @@ export const ROLE_VARIANTS: VariantInfo[] = [
   { key: "swap-lib", name: "…and Library selection is a selection too" },
 ];
 
-// Round 4: dark is settled on Tool Tint (one variant, to confirm); light gets four darker gradient-to-white options.
-export const DARK_BUTTON_VARIANTS: VariantInfo[] = [{ key: "tint", name: "Tool Tint, tool column matched (confirm)" }];
+// Round 4 settled dark on Tool Tint. Round 5: one action-button style shared by both themes (green in dark, purple
+// in light), via `?cta=`.
+export const DARK_BUTTON_VARIANTS: VariantInfo[] = [{ key: "tint", name: "Tool Tint (settled)" }];
 
-export const LIGHT_BUTTON_VARIANTS: VariantInfo[] = [
-  { key: "deeper", name: "Deeper Lilac (Lilac Fade, darker)" },
-  { key: "twilight", name: "Twilight (deep purple up to white)" },
-  { key: "rim", name: "Glass Rim (soft sheen + white rim)" },
-  { key: "halo", name: "Halo (glow from the top-left corner)" },
+export const CTA_VARIANTS: VariantInfo[] = [
+  { key: "dusk", name: "Dusk (Twilight, darker)" },
+  { key: "lift", name: "Lift (today's dark buttons)" },
+  { key: "crown", name: "Crown (middle ground)" },
+  { key: "sheen", name: "Sheen (shine over a solid fill)" },
 ];
 
 type Theme = "light" | "dark";
@@ -35,7 +36,7 @@ export function useRolesVariant() {
 /** Applies the theme and palette to <html> so theme.css's variables (and the prototype overrides) follow. */
 export function useProtoTheme(palette: string | null) {
   const darkBtn = useVariant("dark");
-  const lightBtn = useVariant("light");
+  const cta = useVariant("cta");
   const [theme, setTheme] = useState<Theme>(() => (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   useEffect(() => {
     const root = document.documentElement;
@@ -47,8 +48,9 @@ export function useProtoTheme(palette: string | null) {
     root.dataset.theme = theme;
     root.dataset.roles = palette;
     root.dataset.darkBtn = darkBtn ?? "";
-    root.dataset.lightBtn = lightBtn ?? "";
-  }, [theme, palette, darkBtn, lightBtn]);
+    if (cta) root.dataset.cta = cta;
+    else delete root.dataset.cta;
+  }, [theme, palette, darkBtn, cta]);
   return { theme, toggle: () => setTheme((t) => (t === "dark" ? "light" : "dark")) };
 }
 
