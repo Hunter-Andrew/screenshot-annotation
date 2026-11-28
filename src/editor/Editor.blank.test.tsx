@@ -43,7 +43,8 @@ describe("New Blank Canvas", () => {
     await userEvent.click(newButton());
     await waitFor(() => expect(bridge.libraryFiles).toHaveLength(1));
 
-    expect(kit.latest.model).toMatchObject({ blank: true, background: "white", annotations: [] });
+    // The canvas follows the new image in an effect, which can land a moment after the file is written (slow CI runners).
+    await waitFor(() => expect(kit.latest.model).toMatchObject({ blank: true, background: "white", annotations: [] }));
     const image = saved(bridge);
     expect(image.model.blank).toBe(true);
     expect(readSize(image.capture)).toEqual({ width: 64, height: 48 });
