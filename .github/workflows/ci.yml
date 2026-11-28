@@ -4,8 +4,56 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A newer push to the same branch or PR cancels the run it supersedes. Runs on main and on
+# release tags are never cancelled, so every main commit and every release keeps a full result.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+
+# Every branch push already runs CI, and a PR's checks show the run for its head commit, so a
+# pull_request run for a branch in this repository would test the same commit twice. The jobs
+# below therefore only run on pull_request for PRs from forks.
+#
+# The work is split so it runs side by side: the JS checks and end-to-end tests are spread over
+# two shards, and the Rust tests and installer build run in a third job.
+
 jobs:
-  build-and-test:
+  test-js:
+    name: test-js (shard ${{ matrix.shard }}/2)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: windows-latest
+    strategy:
+      # Let the other shard finish so one run reports every failing e2e test.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Typecheck
+        if: matrix.shard == 1
+        run: npm run typecheck
+
+      - name: Unit tests
+        if: matrix.shard == 1
+        run: npm test
+
+      - name: Install Playwright browser
+        run: npx playwright install chromium
+
+      - name: End-to-end tests
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/2
+
+  build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: windows-latest
     env:
       # Optional Azure Trusted Signing credentials (repo secrets / variables); all empty = unsigned build.
@@ -61,20 +109,9 @@ jobs:
         with:
           workspaces: src-tauri
 
+      # The installer build runs the frontend build, which needs the JS dependencies.
       - name: Install JS dependencies
         run: npm ci
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Unit tests
-        run: npm test
-
-      - name: Install Playwright browser
-        run: npx playwright install chromium
-
-      - name: End-to-end tests
-        run: npm run test:e2e
 
       - name: Rust tests
         working-directory: src-tauri
@@ -117,7 +154,7 @@ jobs:
   # `needs` means a failing test, build or upload step above skips this job entirely.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build-and-test
+    needs: [test-js, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
