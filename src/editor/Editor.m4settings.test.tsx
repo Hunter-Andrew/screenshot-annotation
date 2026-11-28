@@ -111,3 +111,26 @@ describe("Library Strip collapse", () => {
     expect(bridge.imageSettings.libraryStripCollapsed).toBe(false);
   });
 });
+
+describe("the tool column's collapse", () => {
+  it("starts expanded, collapses to icons only, and is remembered", async () => {
+    const bridge = createFakeBridge();
+    const { unmount } = render(<Editor bridge={bridge} kit={createStubKit()} />);
+    await act(async () => {});
+    const tools = screen.getByRole("navigation", { name: "Tools" });
+    expect(tools).toHaveAttribute("data-collapsed", "false");
+    expect(tools).toHaveTextContent("Select");
+    await userEvent.click(screen.getByRole("button", { name: "Collapse Tools" }));
+    expect(tools).toHaveAttribute("data-collapsed", "true");
+    expect(tools).not.toHaveTextContent("Select");
+    expect(screen.getByRole("button", { name: /^Select/ })).toBeVisible(); // still there, named by its tooltip
+    expect(bridge.imageSettings.toolColumnCollapsed).toBe(true);
+    unmount();
+
+    render(<Editor bridge={bridge} kit={createStubKit()} />);
+    await act(async () => {});
+    await userEvent.click(await screen.findByRole("button", { name: "Expand Tools" }));
+    expect(screen.getByRole("navigation", { name: "Tools" })).toHaveAttribute("data-collapsed", "false");
+    expect(bridge.imageSettings.toolColumnCollapsed).toBe(false);
+  });
+});

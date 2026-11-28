@@ -83,6 +83,23 @@
   border-right: 1px solid var(--line);
   overflow-y: auto;
 }
+.tools[data-collapsed="true"] {
+  width: auto;
+}
+.tools[data-collapsed="true"] .tool,
+.tools[data-collapsed="true"] .laser-pointer-toggle {
+  justify-content: center;
+  gap: 0;
+}
+/* The expand/collapse button at the top of the column. */
+.tools .tools-chevron {
+  align-self: flex-end;
+  padding: 0 8px;
+  line-height: 1.4;
+}
+.tools[data-collapsed="true"] .tools-chevron {
+  align-self: center;
+}
 .tools .tool {
   display: flex;
   align-items: center;

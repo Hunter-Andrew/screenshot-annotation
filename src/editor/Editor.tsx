@@ -865,7 +865,11 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             ⚙
           </button>
         </header>
-        <ToolColumn tools={TOOLS} active={tool} disabled={!image || readOnly} bindings={bindings} onPick={chooseTool} laserPointer={{ on: mode.laserPointerOn, hotkey: laserPointerHotkey, onToggle: toggleLaserPointer }} />
+        <ToolColumn tools={TOOLS} active={tool} disabled={!image || readOnly} bindings={bindings} onPick={chooseTool} collapsed={imageSettings.toolColumnCollapsed} onToggleCollapsed={() => {
+          const collapsed = !imageSettings.toolColumnCollapsed;
+          setImageSettings((now) => ({ ...now, toolColumnCollapsed: collapsed }));
+          bridge.setToolColumnCollapsed(collapsed).catch(() => {});
+        }} laserPointer={{ on: mode.laserPointerOn, hotkey: laserPointerHotkey, onToggle: toggleLaserPointer }} />
         <main
           className="well"
           ref={view.wellRef}

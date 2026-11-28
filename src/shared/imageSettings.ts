@@ -24,6 +24,8 @@ export interface ImageSettings {
   showOutsideDefault: boolean;
   /** The Library Strip is collapsed to a thin bar (a view preference of the editor, kept between launches). */
   libraryStripCollapsed: boolean;
+  /** The editor's tool column is collapsed to icons only (a view preference, kept between launches). */
+  toolColumnCollapsed: boolean;
   /** A Text box or Callout widens itself while it is typed in when its lines would be taller than `textMaxHeightRatio` times its width. */
   textAutoWiden: boolean;
   /** How many times taller than wide the lines of a Text box may be before it widens itself while typing (0.5 to 20, to a tenth). */
@@ -72,6 +74,7 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   outsideDarkness: OUTSIDE_DARKNESS.default,
   showOutsideDefault: true,
   libraryStripCollapsed: false,
+  toolColumnCollapsed: false,
   textAutoWiden: true,
   textMaxHeightRatio: TEXT_MAX_HEIGHT_RATIO.default,
   textMinWidth: TEXT_MIN_WIDTH.default,
@@ -113,6 +116,7 @@ export function sanitizeImageSettings(raw: unknown): ImageSettings {
     outsideDarkness: clampToRange(OUTSIDE_DARKNESS, value.outsideDarkness),
     showOutsideDefault: typeof value.showOutsideDefault === "boolean" ? value.showOutsideDefault : DEFAULT_IMAGE_SETTINGS.showOutsideDefault,
     libraryStripCollapsed: value.libraryStripCollapsed === true,
+    toolColumnCollapsed: value.toolColumnCollapsed === true,
     textAutoWiden: typeof value.textAutoWiden === "boolean" ? value.textAutoWiden : DEFAULT_IMAGE_SETTINGS.textAutoWiden,
     textMaxHeightRatio: clampToRange(TEXT_MAX_HEIGHT_RATIO, value.textMaxHeightRatio),
     textMinWidth: clampToRange(TEXT_MIN_WIDTH, value.textMinWidth),
