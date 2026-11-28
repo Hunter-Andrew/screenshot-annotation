@@ -23,7 +23,7 @@ const usePalette = () =>
   );
 
 // ---- variant switching ----
-const VARIANTS = { A: "Compact popover", B: "Inline panel", C: "Wheel popover" } as const;
+const VARIANTS = { A: "Bar above circles", B: "Circles above bar", C: "Bar with built-in +" } as const;
 type Variant = keyof typeof VARIANTS;
 const variantListeners = new Set<() => void>();
 const readVariant = (): Variant => {
@@ -73,64 +73,49 @@ function parseHex(text: string): string | null {
   return null;
 }
 
-// ---- the field ----
-type Editing = { index: number | "new"; original: string } | null;
-
+// ---- the field (Paint model: one selected color, saved colors only pick it) ----
 export function PrototypeColorField({
   label,
   color,
   onPick,
   mixed = false,
+  readOnlyPalette = false,
 }: {
   label: string;
   color: string;
   onPick(color: string): void;
   mixed?: boolean;
+  readOnlyPalette?: boolean;
 }) {
   const palette = usePalette();
   const variant = useVariant();
-  const [editing, setEditing] = useState<Editing>(null);
-  const [draft, setDraft] = useState(color);
+  const [original, setOriginal] = useState<string | null>(null); // non-null while the picker is open
   const [menu, setMenu] = useState<{ index: number; x: number; y: number } | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const current = color.toLowerCase();
   const inPalette = palette.some((p) => p.color === current);
+  const canAdd = !readOnlyPalette && !mixed && !inPalette;
 
-  const open = (index: number | "new") => {
-    const start = index === "new" ? current : palette[index].color;
-    setDraft(start);
-    setEditing({ index, original: start });
-    setMenu(null);
-  };
-  const live = (next: string) => {
-    setDraft(next);
-    if (editing && editing.index !== "new") {
-      setSaved(palette.map((p, i) => (i === editing.index ? { ...p, color: next } : p)));
-    }
-    onPick(next); // the chosen color follows the picker live
-  };
   const close = (keep: boolean) => {
-    if (editing && keep && editing.index === "new") setSaved([...palette, { id: nextId++, color: draft }]);
-    if (editing && !keep) {
-      if (editing.index !== "new") setSaved(palette.map((p, i) => (i === editing.index ? { ...p, color: editing.original } : p)));
-      onPick(editing.index === "new" ? current === draft ? editing.original : current : editing.original);
-    }
-    setEditing(null);
+    if (original !== null && !keep && original !== current) onPick(original);
+    setOriginal(null);
   };
+  const add = () => setSaved([...palette, { id: nextId++, color: current }]);
 
   useEffect(() => {
-    if (!editing && !menu) return;
+    if (original === null && !menu) return;
     const down = (e: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setMenu(null);
-        if (editing) close(true);
+        if (original !== null) close(true);
       }
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.stopPropagation();
         setMenu(null);
-        if (editing) close(false);
+        if (original !== null) close(false);
       }
     };
     window.addEventListener("pointerdown", down, true);
@@ -141,69 +126,94 @@ export function PrototypeColorField({
     };
   });
 
-  const Picker = variant === "A" ? CompactPicker : variant === "B" ? InlinePicker : WheelPicker;
+  const bar = (
+    <div className="proto-bar-wrap">
+      <button
+        type="button"
+        className={"proto-bar" + (mixed ? " proto-mixed" : "") + (original !== null ? " proto-open" : "")}
+        style={mixed ? undefined : { background: current }}
+        aria-label={`${label}: ${mixed ? "mixed" : current}. Click to change`}
+        title="Selected color: click to change"
+        onClick={() => (original === null ? setOriginal(current) : close(true))}
+      >
+        {mixed && <span>mixed</span>}
+      </button>
+      {variant === "C" && canAdd && (
+        <button type="button" className="proto-bar-add" title="Save the selected color" aria-label="Save selected color" onClick={add}>
+          +
+        </button>
+      )}
+    </div>
+  );
+  const circles = (
+    <div className="swatches" role="group" aria-label={`${label} saved colors`}>
+      {palette.map((p, i) => (
+        <button
+          key={p.id}
+          type="button"
+          draggable={!readOnlyPalette}
+          className={"swatch" + (dragFrom === i ? " proto-dragging" : "")}
+          style={{ background: p.color }}
+          title={readOnlyPalette ? p.color : `${p.color}: right-click for more, drag to reorder`}
+          aria-label={`${label} ${p.color}`}
+          aria-pressed={!mixed && current === p.color}
+          onClick={() => onPick(p.color)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            if (readOnlyPalette) return;
+            const box = rootRef.current!.getBoundingClientRect();
+            setMenu({ index: i, x: Math.min(e.clientX - box.left, box.width - 200), y: e.clientY - box.top });
+          }}
+          onDragStart={(e) => {
+            setDragFrom(i);
+            e.dataTransfer.effectAllowed = "move";
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (dragFrom === null || dragFrom === i) return;
+            const next = [...palette];
+            const [moved] = next.splice(dragFrom, 1);
+            next.splice(i, 0, moved);
+            setSaved(next);
+            setDragFrom(i);
+          }}
+          onDragEnd={() => setDragFrom(null)}
+        />
+      ))}
+      {variant !== "C" && canAdd && (
+        <button type="button" className="swatch proto-add" title={`Save ${current}`} aria-label="Save selected color" onClick={add}>
+          +
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div className="color-field proto-field" ref={rootRef}>
-      <div className="swatches" role="group" aria-label={label}>
-        {palette.map((p, i) => (
-          <button
-            key={p.id}
-            type="button"
-            draggable
-            className={"swatch" + (dragFrom === i ? " proto-dragging" : "") + (editing?.index === i ? " proto-editing" : "")}
-            style={{ background: p.color }}
-            title={`${p.color} — click again to edit, right-click for more, drag to reorder`}
-            aria-label={`${label} ${p.color}`}
-            aria-pressed={!mixed && current === p.color}
-            onClick={() => (!mixed && current === p.color ? open(i) : onPick(p.color))}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              const box = rootRef.current!.getBoundingClientRect();
-              setMenu({ index: i, x: e.clientX - box.left, y: e.clientY - box.top });
-            }}
-            onDragStart={(e) => {
-              setDragFrom(i);
-              e.dataTransfer.effectAllowed = "move";
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              if (dragFrom === null || dragFrom === i) return;
-              const next = [...palette];
-              const [moved] = next.splice(dragFrom, 1);
-              next.splice(i, 0, moved);
-              setSaved(next);
-              setDragFrom(i);
-            }}
-            onDragEnd={() => setDragFrom(null)}
-          />
-        ))}
-        <button
-          type="button"
-          className={"swatch proto-add" + (editing?.index === "new" ? " proto-editing" : "")}
-          title={inPalette || mixed ? "Add a color" : `Save ${current} as a color`}
-          aria-label="Add color"
-          onClick={() => open("new")}
-        >
-          {!inPalette && !mixed && <span className="proto-add-dot" style={{ background: current }} />}+
-        </button>
-      </div>
+      {variant === "B" ? (
+        <>
+          {circles}
+          {bar}
+        </>
+      ) : (
+        <>
+          {bar}
+          {circles}
+        </>
+      )}
+      {readOnlyPalette && <div className="proto-note">Uses the editor's saved colors.</div>}
       {menu && (
         <div className="context-menu proto-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
-          <button type="button" role="menuitem" onClick={() => open(menu.index)}>
-            Edit
-          </button>
           <button
             type="button"
             role="menuitem"
+            disabled={mixed || palette[menu.index].color === current}
             onClick={() => {
-              const next = [...palette];
-              next.splice(menu.index + 1, 0, { id: nextId++, color: palette[menu.index].color });
-              setSaved(next);
+              setSaved(palette.map((p, i) => (i === menu.index ? { ...p, color: current } : p)));
               setMenu(null);
             }}
           >
-            Duplicate
+            Replace with selected color
           </button>
           <button
             type="button"
@@ -217,7 +227,9 @@ export function PrototypeColorField({
           </button>
         </div>
       )}
-      {editing && <Picker color={draft} onChange={live} onDone={() => close(true)} isNew={editing.index === "new"} />}
+      {original !== null && (
+        <WheelPicker color={current} onChange={onPick} onCancel={() => close(false)} below />
+      )}
     </div>
   );
 }
@@ -226,8 +238,8 @@ export function PrototypeColorField({
 interface PickerProps {
   color: string;
   onChange(color: string): void;
-  onDone(): void;
-  isNew: boolean;
+  onCancel(): void;
+  below: boolean;
 }
 
 function useHsv(color: string, onChange: (c: string) => void) {
@@ -258,26 +270,6 @@ function drag(e: React.PointerEvent<HTMLElement>, at: (x: number, y: number, box
 }
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
-function SvSquare({ hsv, set, size }: { hsv: Hsv; set(h: Hsv): void; size: number }) {
-  return (
-    <div
-      className="proto-sv"
-      style={{ width: "100%", height: size, background: `hsl(${hsv.h} 100% 50%)` }}
-      onPointerDown={(e) =>
-        drag(e, (x, y, box) => set({ ...hsv, s: clamp((x - box.left) / box.width), v: 1 - clamp((y - box.top) / box.height) }))
-      }
-    >
-      <span className="proto-knob" style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, background: hsvToHex(hsv) }} />
-    </div>
-  );
-}
-function HueBar({ hsv, set }: { hsv: Hsv; set(h: Hsv): void }) {
-  return (
-    <div className="proto-hue" onPointerDown={(e) => drag(e, (x, _y, box) => set({ ...hsv, h: clamp((x - box.left) / box.width) * 359.9 }))}>
-      <span className="proto-knob" style={{ left: `${(hsv.h / 360) * 100}%`, top: "50%", background: `hsl(${hsv.h} 100% 50%)` }} />
-    </div>
-  );
-}
 function HexBox({ color, onChange }: { color: string; onChange(c: string): void }) {
   const [text, setText] = useState(color);
   useEffect(() => setText(color), [color]);
@@ -325,81 +317,15 @@ function EyedropperButton({ onChange }: { onChange(c: string): void }) {
   );
 }
 
-// ---- Variant A: compact floating popover under the row ----
-function CompactPicker({ color, onChange, onDone, isNew }: PickerProps) {
+// ---- the picker (prototype C's wheel; the selected-color bar in the panel is its preview) ----
+function WheelPicker({ color, onChange, onCancel, below }: PickerProps) {
   const [hsv, set] = useHsv(color, onChange);
-  return (
-    <div className="proto-popover proto-a" role="dialog" aria-label="Color picker">
-      <SvSquare hsv={hsv} set={set} size={200} />
-      <HueBar hsv={hsv} set={set} />
-      <div className="proto-row">
-        <span className="proto-preview" style={{ background: color }} />
-        <HexBox color={color} onChange={onChange} />
-        <EyedropperButton onChange={onChange} />
-      </div>
-      {isNew && (
-        <button type="button" className="proto-done" onClick={onDone}>
-          Add color
-        </button>
-      )}
-    </div>
-  );
-}
-
-// ---- Variant B: inline panel that pushes the Style panel down, with RGB fields ----
-function InlinePicker({ color, onChange, onDone, isNew }: PickerProps) {
-  const [hsv, set] = useHsv(color, onChange);
-  const n = parseInt(color.slice(1), 16);
-  const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  return (
-    <div className="proto-inline proto-b" role="dialog" aria-label="Color picker">
-      <div className="proto-b-top">
-        <SvSquare hsv={hsv} set={set} size={150} />
-        <div className="proto-b-side">
-          <span className="proto-b-swatch" style={{ background: color }} />
-          <EyedropperButton onChange={onChange} />
-        </div>
-      </div>
-      <HueBar hsv={hsv} set={set} />
-      <div className="proto-b-fields">
-        <label>
-          Hex
-          <HexBox color={color} onChange={onChange} />
-        </label>
-        {["R", "G", "B"].map((name, i) => (
-          <label key={name}>
-            {name}
-            <input
-              type="number"
-              min={0}
-              max={255}
-              value={rgb[i]}
-              onChange={(e) => {
-                const next = [...rgb];
-                next[i] = Math.max(0, Math.min(255, Number(e.target.value) || 0));
-                onChange("#" + next.map((x) => x.toString(16).padStart(2, "0")).join(""));
-              }}
-            />
-          </label>
-        ))}
-      </div>
-      <button type="button" className="proto-done" onClick={onDone}>
-        {isNew ? "Add color" : "Done"}
-      </button>
-    </div>
-  );
-}
-
-// ---- Variant C: hue/saturation wheel + brightness, hex and eyedropper in the middle row ----
-function WheelPicker({ color, onChange, onDone, isNew }: PickerProps) {
-  const [hsv, set] = useHsv(color, onChange);
-  const size = 180;
   const angle = (hsv.h * Math.PI) / 180;
   return (
-    <div className="proto-popover proto-c" role="dialog" aria-label="Color picker">
+    <div className={"proto-popover proto-c" + (below ? "" : " proto-above")} role="dialog" aria-label="Color picker">
       <div
         className="proto-wheel"
-        style={{ width: size, height: size }}
+        style={{ width: 180, height: 180 }}
         onPointerDown={(e) =>
           drag(e, (x, y, box) => {
             const dx = x - (box.left + box.width / 2),
@@ -429,14 +355,9 @@ function WheelPicker({ color, onChange, onDone, isNew }: PickerProps) {
           <HexBox color={color} onChange={onChange} />
           <EyedropperButton onChange={onChange} />
         </div>
-        <div className="proto-c-compare">
-          <span style={{ background: color }} />
-        </div>
-        {isNew && (
-          <button type="button" className="proto-done" onClick={onDone}>
-            Add color
-          </button>
-        )}
+        <button type="button" className="proto-cancel" title="Put the color back (Esc)" onClick={onCancel}>
+          Cancel
+        </button>
       </div>
     </div>
   );
