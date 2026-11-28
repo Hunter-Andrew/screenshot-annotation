@@ -56,6 +56,8 @@
 //! - `blankWidth` / `blankHeight` (1 to 8192 pixels, default 1920 x 1080): the size of a new blank canvas.
 //! - `libraryStripCollapsed` (false by default): whether the Library Strip along the bottom of the editor is
 //!   collapsed to a thin bar. The chevron on the strip's edge changes it; it is kept between launches.
+//! - `toolColumnCollapsed` (false by default): whether the tool column on the left of the editor is collapsed to
+//!   a thin column of icons. The button at its top changes it; it is kept between launches.
 //! - `trayNoticeShown`: true once the one-time "still running in the tray" message, shown the first time
 //!   the editor is closed, has been shown. Setting it back to false (with the app closed) shows it once more.
 
@@ -145,6 +147,9 @@ pub struct Settings {
     /// The Library Strip is collapsed to a thin bar (the chevron on its edge toggles it).
     #[serde(deserialize_with = "bool_or_false")]
     pub library_strip_collapsed: bool,
+    /// The editor's tool column is collapsed to icons only (the button at its top toggles it).
+    #[serde(deserialize_with = "bool_or_false")]
+    pub tool_column_collapsed: bool,
     /// Whether a Text box or Callout widens itself when its lines are too tall for its width.
     #[serde(deserialize_with = "bool_or_true")]
     pub text_auto_widen: bool,
@@ -242,6 +247,7 @@ pub struct ImageSettings {
     pub outside_darkness: f64,
     pub show_outside_default: bool,
     pub library_strip_collapsed: bool,
+    pub tool_column_collapsed: bool,
     pub text_auto_widen: bool,
     pub text_max_height_ratio: f64,
     pub text_min_width: u32,
@@ -409,6 +415,7 @@ impl Settings {
             outside_darkness: self.outside_darkness,
             show_outside_default: self.show_outside_default,
             library_strip_collapsed: self.library_strip_collapsed,
+            tool_column_collapsed: self.tool_column_collapsed,
             text_auto_widen: self.text_auto_widen,
             text_max_height_ratio: self.text_max_height_ratio,
             text_min_width: self.text_min_width,
@@ -444,6 +451,7 @@ impl Default for Settings {
             outside_darkness: OUTSIDE_DARKNESS.default,
             show_outside_default: DEFAULT_SHOW_OUTSIDE,
             library_strip_collapsed: false,
+            tool_column_collapsed: false,
             text_auto_widen: true,
             text_max_height_ratio: TEXT_MAX_HEIGHT_RATIO.default,
             text_min_width: TEXT_MIN_WIDTH.default,
@@ -690,6 +698,12 @@ pub fn set_blank_height(dir: &Path, settings: &mut Settings, value: u32) -> io::
 /// Sets whether the Library Strip is collapsed to a thin bar.
 pub fn set_library_strip_collapsed(dir: &Path, settings: &mut Settings, collapsed: bool) -> io::Result<()> {
     settings.library_strip_collapsed = collapsed;
+    save(dir, settings)
+}
+
+/// Sets whether the tool column is collapsed to icons only.
+pub fn set_tool_column_collapsed(dir: &Path, settings: &mut Settings, collapsed: bool) -> io::Result<()> {
+    settings.tool_column_collapsed = collapsed;
     save(dir, settings)
 }
 
@@ -1123,6 +1137,7 @@ mod tests {
                 outside_darkness: 95.0,
                 show_outside_default: true,
                 library_strip_collapsed: false,
+                tool_column_collapsed: false,
                 text_auto_widen: true,
                 text_max_height_ratio: 2.0,
                 text_min_width: 240,
@@ -1141,6 +1156,7 @@ mod tests {
         assert_eq!(json["outsideDarkness"], 95.0);
         assert_eq!(json["showOutsideDefault"], true);
         assert_eq!(json["libraryStripCollapsed"], false);
+        assert_eq!(json["toolColumnCollapsed"], false);
     }
 
     #[test]
@@ -1220,6 +1236,20 @@ mod tests {
         for (stored, expected) in [(r##""pink""##, "#191919"), ("5", "#191919"), ("null", "#191919"), (r##""#12345""##, "#191919"), (r##""#FFFFFF""##, "#ffffff")] {
             fs::write(dir.join(FILE_NAME), format!(r#"{{"darkBackground":{stored}}}"#)).unwrap();
             assert_eq!(load(&dir).dark_background, expected, "stored {stored}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_tool_column_collapse_is_kept_between_launches_and_anything_but_true_is_expanded() {
+        let dir = temp_dir("tools-collapsed");
+        let mut s = Settings::default();
+        assert!(!s.tool_column_collapsed);
+        set_tool_column_collapsed(&dir, &mut s, true).unwrap();
+        assert!(load(&dir).tool_column_collapsed);
+        for (stored, expected) in [("true", true), ("false", false), ("1", false), (r#""yes""#, false), ("null", false)] {
+            fs::write(dir.join(FILE_NAME), format!(r#"{{"toolColumnCollapsed":{stored}}}"#)).unwrap();
+            assert_eq!(load(&dir).tool_column_collapsed, expected, "stored {stored}");
         }
         fs::remove_dir_all(&dir).unwrap();
     }

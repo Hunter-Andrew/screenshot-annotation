@@ -92,6 +92,7 @@ describe("TS/Rust shared constants", () => {
       set_canvas_margin: "pixels: u32",
       set_crop_margin: "pixels: u32",
       set_library_strip_collapsed: "collapsed: bool",
+      set_tool_column_collapsed: "collapsed: bool",
       set_dark_background: "color: String",
       set_outside_darkness: "percent: f64",
       set_show_outside_default: "show: bool",

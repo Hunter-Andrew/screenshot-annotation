@@ -77,7 +77,7 @@ test("a narrow drag with the Text tool widens to the minimum width, only at plac
 
   // Text box (X): no tail, same four style groups, and the narrow drag stays narrow.
   await page.keyboard.press("x");
-  await expect(page.getByRole("button", { name: /^Text box/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Text Box/ })).toHaveAttribute("aria-pressed", "true");
   for (const name of ["Font", "Text outline", "Stroke", "Fill"]) await expect(page.getByRole("region", { name })).toBeVisible();
   await expect(page.getByRole("region", { name: "Tail" })).toHaveCount(0);
   const from2 = at(300, 250);
@@ -152,7 +152,7 @@ test("dragging a callout keeps its tail's tip where it was; with Shift the tip m
   expect(shifted!.tip).toEqual(moved!.tip);
 });
 
-test("right-clicking the canvas opens Paste, Copy and Copy original image; the last copies the bare Capture", async ({ page }) => {
+test("right-clicking the canvas opens Paste, Copy and Copy Original Image; the last copies the bare Capture", async ({ page }) => {
   const at = await open(page);
   // An annotation, so that the two copies differ.
   await page.keyboard.press("r");
@@ -168,12 +168,12 @@ test("right-clicking the canvas opens Paste, Copy and Copy original image; the l
   await page.mouse.click(p.x, p.y, { button: "right" });
   const menu = page.getByRole("menu", { name: "Canvas" });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitem")).toHaveText([/Paste/, /^Copy/, /Copy original image/]);
-  await menu.getByRole("menuitem", { name: /^Copy(?! original)/ }).click();
+  await expect(menu.getByRole("menuitem")).toHaveText([/Paste/, /^Copy/, /Copy Original Image/]);
+  await menu.getByRole("menuitem", { name: /^Copy(?! Original)/ }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as InPage).__fakeBridge.copiedImages.length)).toBe(1);
 
   await page.mouse.click(p.x, p.y, { button: "right" });
-  await page.getByRole("menuitem", { name: /Copy original image/ }).click();
+  await page.getByRole("menuitem", { name: /Copy Original Image/ }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as InPage).__fakeBridge.copiedImages.length)).toBe(2);
   const [annotated, original] = await page.evaluate(() => (window as unknown as InPage).__fakeBridge.copiedImages.map((b) => Array.from(b)));
   expect(original).not.toEqual(annotated);

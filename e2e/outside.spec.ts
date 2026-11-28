@@ -156,7 +156,7 @@ test.describe("the margin around the visible area in Fit", () => {
         await page.keyboard.press("c");
         const stage = await stageBox(page);
         await drag(page, { x: stage.x + stage.width * 0.2, y: stage.y + stage.height * 0.2 }, { x: stage.x + stage.width * 0.7, y: stage.y + stage.height * 0.8 });
-        await expect(page.getByRole("button", { name: "Remove crop" })).toBeEnabled();
+        await expect(page.getByRole("button", { name: "Remove Crop" })).toBeEnabled();
         await check();
       });
     }

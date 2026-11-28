@@ -832,6 +832,9 @@ export function createFakeBridge(
     setLibraryStripCollapsed: async (collapsed) => {
       writeImageSettings({ ...readImageSettings(), libraryStripCollapsed: collapsed });
     },
+    setToolColumnCollapsed: async (collapsed) => {
+      writeImageSettings({ ...readImageSettings(), toolColumnCollapsed: collapsed });
+    },
     setCropMargin: async (pixels) => {
       if (!inRange(CROP_MARGIN, pixels)) throw new Error(`${pixels} is not a crop margin`);
       writeImageSettings({ ...readImageSettings(), cropMargin: pixels });

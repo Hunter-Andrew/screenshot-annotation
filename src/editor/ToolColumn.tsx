@@ -11,6 +11,9 @@ interface Props {
   onPick(tool: string): void;
   /** The global laser pointer's toggle at the bottom (not a tool): pressed while on; the tooltip names its hotkey. */
   laserPointer?: { on: boolean; hotkey: string | null; onToggle(): void };
+  /** Collapsed to icons only (names and keys hidden, still in each button's tooltip); the button at the top toggles it. */
+  collapsed?: boolean;
+  onToggleCollapsed?(): void;
 }
 
 /** The tool column (left): each tool's icon, name and shortcut key. */
@@ -21,9 +24,17 @@ export function ToolColumn({
   bindings,
   onPick,
   laserPointer,
+  collapsed = false,
+  onToggleCollapsed,
 }: Props) {
+  const toggleLabel = collapsed ? "Expand Tools" : "Collapse Tools";
   return (
-    <nav className="tools" aria-label="Tools">
+    <nav className="tools" aria-label="Tools" data-collapsed={collapsed}>
+      {onToggleCollapsed ? (
+        <button type="button" className="tools-chevron" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!collapsed} onClick={onToggleCollapsed}>
+          {collapsed ? "▸" : "◂"}
+        </button>
+      ) : null}
       {tools.map((tool) => {
         const name = `${tool.label} (${keyLabel(tool.shortcutAction, bindings)})`;
         return (
@@ -38,8 +49,8 @@ export function ToolColumn({
             onClick={() => onPick(tool.id)}
           >
             <ToolIcon id={tool.id} />
-            <span className="tool-label">{tool.label}</span>
-            <kbd>{keyLabel(tool.shortcutAction, bindings)}</kbd>
+            {collapsed ? null : <span className="tool-label">{tool.label}</span>}
+            {collapsed ? null : <kbd>{keyLabel(tool.shortcutAction, bindings)}</kbd>}
           </button>
         );
       })}
@@ -48,19 +59,19 @@ export function ToolColumn({
           type="button"
           className="laser-pointer-toggle"
           aria-pressed={laserPointer.on}
-          aria-label="Laser pointer"
+          aria-label="Laser Pointer"
           title={
             laserPointer.hotkey
-              ? `Laser pointer (${formatCombo(laserPointer.hotkey)})`
-              : "Laser pointer"
+              ? `Laser Pointer (${formatCombo(laserPointer.hotkey)})`
+              : "Laser Pointer"
           }
           onClick={laserPointer.onToggle}
         >
           <span className="tool-icon" aria-hidden="true">
             ●
           </span>
-          <span className="tool-label">Laser pointer</span>
-          {laserPointer.hotkey ? <kbd>{formatCombo(laserPointer.hotkey)}</kbd> : null}
+          {collapsed ? null : <span className="tool-label">Laser Pointer</span>}
+          {!collapsed && laserPointer.hotkey ? <kbd>{formatCombo(laserPointer.hotkey)}</kbd> : null}
         </button>
       ) : null}
     </nav>

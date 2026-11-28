@@ -63,7 +63,7 @@ test("after a reload the strip is still there and the newest image is on show", 
   await capture(page, T1, 40);
   await capture(page, T2, 120);
   await page.reload();
-  await expect(strip(page).getByRole("button", { name: "All captures (2)" })).toBeVisible();
+  await expect(strip(page).getByRole("button", { name: "All Captures (2)" })).toBeVisible();
   await expect(open(page, "15 Nov 2026 13:46:02")).toHaveAttribute("aria-current", "true");
 });
 
@@ -76,11 +76,11 @@ test("deleting from the strip goes to the Recycle Bin, and Undo puts the image b
   await strip(page).getByRole("button", { name: "Delete image from 15 Nov 2026 13:45:01" }).click();
 
   await expect(page.getByRole("group", { name: "Deleted" })).toContainText("1 image moved to the Recycle Bin");
-  await expect(strip(page).getByRole("button", { name: "All captures (1)" })).toBeVisible();
+  await expect(strip(page).getByRole("button", { name: "All Captures (1)" })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as InPage).__fakeBridge.trashedPaths.length)).toBe(1);
 
   await page.getByRole("button", { name: "Undo delete" }).click();
-  await expect(strip(page).getByRole("button", { name: "All captures (2)" })).toBeVisible();
+  await expect(strip(page).getByRole("button", { name: "All Captures (2)" })).toBeVisible();
   await expect(page.getByRole("group", { name: "Deleted" })).toHaveCount(0);
 });
 
@@ -89,9 +89,9 @@ test("Ctrl+click picks thumbnails, Delete moves them, in the grid too", async ({
   await capture(page, T1, 40);
   await capture(page, T2, 120);
   await capture(page, T3, 200);
-  await page.getByRole("button", { name: "All captures (3)" }).click();
+  await page.getByRole("button", { name: "All Captures (3)" }).click();
 
-  const grid = page.getByRole("region", { name: "All captures" });
+  const grid = page.getByRole("region", { name: "All Captures" });
   await expect(grid.getByRole("heading", { level: 2 })).toHaveCount(1);
   await expect(grid.getByText("3 captures")).toBeVisible();
   await expect(grid.locator(".lib-thumb img")).toHaveCount(3);
@@ -118,8 +118,8 @@ test("the folder is the source of truth: a file dropped in appears, one deleted 
     const png = encodeRgbaPng(2, 2, new Uint8Array(16).fill(255));
     return (window as unknown as InPage).__fakeBridge.addLibraryFile(png, { path: "2026-11\\from-explorer.png" });
   });
-  await expect(strip(page).getByRole("button", { name: "All captures (2)" })).toBeVisible();
+  await expect(strip(page).getByRole("button", { name: "All Captures (2)" })).toBeVisible();
 
   await page.evaluate((path) => (window as unknown as InPage).__fakeBridge.removeLibraryFile(path), dropped);
-  await expect(strip(page).getByRole("button", { name: "All captures (1)" })).toBeVisible();
+  await expect(strip(page).getByRole("button", { name: "All Captures (1)" })).toBeVisible();
 });

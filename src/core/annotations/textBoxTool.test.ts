@@ -4,11 +4,11 @@ import { textBoxKind } from "./textBoxTool";
 
 const capture = { width: 800, height: 600 };
 
-describe("Text box tool", () => {
+describe("Text Box tool", () => {
   it("is the Callout without a tail: the same look and groups, its own tool and key", () => {
     expect(textBoxKind.defaultStyle).toEqual(calloutKind.defaultStyle);
     expect(textBoxKind.groups).toEqual(calloutKind.groups);
-    expect(textBoxKind.label).toBe("Text box");
+    expect(textBoxKind.label).toBe("Text Box");
     expect(textBoxKind.shortcutAction).toBe("tool.textbox");
     expect(textBoxKind.typedInPlace).toBe(true);
     expect(textBoxKind.keepsEmptyText).toBe(true);
@@ -22,7 +22,7 @@ describe("Text box tool", () => {
   });
 });
 
-describe("Text box placement", () => {
+describe("Text Box placement", () => {
   it("is not affected by the Text minimum width: a narrow drag stays narrow, a click is the default width", () => {
     const opts = { textMinWidth: 400 };
     expect(textBoxKind.fromDrag("t", { x: 100, y: 100 }, { x: 160, y: 180 }, {}, capture, opts)!.width).toBe(60);

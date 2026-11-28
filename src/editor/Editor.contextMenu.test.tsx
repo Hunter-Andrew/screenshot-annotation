@@ -1,4 +1,4 @@
-// The editor's right-click menu (Paste, Copy, Copy original image), Ctrl+Z on a box that was just placed, and the
+// The editor's right-click menu (Paste, Copy, Copy Original Image), Ctrl+Z on a box that was just placed, and the
 // Text minimum width reaching the canvas. The canvas is the stub kit's; the real one is in e2e/.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -34,13 +34,13 @@ const rightClickCanvas = () => fireEvent.contextMenu(document.querySelector(".we
 const savedModel = (bridge: FakeBridge) => decodeLibraryPng(bridge.libraryFiles[0]!.bytes).model;
 
 describe("the canvas's right-click menu", () => {
-  it("offers Paste, Copy and Copy original image, and closes on Escape", async () => {
+  it("offers Paste, Copy and Copy Original Image, and closes on Escape", async () => {
     await openWithCapture(createFakeBridge());
     rightClickCanvas();
     expect(screen.getByRole("menu", { name: "Canvas" })).toBeVisible();
     expect(screen.getByRole("menuitem", { name: /^Paste/ })).toBeEnabled();
     expect(screen.getByRole("menuitem", { name: /^Copy$|^Copy\s*Ctrl/ })).toBeVisible();
-    expect(screen.getByRole("menuitem", { name: /Copy original image/ })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: /Copy Original Image/ })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).toBeNull();
   });
@@ -58,18 +58,18 @@ describe("the canvas's right-click menu", () => {
     kit.latest.draw({ id: "r1", type: "rect", x: 0, y: 0, width: 1, height: 1, stroke: { color: "#ff0000", width: 2 }, fill: { mode: "none", color: "#ffffff", opacity: 1 } } as never);
     await act(async () => {});
     rightClickCanvas();
-    await userEvent.click(screen.getByRole("menuitem", { name: /^Copy(?! original)/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Copy(?! Original)/ }));
     await waitFor(() => expect(bridge.copiedImages).toHaveLength(1));
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("Copy original image puts the Capture's own pixels on the clipboard, with none of the annotations", async () => {
+  it("Copy Original Image puts the Capture's own pixels on the clipboard, with none of the annotations", async () => {
     const bridge = createFakeBridge();
     const kit = await openWithCapture(bridge);
     kit.latest.draw({ id: "r1", type: "rect", x: 0, y: 0, width: 1, height: 1, stroke: { color: "#ff0000", width: 2 }, fill: { mode: "none", color: "#ffffff", opacity: 1 } } as never);
     await act(async () => {});
     rightClickCanvas();
-    await userEvent.click(screen.getByRole("menuitem", { name: /Copy original image/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /Copy Original Image/ }));
     await waitFor(() => expect(bridge.copiedImages).toHaveLength(1));
     const original = decodeLibraryPng(bridge.libraryFiles[0]!.bytes).capture;
     expect(Array.from(bridge.copiedImages[0]!)).toEqual(Array.from(original));

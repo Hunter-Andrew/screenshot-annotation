@@ -320,6 +320,8 @@ export interface PlatformBridge {
   setBlankHeight(pixels: number): Promise<void>;
   /** Store whether the Library Strip is collapsed to a thin bar (kept between launches). */
   setLibraryStripCollapsed(collapsed: boolean): Promise<void>;
+  /** Store whether the editor's tool column is collapsed to icons only (kept between launches). */
+  setToolColumnCollapsed(collapsed: boolean): Promise<void>;
   /** The image settings changed (from any window); delivers the new values. Returns an unsubscribe function. */
   onImageSettings(handler: (settings: ImageSettings) => void): Promise<() => void>;
 

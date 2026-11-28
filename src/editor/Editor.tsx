@@ -552,7 +552,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     }
   };
 
-  /** The "New blank canvas" button and Ctrl+N: an image with no screenshot, of the Settings' size, saved to the Library at once. */
+  /** The "New Blank Canvas" button and Ctrl+N: an image with no screenshot, of the Settings' size, saved to the Library at once. */
   const newBlank = async () => {
     const { blankWidth, blankHeight, background, showOutsideDefault } = imageSettingsRef.current;
     try {
@@ -570,7 +570,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     }
   };
 
-  /** The right-click menu's "Copy original image": the Capture as taken, with no Annotation, Crop or Background. */
+  /** The right-click menu's "Copy Original Image": the Capture as taken, with no Annotation, Crop or Background. */
   const copyOriginal = async () => {
     if (!current) return;
     try {
@@ -832,10 +832,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       <div className="editor-body" inert={screen === "grid"}>
         <header className="topbar">
           <strong>Sigil (Screenshot Annotation)</strong>
-          <button onClick={() => void newBlank()} title={`New blank canvas (${keyLabel("editor.newBlank", bindings)})`}>
-            New blank canvas
+          <button className="secondary" onClick={() => void newBlank()} title={`New Blank Canvas (${keyLabel("editor.newBlank", bindings)})`}>
+            New Blank Canvas
           </button>
-          <button onClick={() => void bridge.startCapture()}>Capture</button>
+          <button className="secondary" onClick={() => void bridge.startCapture()}>Capture</button>
           <DelayCapture bridge={bridge} />
           <button
             onClick={undo}
@@ -858,14 +858,18 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           <button onClick={() => void saveAs()} disabled={!image}>
             Save as PNG…
           </button>
-          <button className="primary" onClick={() => void copy()} disabled={!image}>
+          <button className="secondary" onClick={() => void copy()} disabled={!image}>
             Copy
           </button>
           <button className="icon" aria-label="Settings" title="Settings" onClick={() => void bridge.openSettings()}>
             ⚙
           </button>
         </header>
-        <ToolColumn tools={TOOLS} active={tool} disabled={!image || readOnly} bindings={bindings} onPick={chooseTool} laserPointer={{ on: mode.laserPointerOn, hotkey: laserPointerHotkey, onToggle: toggleLaserPointer }} />
+        <ToolColumn tools={TOOLS} active={tool} disabled={!image || readOnly} bindings={bindings} onPick={chooseTool} collapsed={imageSettings.toolColumnCollapsed} onToggleCollapsed={() => {
+          const collapsed = !imageSettings.toolColumnCollapsed;
+          setImageSettings((now) => ({ ...now, toolColumnCollapsed: collapsed }));
+          bridge.setToolColumnCollapsed(collapsed).catch(() => {});
+        }} laserPointer={{ on: mode.laserPointerOn, hotkey: laserPointerHotkey, onToggle: toggleLaserPointer }} />
         <main
           className="well"
           ref={view.wellRef}
@@ -940,8 +944,8 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
                   onBack: () => moveSelected(-1),
                   onDelete: deleteSelected,
                   titles: {
-                    forward: `Bring forward (${keyLabel("editor.bringForward", bindings)})`,
-                    back: `Send back (${keyLabel("editor.sendBack", bindings)})`,
+                    forward: `Bring Forward (${keyLabel("editor.bringForward", bindings)})`,
+                    back: `Send Back (${keyLabel("editor.sendBack", bindings)})`,
                     delete: `Delete (${keyLabel("editor.delete", bindings)})`,
                   },
                 }
@@ -1008,7 +1012,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           items={[
             { label: "Paste", hint: "Ctrl+V", disabled: readOnly, onPick: () => void pasteFromClipboard() },
             { label: "Copy", hint: keyLabel("editor.copy", bindings), onPick: () => void copy() },
-            { label: "Copy original image", disabled: image.model.blank === true, onPick: () => void copyOriginal() },
+            { label: "Copy Original Image", disabled: image.model.blank === true, onPick: () => void copyOriginal() },
           ]}
         />
       )}

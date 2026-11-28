@@ -117,7 +117,7 @@ test.describe("Crop", () => {
       .poll(async () => decodePixels(Uint8Array.from(await page.evaluate(() => Array.from((window as unknown as InPage).__fakeBridge.copiedImages.at(-1)!)))).width)
       .toBeGreaterThan(350);
 
-    await page.getByRole("button", { name: "Remove crop" }).click();
+    await page.getByRole("button", { name: "Remove Crop" }).click();
     await expect(page.locator(".crop-frame")).toHaveCount(0);
     await page.getByRole("button", { name: "Copy", exact: true }).click();
     await expect

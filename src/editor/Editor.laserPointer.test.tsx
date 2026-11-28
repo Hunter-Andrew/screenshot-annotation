@@ -23,7 +23,7 @@ async function openWithCapture(bridge: FakeBridge, kit: StubKit = createStubKit(
   return kit;
 }
 
-const pointerButton = () => screen.getByRole("button", { name: "Laser pointer" });
+const pointerButton = () => screen.getByRole("button", { name: "Laser Pointer" });
 const tool = (name: RegExp) => screen.getByRole("button", { name });
 const pressed = () => screen.getByRole("navigation", { name: "Tools" }).querySelectorAll('.tool[aria-pressed="true"]').length;
 
@@ -33,7 +33,7 @@ describe("the pointer toggle in the tool column", () => {
     const buttons = screen.getByRole("navigation", { name: "Tools" }).querySelectorAll("button");
     expect(buttons[buttons.length - 1]).toBe(pointerButton());
     expect(pointerButton()).toHaveAttribute("aria-pressed", "false");
-    await waitFor(() => expect(pointerButton()).toHaveAttribute("title", "Laser pointer (Alt+P)"));
+    await waitFor(() => expect(pointerButton()).toHaveAttribute("title", "Laser Pointer (Alt+P)"));
     expect(tool(/^Select/)).toHaveAttribute("aria-pressed", "true");
   });
 

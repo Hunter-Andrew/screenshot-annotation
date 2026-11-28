@@ -253,8 +253,8 @@ describe("what Ctrl+V does not do", () => {
     const bridge = createFakeBridge();
     const kit = await openEditor(bridge);
     await capture(bridge);
-    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(await screen.findByRole("button", { name: /^All captures/ }));
-    expect(await screen.findByRole("region", { name: "All captures" })).toBeVisible();
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(await screen.findByRole("button", { name: /^All Captures/ }));
+    expect(await screen.findByRole("region", { name: "All Captures" })).toBeVisible();
 
     const event = await paste(solid(4, 4));
 
@@ -384,9 +384,9 @@ describe("an image is a normal Annotation", () => {
     await paste(solid(2, 2, 7));
     const [first, second] = images(kit);
     await act(async () => kit.latest.click(second!.id));
-    await user.click(screen.getByRole("button", { name: "Send back" }));
+    await user.click(screen.getByRole("button", { name: "Send Back" }));
     expect(images(kit).map((a) => a.id)).toEqual([second!.id, first!.id]);
-    await user.click(screen.getByRole("button", { name: "Bring forward" }));
+    await user.click(screen.getByRole("button", { name: "Bring Forward" }));
     expect(images(kit).map((a) => a.id)).toEqual([first!.id, second!.id]);
 
     await user.keyboard("{Delete}");

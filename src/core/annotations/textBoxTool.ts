@@ -1,4 +1,4 @@
-// The Text box Annotation: text in a rounded box with a Stroke and Fill, and no tail. It is the Callout without its
+// The Text Box Annotation: text in a rounded box with a Stroke and Fill, and no tail. It is the Callout without its
 // pointer, as its own tool (the Text tool is plain letters with no box). It is a Text Annotation (the same box,
 // wrapping and in-place typing); `x`, `y` and `width` are the text box in Capture pixels, as for a Callout.
 import type { PropertyGroups, Style } from "../propertyGroups";
@@ -22,7 +22,7 @@ export interface TextBoxAnnotation extends Pick<PropertyGroups, "font" | "textOu
 
 export const textBoxKind: AnnotationKind<TextBoxAnnotation> = {
   type: "textbox",
-  label: "Text box",
+  label: "Text Box",
   shortcutAction: "tool.textbox",
   groups: ["font", "textOutline", "stroke", "fill"],
   defaultStyle: {

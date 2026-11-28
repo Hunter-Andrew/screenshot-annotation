@@ -112,7 +112,7 @@ test.describe("the Library Strip collapse", () => {
     await page.getByRole("button", { name: "Collapse Library Strip" }).click();
     await expect(strip).toHaveAttribute("data-collapsed", "true");
     expect(await height()).toBeLessThan(30);
-    await expect(page.getByRole("button", { name: /All captures/ })).toBeHidden();
+    await expect(page.getByRole("button", { name: /All Captures/ })).toBeHidden();
 
     await page.reload();
     await expect(page.getByRole("button", { name: "Expand Library Strip" })).toBeVisible();
@@ -122,7 +122,7 @@ test.describe("the Library Strip collapse", () => {
     await page.getByRole("button", { name: "Expand Library Strip" }).click();
     await expect(strip).toHaveAttribute("data-collapsed", "false");
     expect(Math.abs((await height()) - full)).toBeLessThanOrEqual(1);
-    await expect(page.getByRole("button", { name: /All captures/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /All Captures/ })).toBeVisible();
   });
 });
 
