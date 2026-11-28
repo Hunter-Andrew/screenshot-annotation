@@ -833,9 +833,13 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
         <header className="topbar">
           <strong>Sigil (Screenshot Annotation)</strong>
           <button className="secondary" onClick={() => void newBlank()} title={`New Blank Canvas (${keyLabel("editor.newBlank", bindings)})`}>
+            <TopBarIcon kind="newBlank" />
             New Blank Canvas
           </button>
-          <button className="secondary" onClick={() => void bridge.startCapture()}>Capture</button>
+          <button className="secondary" onClick={() => void bridge.startCapture()}>
+            <TopBarIcon kind="capture" />
+            Capture
+          </button>
           <DelayCapture bridge={bridge} />
           <button
             onClick={undo}
@@ -859,6 +863,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             Save as PNG…
           </button>
           <button className="secondary" onClick={() => void copy()} disabled={!image}>
+            <TopBarIcon kind="copy" />
             Copy
           </button>
           <button className="icon" aria-label="Settings" title="Settings" onClick={() => void bridge.openSettings()}>
@@ -1018,5 +1023,30 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       )}
       {del.notice && <UndoNotice count={del.notice.count} onUndo={() => void del.undo()} />}
     </div>
+  );
+}
+
+/** The small line icons on the green top-bar buttons. Decorative: the button's text is its name. */
+function TopBarIcon({ kind }: { kind: "newBlank" | "capture" | "copy" }) {
+  const common = { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.7, "aria-hidden": true } as const;
+  if (kind === "newBlank")
+    return (
+      <svg {...common}>
+        <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+        <path d="M8 5.5v5M5.5 8h5" />
+      </svg>
+    );
+  if (kind === "capture")
+    return (
+      <svg {...common}>
+        <path d="M2 5.5V3a1 1 0 0 1 1-1h2.5M10.5 2H13a1 1 0 0 1 1 1v2.5M14 10.5V13a1 1 0 0 1-1 1h-2.5M5.5 14H3a1 1 0 0 1-1-1v-2.5" />
+        <circle cx="8" cy="8" r="2" />
+      </svg>
+    );
+  return (
+    <svg {...common}>
+      <rect x="5" y="5" width="9" height="9" rx="1.5" />
+      <path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" />
+    </svg>
   );
 }

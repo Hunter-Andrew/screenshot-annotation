@@ -42,12 +42,41 @@
   border-color: var(--accent2-edge);
   color: var(--accent2-fg);
 }
-/* The second accent (green/turquoise) as a standing fill: New Blank Canvas, Capture and Copy. */
+/* The second accent (green/turquoise) as a standing fill: New Blank Canvas, Capture and Copy.
+   A light-to-full gradient with a 1px top highlight gives it depth; it lifts on hover and presses in on click.
+   --accent2-hi is decorative only (top of the gradient); the text sits on --accent2 and keeps its contrast. */
 .editor button.secondary {
-  background: var(--accent2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(180deg, var(--accent2-hi) 0%, var(--accent2) 60%);
   color: var(--accent2-fg);
   border-color: var(--accent2-edge);
+  border-radius: 7px;
   font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 2px var(--accent2-shadow);
+  transition: transform 0.08s, box-shadow 0.15s;
+}
+.editor button.secondary svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.editor button.secondary:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 10px -2px var(--accent2-shadow);
+}
+.editor button.secondary:active {
+  transform: translateY(0);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.18);
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor button.secondary {
+    transition: none;
+  }
+  .editor button.secondary:hover {
+    transform: none;
+  }
 }
 .editor button.primary {
   background: var(--accent);

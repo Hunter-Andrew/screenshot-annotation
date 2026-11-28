@@ -23,6 +23,8 @@
   --accent2-edge: #08856a;
   --accent2-text: #046a50;
   --pressed2: #e3fbf4;
+  --accent2-hi: #6ff3d1;
+  --accent2-shadow: rgba(8, 60, 46, 0.28);
   --danger: #c81e1e;
   --warn: #8a5200;
   --toast-bg: #1b1e27;
@@ -48,6 +50,8 @@
     --accent2-edge: #25e8b7;
     --accent2-text: #25e8b7;
     --pressed2: #12392f;
+    --accent2-hi: #7cf5d6;
+    --accent2-shadow: rgba(0, 0, 0, 0.5);
     --danger: #f87171;
     --warn: #fbbf24;
     color-scheme: dark;
