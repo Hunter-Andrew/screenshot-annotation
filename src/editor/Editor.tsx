@@ -4,6 +4,7 @@ import type { AnnotationCanvas, CanvasEvents, CanvasKit, TextSelection } from ".
 import {
   type AnnotatedImage,
   type FinishedRenderer,
+  createBlank,
   createFromCapture,
   decodeLibraryPng,
   exportPng,
@@ -551,6 +552,24 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     }
   };
 
+  /** The "New blank canvas" button and Ctrl+N: an image with no screenshot, of the Settings' size, saved to the Library at once. */
+  const newBlank = async () => {
+    const { blankWidth, blankHeight, background, showOutsideDefault } = imageSettingsRef.current;
+    try {
+      const blank = await createBlank({ width: blankWidth, height: blankHeight, background, showOutside: showOutsideDefault });
+      const entry = createEntry(blank, new Date());
+      openToken.current++; // an open that is still reading loses to the new canvas
+      void currentRef.current?.persister.flush();
+      setCurrent(entry);
+      setScreen("editor");
+      setSelection(NO_SELECTION);
+      setStatus("Saving…");
+      entry.persister.start().catch((e) => setStatus(`Could not save to the Library: ${String(e)}`));
+    } catch (e) {
+      setStatus(`Could not make a blank canvas: ${String(e)}`);
+    }
+  };
+
   /** The right-click menu's "Copy original image": the Capture as taken, with no Annotation, Crop or Background. */
   const copyOriginal = async () => {
     if (!current) return;
@@ -722,7 +741,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   // --- keyboard: every key goes through the one shortcut table ------------------------------------
 
   const selectionSize = selection.selected.size;
-  const keys = { laserPointerOn: mode.laserPointerOn, chooseTool, copy, cancelTyping: (from: EventTarget | null) => canvas?.cancelTyping(from) ?? false, discard, view, selectedId, hasImage: image !== null, selectedCount: selectedIds.length, undo, redo, deleteSelected, moveSelected, selectionSize, deleteSelection, clearSelection };
+  const keys = { laserPointerOn: mode.laserPointerOn, chooseTool, copy, newBlank, cancelTyping: (from: EventTarget | null) => canvas?.cancelTyping(from) ?? false, discard, view, selectedId, hasImage: image !== null, selectedCount: selectedIds.length, undo, redo, deleteSelected, moveSelected, selectionSize, deleteSelection, clearSelection };
   const latest = useRef(keys);
   latest.current = keys;
   useEffect(() => {
@@ -760,6 +779,9 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           // Ctrl+C copies the image only when nothing is selected (there is nothing else to copy yet).
           if (now.selectedCount > 0 || !now.hasImage) return;
           void now.copy();
+          break;
+        case "editor.newBlank":
+          void now.newBlank();
           break;
         case "editor.discard":
           void now.discard();
@@ -810,6 +832,9 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       <div className="editor-body" inert={screen === "grid"}>
         <header className="topbar">
           <strong>Sigil (Screenshot Annotation)</strong>
+          <button onClick={() => void newBlank()} title={`New blank canvas (${keyLabel("editor.newBlank", bindings)})`}>
+            New blank canvas
+          </button>
           <button onClick={() => void bridge.startCapture()}>Capture</button>
           <DelayCapture bridge={bridge} />
           <button
@@ -983,7 +1008,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           items={[
             { label: "Paste", hint: "Ctrl+V", disabled: readOnly, onPick: () => void pasteFromClipboard() },
             { label: "Copy", hint: keyLabel("editor.copy", bindings), onPick: () => void copy() },
-            { label: "Copy original image", onPick: () => void copyOriginal() },
+            { label: "Copy original image", disabled: image.model.blank === true, onPick: () => void copyOriginal() },
           ]}
         />
       )}

@@ -53,6 +53,7 @@
 //! - `textMaxHeightRatio` (0.5 to 20, to a tenth, default 2): that ratio; a number outside the range is brought into it.
 //! - `textMinWidth` (0 to 2000 pixels, default 240): the least width a Text gets when it is placed (a narrower
 //!   drag, or a click, widens to it). It applies only while placing; 0 means no minimum.
+//! - `blankWidth` / `blankHeight` (1 to 8192 pixels, default 1920 x 1080): the size of a new blank canvas.
 //! - `libraryStripCollapsed` (false by default): whether the Library Strip along the bottom of the editor is
 //!   collapsed to a thin bar. The chevron on the strip's edge changes it; it is kept between launches.
 //! - `trayNoticeShown`: true once the one-time "still running in the tray" message, shown the first time
@@ -153,6 +154,12 @@ pub struct Settings {
     /// The least width of a Text when it is placed, in pixels (`TEXT_MIN_WIDTH`).
     #[serde(deserialize_with = "text_min_width_or_default")]
     pub text_min_width: u32,
+    /// The width of a new blank canvas, in pixels (`BLANK_WIDTH`).
+    #[serde(deserialize_with = "blank_width_or_default")]
+    pub blank_width: u32,
+    /// The height of a new blank canvas, in pixels (`BLANK_HEIGHT`).
+    #[serde(deserialize_with = "blank_height_or_default")]
+    pub blank_height: u32,
 }
 
 pub const BACKGROUNDS: [&str; 3] = ["white", "dark", "transparent"];
@@ -210,6 +217,9 @@ pub const DRAWING_HIGHLIGHTER_OPACITY: Range = Range { min: 5, max: 60, default:
 pub const CROP_MARGIN: Range = Range { min: 0, max: 400, default: 150 };
 /// The least width of a Text when it is placed; `TEXT_MIN_WIDTH` in src/shared/imageSettings.ts must match.
 pub const TEXT_MIN_WIDTH: Range = Range { min: 0, max: 2000, default: 240 };
+/// The size of a new blank canvas; `BLANK_WIDTH` / `BLANK_HEIGHT` in src/shared/imageSettings.ts must match.
+pub const BLANK_WIDTH: Range = Range { min: 1, max: 8192, default: 1920 };
+pub const BLANK_HEIGHT: Range = Range { min: 1, max: 8192, default: 1080 };
 pub const TEXT_MAX_HEIGHT_RATIO: DecimalRange = DecimalRange { min: 0.5, max: 20.0, default: 2.0 };
 pub const DEFAULT_DARK_BACKGROUND: &str = "#191919";
 
@@ -235,6 +245,8 @@ pub struct ImageSettings {
     pub text_auto_widen: bool,
     pub text_max_height_ratio: f64,
     pub text_min_width: u32,
+    pub blank_width: u32,
+    pub blank_height: u32,
 }
 
 /// A stored choice that is not one of `allowed` (a hand edit, a newer version) is the default, not an error.
@@ -286,6 +298,14 @@ fn drawing_highlighter_opacity_or_default<'de, D: serde::Deserializer<'de>>(d: D
 
 fn text_max_height_ratio_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
     tenths_in(d, TEXT_MAX_HEIGHT_RATIO)
+}
+
+fn blank_width_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
+    number_in(d, BLANK_WIDTH)
+}
+
+fn blank_height_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
+    number_in(d, BLANK_HEIGHT)
 }
 
 fn text_min_width_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
@@ -392,6 +412,8 @@ impl Settings {
             text_auto_widen: self.text_auto_widen,
             text_max_height_ratio: self.text_max_height_ratio,
             text_min_width: self.text_min_width,
+            blank_width: self.blank_width,
+            blank_height: self.blank_height,
         }
     }
 }
@@ -425,6 +447,8 @@ impl Default for Settings {
             text_auto_widen: true,
             text_max_height_ratio: TEXT_MAX_HEIGHT_RATIO.default,
             text_min_width: TEXT_MIN_WIDTH.default,
+            blank_width: BLANK_WIDTH.default,
+            blank_height: BLANK_HEIGHT.default,
         }
     }
 }
@@ -642,6 +666,24 @@ pub fn set_text_min_width(dir: &Path, settings: &mut Settings, value: u32) -> io
         return Err(out_of_range("Text minimum width", value, TEXT_MIN_WIDTH));
     }
     settings.text_min_width = value;
+    save(dir, settings)
+}
+
+/// Sets the width of a new blank canvas; a value outside `BLANK_WIDTH` changes nothing.
+pub fn set_blank_width(dir: &Path, settings: &mut Settings, value: u32) -> io::Result<()> {
+    if !BLANK_WIDTH.contains(value) {
+        return Err(out_of_range("Blank canvas width", value, BLANK_WIDTH));
+    }
+    settings.blank_width = value;
+    save(dir, settings)
+}
+
+/// Sets the height of a new blank canvas; a value outside `BLANK_HEIGHT` changes nothing.
+pub fn set_blank_height(dir: &Path, settings: &mut Settings, value: u32) -> io::Result<()> {
+    if !BLANK_HEIGHT.contains(value) {
+        return Err(out_of_range("Blank canvas height", value, BLANK_HEIGHT));
+    }
+    settings.blank_height = value;
     save(dir, settings)
 }
 
@@ -1084,6 +1126,8 @@ mod tests {
                 text_auto_widen: true,
                 text_max_height_ratio: 2.0,
                 text_min_width: 240,
+                blank_width: 1920,
+                blank_height: 1080,
             }
         );
     }

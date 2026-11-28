@@ -47,6 +47,7 @@ export const SHORTCUT_REGISTRY: readonly ShortcutAction[] = [
   { id: "tool.crop", label: "Crop", context: "editor", defaultKey: "C", remappable: false },
   { id: "editor.deselect", label: "Deselect and return to Select", context: "editor", defaultKey: "Escape", remappable: false },
   { id: "editor.copy", label: "Copy (when nothing is selected)", context: "editor", defaultKey: "Ctrl+C", remappable: false },
+  { id: "editor.newBlank", label: "New blank canvas", context: "editor", defaultKey: "Ctrl+N", remappable: true },
   { id: "editor.discard", label: "Discard", context: "editor", defaultKey: "Ctrl+Delete", remappable: true },
   { id: "editor.delete", label: "Delete the selected Annotation", context: "editor", defaultKey: "Delete", remappable: false },
   { id: "editor.deleteBackspace", label: "Delete the selected Annotation (Backspace)", context: "editor", defaultKey: "Backspace", remappable: false },

@@ -207,6 +207,8 @@ export function createTauriBridge(): PlatformBridge {
     setTextAutoWiden: (enabled) => invoke<void>("set_text_auto_widen", { enabled }),
     setTextMaxHeightRatio: (ratio) => invoke<void>("set_text_max_height_ratio", { ratio }),
     setTextMinWidth: (pixels) => invoke<void>("set_text_min_width", { pixels }),
+    setBlankWidth: (pixels) => invoke<void>("set_blank_width", { pixels }),
+    setBlankHeight: (pixels) => invoke<void>("set_blank_height", { pixels }),
     onImageSettings: (handler) => listen<unknown>("image-settings", (event) => handler(sanitizeImageSettings(event.payload))),
     getToolStyles: () => invoke<Record<string, unknown>>("get_tool_styles"),
     setToolStyles: (styles) => invoke<void>("set_tool_styles", { styles }),

@@ -156,7 +156,14 @@ export function encodeRgbaPng(width: number, height: number, rgba: Uint8Array): 
 
 /** zlib-compress `data` with the platform's CompressionStream (browsers and Node 18+). */
 async function zlibDeflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new CompressionStream("deflate"));
+  // A plain ReadableStream (not `Blob.stream()`, which jsdom lacks) feeds the compressor.
+  const source = new ReadableStream<BufferSource>({
+    start(controller) {
+      controller.enqueue(data as BufferSource);
+      controller.close();
+    },
+  });
+  const stream = source.pipeThrough(new CompressionStream("deflate"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
