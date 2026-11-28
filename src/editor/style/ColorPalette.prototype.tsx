@@ -43,6 +43,14 @@ const useVariant = () =>
   );
 
 // ---- color math ----
+/** White or black, whichever reads better on `hex` (WCAG relative luminance). */
+function contrastInk(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const l = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return (1.05) / (l + 0.05) > (l + 0.05) / 0.05 ? "#ffffff" : "#000000";
+}
+
 interface Hsv {
   h: number;
   s: number;
@@ -161,8 +169,9 @@ export function PrototypeColorField({
           onContextMenu={(e) => {
             e.preventDefault();
             if (readOnlyPalette) return;
-            const box = rootRef.current!.getBoundingClientRect();
-            setMenu({ index: i, x: Math.min(e.clientX - box.left, box.width - 200), y: e.clientY - box.top });
+            // Keep the menu inside the window: near the right edge it opens to the left of the pointer.
+            const x = e.clientX + 230 > window.innerWidth ? e.clientX - 230 : e.clientX;
+            setMenu({ index: i, x, y: e.clientY });
           }}
           onDragStart={(e) => {
             setDragFrom(i);
@@ -181,7 +190,14 @@ export function PrototypeColorField({
         />
       ))}
       {variant !== "C" && canAdd && (
-        <button type="button" className="swatch proto-add" title={`Save ${current}`} aria-label="Save selected color" onClick={add}>
+        <button
+          type="button"
+          className="swatch proto-add"
+          style={{ background: current, color: contrastInk(current) }}
+          title={`Save ${current}`}
+          aria-label="Save selected color"
+          onClick={add}
+        >
           +
         </button>
       )}
@@ -203,7 +219,7 @@ export function PrototypeColorField({
       )}
       {readOnlyPalette && <div className="proto-note">Uses the editor's saved colors.</div>}
       {menu && (
-        <div className="context-menu proto-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+        <div className="context-menu proto-menu" role="menu" style={{ position: "fixed", left: menu.x, top: menu.y }}>
           <button
             type="button"
             role="menuitem"
