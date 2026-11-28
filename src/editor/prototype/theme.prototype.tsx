@@ -16,16 +16,14 @@ export const ROLE_VARIANTS: VariantInfo[] = [
   { key: "swap-lib", name: "…and Library selection is a selection too" },
 ];
 
-export const DARK_BUTTON_VARIANTS: VariantInfo[] = [
-  { key: "tint", name: "Tool Tint (match the selected tool)" },
-  { key: "glow", name: "Glow Glass (see-through + inner glow)" },
-  { key: "bar", name: "Accent Bar (tint + purple underline)" },
-];
+// Round 4: dark is settled on Tool Tint (one variant, to confirm); light gets four darker gradient-to-white options.
+export const DARK_BUTTON_VARIANTS: VariantInfo[] = [{ key: "tint", name: "Tool Tint, tool column matched (confirm)" }];
 
 export const LIGHT_BUTTON_VARIANTS: VariantInfo[] = [
-  { key: "frosted", name: "Frosted (white to lilac, purple text)" },
-  { key: "aqua", name: "Aqua Gloss (glossy top half)" },
-  { key: "fade", name: "Lilac Fade (purple to white, dark text)" },
+  { key: "deeper", name: "Deeper Lilac (Lilac Fade, darker)" },
+  { key: "twilight", name: "Twilight (deep purple up to white)" },
+  { key: "rim", name: "Glass Rim (soft sheen + white rim)" },
+  { key: "halo", name: "Halo (glow from the top-left corner)" },
 ];
 
 type Theme = "light" | "dark";

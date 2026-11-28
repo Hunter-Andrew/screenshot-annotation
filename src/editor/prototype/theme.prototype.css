@@ -182,47 +182,66 @@
   color: #ffffff;
   font-weight: 600;
 }
-:root[data-theme="dark"][data-roles^="swap"][data-dark-btn="glow"] .editor button[aria-pressed="true"]:not(.tool):not(.swatch):not(.lib-open):not(.laser-pointer-toggle):not(.proto-layout-btn) {
-  background: rgba(109, 50, 245, 0.22);
-  border-color: rgba(167, 139, 250, 0.6);
-  color: #e4dbff;
-  font-weight: 600;
-  box-shadow: inset 0 0 10px rgba(139, 92, 246, 0.4), 0 0 8px -2px rgba(139, 92, 246, 0.55);
+/* Round 4: every selected item in the tool column matches the Tool Tint toggles: a 1px border all round (no thick
+   left bar), so a selected tool and the switched-on Laser Pointer look the same. Both themes. */
+:root[data-roles^="swap"] .tools .tool[aria-pressed="true"] {
+  border-width: 1px;
 }
-:root[data-theme="dark"][data-roles^="swap"][data-dark-btn="bar"] .editor button[aria-pressed="true"]:not(.tool):not(.swatch):not(.lib-open):not(.laser-pointer-toggle):not(.proto-layout-btn) {
-  background: rgba(109, 50, 245, 0.16);
-  border-color: var(--line);
+:root[data-theme="dark"][data-roles^="swap"] .tools .tool[aria-pressed="true"],
+:root[data-theme="dark"][data-roles^="swap"] .tools .laser-pointer-toggle[aria-pressed="true"] {
+  background: #2d2358;
+  border-color: #6d32f5;
   color: #ffffff;
   font-weight: 600;
-  box-shadow: inset 0 -3px 0 #8b5cf6;
 }
 
-/* Light top-bar actions (`?light=`): New Blank Canvas, Capture, Copy. */
-:root[data-theme="light"][data-roles^="swap"][data-light-btn="frosted"] .editor button.secondary {
-  background: linear-gradient(180deg, #ffffff 0%, #ece5ff 45%, #d6c8fe 100%);
-  color: #4209c4; /* 5.9:1 on the darkest stop */
-  border-color: #9b7cf9;
-  box-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(82, 13, 242, 0.18);
+/* Light top-bar actions and the Fit toggle (`?light=`): each variant sets these, one rule paints them. */
+:root[data-theme="light"][data-roles^="swap"] .editor button.secondary,
+:root[data-theme="light"][data-roles^="swap"] .editor .statusbar button[aria-pressed="true"] {
+  background: var(--lb-bg) !important;
+  color: var(--lb-fg) !important;
+  border-color: var(--lb-border) !important;
+  text-shadow: var(--lb-text-shadow, none);
+  box-shadow: var(--lb-shadow) !important;
+  font-weight: 600;
 }
-:root[data-theme="light"][data-roles^="swap"][data-light-btn="frosted"] .editor button.secondary:hover {
-  box-shadow: inset 0 1px 0 #ffffff, 0 4px 10px -2px rgba(82, 13, 242, 0.3);
+:root[data-theme="light"][data-roles^="swap"] .editor button.secondary:hover {
+  box-shadow: var(--lb-shadow-hover) !important;
 }
-:root[data-theme="light"][data-roles^="swap"][data-light-btn="aqua"] .editor button.secondary {
-  background: linear-gradient(180deg, #e0d4ff 0%, #9f7cfa 48%, #5a18f3 52%, #6a2cf5 100%);
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(40, 0, 120, 0.6);
-  border-color: #4209c4;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 3px rgba(60, 18, 160, 0.3);
+/* Deeper Lilac: round 3's Lilac Fade, a step darker. Dark text (4:1 at the very bottom, 6:1+ behind the words). */
+:root[data-theme="light"][data-light-btn="deeper"] {
+  --lb-bg: linear-gradient(0deg, #8a5ff9 0%, #b496fc 55%, #f6f2ff 100%);
+  --lb-fg: #1e0466;
+  --lb-border: #6a2cf5;
+  --lb-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(60, 18, 160, 0.3);
+  --lb-shadow-hover: inset 0 1px 0 #ffffff, 0 4px 10px -2px rgba(60, 18, 160, 0.4);
 }
-:root[data-theme="light"][data-roles^="swap"][data-light-btn="aqua"] .editor button.secondary svg {
-  filter: drop-shadow(0 1px 1px rgba(40, 0, 120, 0.45));
+/* Twilight: deep purple at the bottom, one smooth blend up through lilac to near-white at the top edge; white text. */
+:root[data-theme="light"][data-light-btn="twilight"] {
+  --lb-bg: linear-gradient(0deg, #4a0bd9 0%, #6a2cf5 30%, #b9a2fc 68%, #ffffff 100%);
+  --lb-fg: #ffffff;
+  --lb-border: #3d08b5;
+  --lb-text-shadow: 0 1px 2px rgba(30, 4, 102, 0.75);
+  --lb-shadow: 0 1px 3px rgba(60, 18, 160, 0.35);
+  --lb-shadow-hover: 0 4px 10px -2px rgba(60, 18, 160, 0.45);
 }
-:root[data-theme="light"][data-roles^="swap"][data-light-btn="fade"] .editor button.secondary {
-  background: linear-gradient(0deg, #9e7bfb 0%, #c9b6fd 50%, #fbf9ff 100%);
-  color: #2a0682; /* 4.6:1 on the darkest (bottom) stop */
-  border-color: #7c46f8;
-  box-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(60, 18, 160, 0.28);
+/* Glass Rim: deep purple with a white sheen that fades out smoothly by two-thirds down, and a thin white inner rim. */
+:root[data-theme="light"][data-light-btn="rim"] {
+  --lb-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.45) 45%, rgba(255, 255, 255, 0) 80%),
+    linear-gradient(180deg, #6a2cf5 0%, #4a0bd9 100%);
+  --lb-fg: #ffffff;
+  --lb-border: #3d08b5;
+  --lb-text-shadow: 0 1px 2px rgba(30, 4, 102, 0.75);
+  --lb-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 1px 3px rgba(60, 18, 160, 0.35);
+  --lb-shadow-hover: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 4px 10px -2px rgba(60, 18, 160, 0.45);
 }
-:root[data-theme="light"][data-roles^="swap"][data-light-btn="fade"] .editor button.secondary:hover {
-  box-shadow: inset 0 1px 0 #ffffff, 0 4px 10px -2px rgba(60, 18, 160, 0.35);
+/* Halo: deep purple on a diagonal, with a soft white glow coming from the top-left corner. */
+:root[data-theme="light"][data-light-btn="halo"] {
+  --lb-bg: radial-gradient(160% 200% at 0% 0%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.4) 35%, rgba(255, 255, 255, 0) 65%),
+    linear-gradient(135deg, #7b45f7 0%, #4a0bd9 100%);
+  --lb-fg: #ffffff;
+  --lb-border: #3d08b5;
+  --lb-text-shadow: 0 1px 2px rgba(30, 4, 102, 0.75);
+  --lb-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 3px rgba(60, 18, 160, 0.35);
+  --lb-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 10px -2px rgba(60, 18, 160, 0.45);
 }
