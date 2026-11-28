@@ -25,14 +25,14 @@ async function capture(page: Page) {
 const hotkey = (page: Page) => page.evaluate(() => (window as unknown as InPage).__fakeBridge.pressLaserPointerHotkey());
 const isOn = (page: Page) => page.evaluate(() => (window as unknown as InPage).__fakeBridge.laserPointerOn);
 const nav = (page: Page) => page.getByRole("navigation", { name: "Tools" });
-const toggle = (page: Page) => nav(page).getByRole("button", { name: "Laser pointer" });
+const toggle = (page: Page) => nav(page).getByRole("button", { name: "Laser Pointer" });
 const selectedTools = (page: Page) => nav(page).locator('.tool[aria-pressed="true"]');
 
 test("the button toggles the pointer, leaves no tool selected and ignores the canvas", async ({ page }) => {
   await page.goto("/");
   await capture(page);
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
-  await expect(toggle(page)).toHaveAttribute("title", "Laser pointer (Alt+P)");
+  await expect(toggle(page)).toHaveAttribute("title", "Laser Pointer (Alt+P)");
 
   await nav(page).getByRole("button", { name: "Rectangle (R)" }).click();
   await toggle(page).click();

@@ -48,18 +48,18 @@ export function ToolColumn({
           type="button"
           className="laser-pointer-toggle"
           aria-pressed={laserPointer.on}
-          aria-label="Laser pointer"
+          aria-label="Laser Pointer"
           title={
             laserPointer.hotkey
-              ? `Laser pointer (${formatCombo(laserPointer.hotkey)})`
-              : "Laser pointer"
+              ? `Laser Pointer (${formatCombo(laserPointer.hotkey)})`
+              : "Laser Pointer"
           }
           onClick={laserPointer.onToggle}
         >
           <span className="tool-icon" aria-hidden="true">
             ●
           </span>
-          <span className="tool-label">Laser pointer</span>
+          <span className="tool-label">Laser Pointer</span>
           {laserPointer.hotkey ? <kbd>{formatCombo(laserPointer.hotkey)}</kbd> : null}
         </button>
       ) : null}

@@ -18,7 +18,7 @@ interface Props {
   onToggleCollapsed?: () => void;
 }
 
-/** The Library Strip: thumbnails along the bottom of the editor, newest on the left, then "All captures (N)". */
+/** The Library Strip: thumbnails along the bottom of the editor, newest on the left, then "All Captures (N)". */
 export function LibraryStrip({ images, loaded, loader, currentPath, selected, onClick, onCopy, onDelete, onShowAll, collapsed = false, onToggleCollapsed }: Props) {
   const label = collapsed ? "Expand Library Strip" : "Collapse Library Strip";
   return (
@@ -44,7 +44,7 @@ export function LibraryStrip({ images, loaded, loader, currentPath, selected, on
         ))}
       </div>
       <button type="button" className="all-captures" hidden={collapsed} onClick={onShowAll}>
-        All captures ({images.length})
+        All Captures ({images.length})
       </button>
     </section>
   );

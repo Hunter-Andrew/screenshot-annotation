@@ -251,22 +251,22 @@ describe("delete", () => {
 });
 
 describe("stacking order", () => {
-  it("Bring forward and Send back move the selected Annotation one step, by button or Ctrl+] / Ctrl+[", async () => {
+  it("Bring Forward and Send Back move the selected Annotation one step, by button or Ctrl+] / Ctrl+[", async () => {
     const bridge = createFakeBridge();
     const kit = await openEditor(bridge);
     await capture(bridge);
     for (const id of ["a1", "a2", "a3"]) await draw(kit, arrow(id));
     await act(async () => kit.latest.click("a1"));
-    expect(screen.getByRole("button", { name: "Send back" })).toBeDisabled(); // already at the back
+    expect(screen.getByRole("button", { name: "Send Back" })).toBeDisabled(); // already at the back
 
-    await userEvent.click(screen.getByRole("button", { name: "Bring forward" }));
+    await userEvent.click(screen.getByRole("button", { name: "Bring Forward" }));
     expect(ids(kit)).toEqual(["a2", "a1", "a3"]);
     await userEvent.keyboard("{Control>}]{/Control}");
     expect(ids(kit)).toEqual(["a2", "a3", "a1"]);
-    expect(screen.getByRole("button", { name: "Bring forward" })).toBeDisabled(); // on top
+    expect(screen.getByRole("button", { name: "Bring Forward" })).toBeDisabled(); // on top
     await userEvent.keyboard("{Control>}[[{/Control}");
     expect(ids(kit)).toEqual(["a2", "a1", "a3"]);
-    await userEvent.click(screen.getByRole("button", { name: "Send back" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send Back" }));
     expect(ids(kit)).toEqual(["a1", "a2", "a3"]);
   });
 
@@ -276,7 +276,7 @@ describe("stacking order", () => {
     await capture(bridge);
     for (const id of ["a1", "a2"]) await draw(kit, arrow(id));
     await act(async () => kit.latest.click("a1"));
-    await userEvent.click(screen.getByRole("button", { name: "Bring forward" }));
+    await userEvent.click(screen.getByRole("button", { name: "Bring Forward" }));
     await autosave();
     expect(decodeLibraryPng(bridge.libraryFiles[0]!.bytes).model.annotations.map((a) => a.id)).toEqual(["a2", "a1"]);
 

@@ -99,7 +99,7 @@ describe("Library Strip collapse", () => {
     expect(strip).toHaveAttribute("data-collapsed", "false");
     await userEvent.click(screen.getByRole("button", { name: "Collapse Library Strip" }));
     expect(strip).toHaveAttribute("data-collapsed", "true");
-    expect(screen.queryByRole("button", { name: /All captures/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /All Captures/ })).toBeNull();
     expect(bridge.imageSettings.libraryStripCollapsed).toBe(true);
     unmount();
 

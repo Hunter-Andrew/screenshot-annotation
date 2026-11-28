@@ -1,4 +1,4 @@
-// The menu a right-click on the canvas opens: Paste (Ctrl+V), Copy (Ctrl+C or the Copy button) and Copy original image.
+// The menu a right-click on the canvas opens: Paste (Ctrl+V), Copy (Ctrl+C or the Copy button) and Copy Original Image.
 import { useEffect, useRef } from "react";
 
 export interface CanvasMenuItem {

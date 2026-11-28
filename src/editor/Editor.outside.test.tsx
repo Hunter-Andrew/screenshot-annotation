@@ -197,11 +197,11 @@ describe("the visible area follows the Annotations that grew it", () => {
     expect(area(kit)).toEqual({ x: 0, y: 0, width: 52, height: 42 });
   });
 
-  it("Remove crop after growth is an explicit area too (one step, undoable)", async () => {
+  it("Remove Crop after growth is an explicit area too (one step, undoable)", async () => {
     const { kit } = await openWithCapture();
     const grower = rect("g", 30, 20);
     await act(async () => kit.latest.draw(grower, boundsOf(grower)));
-    await userEvent.click(screen.getByRole("button", { name: "Remove crop" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Crop" }));
     expect(area(kit)).toEqual(CAPTURE);
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(area(kit)).toEqual({ x: 0, y: 0, width: 52, height: 42 });

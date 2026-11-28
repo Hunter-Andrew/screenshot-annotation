@@ -75,7 +75,7 @@ export function StylePanel({ selectedCount = 0, kind, style, onChange, toolGroup
           {crop.active && <p className="hint">Drag a handle, or drag a new rectangle, to set the visible area. Going past the edge makes the image bigger.</p>}
           <div className="presets">
             <button onClick={crop.onRemove} disabled={!crop.hasCrop}>
-              Remove crop
+              Remove Crop
             </button>
           </div>
         </section>
@@ -146,10 +146,10 @@ export function StylePanel({ selectedCount = 0, kind, style, onChange, toolGroup
           <h3>Arrange</h3>
           <div className="presets">
             <button onClick={arrange.onForward} disabled={!arrange.canForward} title={arrange.titles.forward}>
-              Bring forward
+              Bring Forward
             </button>
             <button onClick={arrange.onBack} disabled={!arrange.canBack} title={arrange.titles.back}>
-              Send back
+              Send Back
             </button>
           </div>
           <div className="presets arrange-delete">

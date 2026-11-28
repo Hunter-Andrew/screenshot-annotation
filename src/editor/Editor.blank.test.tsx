@@ -1,4 +1,4 @@
-// The "New blank canvas" button and Ctrl+N: an Annotated Image with no screenshot, of the Settings' size, coloured by
+// The "New Blank Canvas" button and Ctrl+N: an Annotated Image with no screenshot, of the Settings' size, coloured by
 // the Background Setting. The canvas is the stub kit's; the real one is in e2e/.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -22,15 +22,15 @@ async function openEditor(bridge: FakeBridge, kit: StubKit = createStubKit()) {
   return kit;
 }
 
-const newButton = () => screen.getByRole("button", { name: "New blank canvas" });
+const newButton = () => screen.getByRole("button", { name: "New Blank Canvas" });
 const saved = (bridge: FakeBridge) => decodeLibraryPng(bridge.libraryFiles.at(-1)!.bytes);
 
-describe("New blank canvas", () => {
+describe("New Blank Canvas", () => {
   it("sits first in the top bar, just left of Capture, with a tooltip naming Ctrl+N", async () => {
     await openEditor(createFakeBridge());
     const buttons = [...document.querySelectorAll(".topbar button")];
     expect(buttons.indexOf(newButton())).toBe(buttons.indexOf(screen.getByRole("button", { name: "Capture" })) - 1);
-    expect(newButton()).toHaveAttribute("title", "New blank canvas (Ctrl+N)");
+    expect(newButton()).toHaveAttribute("title", "New Blank Canvas (Ctrl+N)");
   });
 
   it("opens a blank image of the Settings' size, saved to the Library with the Background Setting", async () => {
@@ -59,14 +59,14 @@ describe("New blank canvas", () => {
     await waitFor(() => expect(bridge.libraryFiles).toHaveLength(2));
   });
 
-  it("disables Copy original image on a blank canvas (there is no original)", async () => {
+  it("disables Copy Original Image on a blank canvas (there is no original)", async () => {
     const bridge = createFakeBridge();
     await openEditor(bridge);
     await userEvent.click(newButton());
     await waitFor(() => expect(bridge.libraryFiles).toHaveLength(1));
 
     fireEvent.contextMenu(document.querySelector(".well")!, { clientX: 40, clientY: 50 });
-    expect(screen.getByRole("menuitem", { name: /Copy original image/ })).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: /Copy Original Image/ })).toBeDisabled();
     expect(screen.getByRole("menuitem", { name: /^Paste/ })).toBeEnabled();
   });
 });

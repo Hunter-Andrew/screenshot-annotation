@@ -1,5 +1,5 @@
 // Crop in the editor (ticket 21): the C tool, one rectangle drag sets the visible area, the rest of the
-// Capture is dimmed (still shown, still editable), Remove crop and Undo widen it again, and every change
+// Capture is dimmed (still shown, still editable), Remove Crop and Undo widen it again, and every change
 // reaches the Library file's model. The pixels themselves are checked by the Playwright tests (e2e/crop.spec.ts).
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -98,15 +98,15 @@ describe("while the image has a crop", () => {
     expect(kit.latest.model!.annotations.map((a) => a.id)).toEqual(["r1"]);
   });
 
-  it("Remove crop restores the full area, is one undo step, and only shows while there is a crop", async () => {
+  it("Remove Crop restores the full area, is one undo step, and only shows while there is a crop", async () => {
     const { bridge, kit } = await openWithCapture();
-    expect(screen.queryByRole("button", { name: "Remove crop" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove Crop" })).toBeNull();
     await act(async () => kit.latest.dragCrop(CROP));
 
-    await userEvent.click(screen.getByRole("button", { name: "Remove crop" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Crop" }));
     expect(kit.latest.model!.crop).toBeNull();
     expect(frame()).toBeNull();
-    expect(screen.queryByRole("button", { name: "Remove crop" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove Crop" })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(kit.latest.model!.crop).toEqual(CROP);

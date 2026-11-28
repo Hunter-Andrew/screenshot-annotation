@@ -30,7 +30,7 @@ export function LibraryGrid(props: Props) {
   const groups = groupByDate(images, now);
   const count = selected.size;
   return (
-    <div className="library-grid" role="region" aria-label="All captures">
+    <div className="library-grid" role="region" aria-label="All Captures">
       <header className="grid-header">
         <strong>{images.length === 1 ? "1 capture" : `${images.length} captures`}</strong>
         {count > 0 && <span className="grid-selected">{count} selected</span>}
@@ -40,7 +40,7 @@ export function LibraryGrid(props: Props) {
               Delete {count}
             </button>
             <button type="button" onClick={props.onClearSelection}>
-              Clear selection
+              Clear Selection
             </button>
           </>
         )}
@@ -49,7 +49,7 @@ export function LibraryGrid(props: Props) {
           {status}
         </span>
         <button type="button" onClick={props.onBack}>
-          Back to editor ({keyLabel("editor.deselect", defaultBindings("editor"))})
+          Back to Editor ({keyLabel("editor.deselect", defaultBindings("editor"))})
         </button>
       </header>
       <div className="grid-body">

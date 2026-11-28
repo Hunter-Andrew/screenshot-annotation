@@ -58,7 +58,7 @@ const draw = async (kit: StubKit, annotation: ArrowAnnotation) => {
 const autosave = () => act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
 const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(50)));
 const strip = () => screen.getByRole("region", { name: "Library Strip" });
-const grid = () => screen.getByRole("region", { name: "All captures" });
+const grid = () => screen.getByRole("region", { name: "All Captures" });
 const stripPaths = () => within(strip()).getAllByRole("button", { name: /^Open image/ }).map((b) => b.getAttribute("aria-label"));
 const open = (at: string, scope: HTMLElement = strip()) => within(scope).getByRole("button", { name: `Open image from ${at}` });
 const WHEN1 = "15 Nov 2026 13:45:01";
@@ -76,7 +76,7 @@ const clickWith = (el: HTMLElement, mods: { ctrlKey?: boolean; shiftKey?: boolea
 const plainPng = (rgba: number[]) => encodeRgbaPng(2, 2, Uint8Array.from(rgba));
 
 describe("Library Strip (ticket 14)", () => {
-  it("lists every capture, newest on the left, then All captures (N)", async () => {
+  it("lists every capture, newest on the left, then All Captures (N)", async () => {
     const bridge = createFakeBridge();
     await openEditor(bridge);
     await capture(bridge, A, T1);
@@ -85,7 +85,7 @@ describe("Library Strip (ticket 14)", () => {
 
     await waitFor(() => expect(stripPaths()).toHaveLength(3));
     expect(stripPaths()).toEqual([`Open image from ${WHEN3}`, `Open image from ${WHEN2}`, `Open image from ${WHEN1}`]);
-    expect(within(strip()).getByRole("button", { name: "All captures (3)" })).toBeEnabled();
+    expect(within(strip()).getByRole("button", { name: "All Captures (3)" })).toBeEnabled();
     expect(open(WHEN3)).toHaveAttribute("aria-current", "true");
     // The pictures come from the platform's thumbnail cache, one request per file.
     await waitFor(() => expect(new Set(bridge.thumbnailRequests).size).toBeGreaterThanOrEqual(3));
@@ -94,7 +94,7 @@ describe("Library Strip (ticket 14)", () => {
   it("says so when the Library is empty", async () => {
     await openEditor(createFakeBridge());
     expect(await within(strip()).findByText("No captures yet")).toBeVisible();
-    expect(within(strip()).getByRole("button", { name: "All captures (0)" })).toBeVisible();
+    expect(within(strip()).getByRole("button", { name: "All Captures (0)" })).toBeVisible();
   });
 
   it("a click saves the open image and opens the clicked one, with its Annotations still editable and its history", async () => {
@@ -351,11 +351,11 @@ describe("full-window grid (ticket 16)", () => {
     await capture(bridge, A, T1);
     await capture(bridge, B, T2);
     await capture(bridge, C, T3);
-    await userEvent.click(within(strip()).getByRole("button", { name: "All captures (3)" }));
+    await userEvent.click(within(strip()).getByRole("button", { name: "All Captures (3)" }));
     return bridge;
   }
 
-  it("All captures covers the window with date-grouped cards showing time and size", async () => {
+  it("All Captures covers the window with date-grouped cards showing time and size", async () => {
     vi.setSystemTime(new Date(2026, 10, 15, 15, 0, 0));
     await withThree();
 
@@ -376,7 +376,7 @@ describe("full-window grid (ticket 16)", () => {
     }
     vi.setSystemTime(new Date(2026, 10, 15, 15, 0, 0));
     await openEditor(bridge);
-    await userEvent.click(await within(strip()).findByRole("button", { name: "All captures (4)" }));
+    await userEvent.click(await within(strip()).findByRole("button", { name: "All Captures (4)" }));
 
     expect(within(grid()).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Today", "Yesterday", "Thursday 12 November", "October 2026"]);
   });
@@ -384,21 +384,21 @@ describe("full-window grid (ticket 16)", () => {
   it("opens a capture in the editor when clicked", async () => {
     const bridge = await withThree();
     await userEvent.click(open(WHEN1, grid()));
-    await waitFor(() => expect(screen.queryByRole("region", { name: "All captures" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "All Captures" })).toBeNull());
     await waitFor(() => expect(open(WHEN1)).toHaveAttribute("aria-current", "true"));
     expect(await shownPixels(bridge)).toEqual(A);
   });
 
-  it("Esc and Back to editor leave the grid", async () => {
+  it("Esc and Back to Editor leave the grid", async () => {
     await withThree();
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("region", { name: "All captures" })).toBeNull();
-    await userEvent.click(within(strip()).getByRole("button", { name: "All captures (3)" }));
-    await userEvent.click(within(grid()).getByRole("button", { name: "Back to editor (Esc)" }));
-    expect(screen.queryByRole("region", { name: "All captures" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "All Captures" })).toBeNull();
+    await userEvent.click(within(strip()).getByRole("button", { name: "All Captures (3)" }));
+    await userEvent.click(within(grid()).getByRole("button", { name: "Back to Editor (Esc)" }));
+    expect(screen.queryByRole("region", { name: "All Captures" })).toBeNull();
   });
 
-  it("selecting shows the counts, Delete N and Clear selection; Delete N and Undo work as in the strip", async () => {
+  it("selecting shows the counts, Delete N and Clear Selection; Delete N and Undo work as in the strip", async () => {
     const bridge = await withThree();
     const g = grid();
     expect(within(g).queryByRole("button", { name: /^Delete \d/ })).toBeNull();
@@ -407,7 +407,7 @@ describe("full-window grid (ticket 16)", () => {
     clickWith(open(WHEN2, g), { ctrlKey: true });
     expect(within(g).getByText("2 selected")).toBeVisible();
 
-    await userEvent.click(within(g).getByRole("button", { name: "Clear selection" }));
+    await userEvent.click(within(g).getByRole("button", { name: "Clear Selection" }));
     expect(within(g).queryByText(/selected/)).toBeNull();
 
     clickWith(open(WHEN1, g), { ctrlKey: true });
@@ -434,14 +434,14 @@ describe("full-window grid (ticket 16)", () => {
   it("an empty Library says to press the hotkey", async () => {
     const bridge = createFakeBridge();
     await openEditor(bridge);
-    await userEvent.click(await within(strip()).findByRole("button", { name: "All captures (0)" }));
+    await userEvent.click(await within(strip()).findByRole("button", { name: "All Captures (0)" }));
     expect(await within(grid()).findByText("No captures yet. Press Ctrl+Shift+S to take your first capture.")).toBeVisible();
   });
 
   it("a new capture while the grid is open takes the window back to the editor", async () => {
     const bridge = await withThree();
     await capture(bridge, A, new Date(2026, 10, 15, 14, 0, 0));
-    expect(screen.queryByRole("region", { name: "All captures" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "All Captures" })).toBeNull();
   });
 });
 
@@ -452,7 +452,7 @@ describe("the folder is the source of truth (ticket 17)", () => {
     await capture(bridge, A, T1);
 
     const dropped = bridge.addLibraryFile(plainPng(C), { path: "2026-11\\holiday.png" });
-    await waitFor(() => expect(within(strip()).getByRole("button", { name: "All captures (2)" })).toBeVisible());
+    await waitFor(() => expect(within(strip()).getByRole("button", { name: "All Captures (2)" })).toBeVisible());
     const thumb = within(strip()).getAllByRole("button", { name: /^Open image/ })[0]!; // created just now: the newest
     await userEvent.click(thumb);
 
@@ -478,7 +478,7 @@ describe("the folder is the source of truth (ticket 17)", () => {
     act(() => bridge.removeLibraryFile(bridge.libraryFiles.find((f) => f.path.includes("134501"))!.path));
 
     await waitFor(() => expect(stripPaths()).toEqual([`Open image from ${WHEN2}`]));
-    expect(within(strip()).getByRole("button", { name: "All captures (1)" })).toBeVisible();
+    expect(within(strip()).getByRole("button", { name: "All Captures (1)" })).toBeVisible();
   });
 
   it("if the open image is deleted in Explorer, it is let go (never written back) and the next one shows", async () => {

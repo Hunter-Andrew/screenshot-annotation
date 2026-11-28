@@ -164,15 +164,15 @@ test("Delete removes the selected arrow, Ctrl+Z brings it back where it was", as
   expect(await savedIds(page)).toEqual([ids[1]]);
 });
 
-test("Bring forward and Send back change the stacking order, and it is undoable", async ({ page }) => {
+test("Bring Forward and Send Back change the stacking order, and it is undoable", async ({ page }) => {
   await page.goto("/");
   await capture(page, 600, 400);
   const { view, ids } = await drawTwo(page);
 
   await page.mouse.click(view.at(200, 120).x, view.at(200, 120).y); // the bottom arrow
-  await page.getByRole("button", { name: "Bring forward" }).click();
+  await page.getByRole("button", { name: "Bring Forward" }).click();
   await expect.poll(() => savedIds(page), { timeout: 6000, intervals: [200] }).toEqual([ids[1], ids[0]]);
-  await expect(page.getByRole("button", { name: "Bring forward" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Bring Forward" })).toBeDisabled();
 
   await page.keyboard.press("Control+[");
   await expect.poll(() => savedIds(page), { timeout: 6000, intervals: [200] }).toEqual(ids);
