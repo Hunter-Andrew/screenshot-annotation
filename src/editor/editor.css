@@ -120,6 +120,18 @@
 .topbar .spacer {
   flex: 1;
 }
+/* Button labels stay on one line; when the window is narrow the app name gives way first (it truncates). */
+.topbar > button,
+.topbar > .delay-capture {
+  flex: none;
+  white-space: nowrap;
+}
+.topbar > strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .tools {
   grid-column: 1;
