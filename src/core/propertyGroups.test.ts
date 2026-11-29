@@ -106,3 +106,12 @@ describe("the Pen's Eraser group", () => {
     expect(sanitizeStyle({ eraser: null })).toEqual({});
   });
 });
+
+describe("the Pen's Smoothing in a stored style", () => {
+  it("keeps 0 to 100 and drops anything else", () => {
+    expect(sanitizeStyle({ smoothing: { amount: 0 } })).toEqual({ smoothing: { amount: 0 } });
+    expect(sanitizeStyle({ smoothing: { amount: 100 } })).toEqual({ smoothing: { amount: 100 } });
+    expect(sanitizeStyle({ smoothing: { amount: 101 } })).toEqual({});
+    expect(sanitizeStyle({ smoothing: { amount: "50" } })).toEqual({});
+  });
+});

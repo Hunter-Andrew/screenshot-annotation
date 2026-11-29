@@ -4,7 +4,9 @@
 import { type ComponentType, useEffect, useState } from "react";
 import {
   MAX_ERASER_SIZE,
+  MAX_SMOOTHING,
   MIN_ERASER_SIZE,
+  MIN_SMOOTHING,
   OPACITY_PRESETS,
   MAX_STRENGTH,
   MAX_STROKE_WIDTH,
@@ -269,8 +271,31 @@ function EraserEditor({ value, onChange }: GroupEditorProps<"eraser">) {
   );
 }
 
+/** The Pen tool's Smoothing (experimental): 0 is off. Only while the tool is active; a drawn stroke keeps its shape. */
+function SmoothingEditor({ value, onChange }: GroupEditorProps<"smoothing">) {
+  return (
+    <>
+      <label className="row">
+        Amount
+        <input
+          type="range"
+          min={MIN_SMOOTHING}
+          max={MAX_SMOOTHING}
+          step={5}
+          aria-label="Smoothing"
+          value={value.amount}
+          onChange={(e) => onChange({ amount: Number(e.target.value) })}
+        />
+        <span aria-label="Smoothing amount">{value.amount === 0 ? "Off" : `${value.amount}%`}</span>
+      </label>
+      <p className="hint">Experimental: evens out wobbles as you draw.</p>
+    </>
+  );
+}
+
 export const GROUP_EDITORS: { [K in GroupId]: GroupEditor<K> } = {
   eraser: { title: "Mode", Editor: EraserEditor },
+  smoothing: { title: "Smoothing", Editor: SmoothingEditor },
   strength: { title: "Strength", Editor: StrengthEditor },
   stroke: { title: "Stroke", Editor: StrokeEditor },
   border: { title: "Border", Editor: BorderEditor },

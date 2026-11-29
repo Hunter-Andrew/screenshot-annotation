@@ -47,11 +47,23 @@ describe("the Mode group in the Pen tool's Style panel", () => {
 
     const panel = screen.getByRole("complementary", { name: "Style" });
     const groups = within(panel).getAllByRole("region");
-    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Mode", "Stroke"]);
+    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Mode", "Smoothing", "Stroke"]);
     expect(within(mode()!).getByRole("button", { name: "Pen" })).toHaveAttribute("aria-pressed", "true");
     expect(within(mode()!).getByRole("button", { name: "Eraser" })).toHaveAttribute("aria-pressed", "false");
     expect(within(mode()!).getByRole("slider", { name: "Eraser size" })).toHaveValue("20");
     expect(within(mode()!).getByRole("spinbutton", { name: "Eraser size number" })).toHaveValue(20);
+  });
+
+  it("has an experimental Smoothing amount, Off by default, that the canvas draws with", async () => {
+    const { kit } = await openWithCapture(createFakeBridge());
+    await userEvent.keyboard("p");
+    const smoothing = screen.getByRole("region", { name: "Smoothing" });
+    expect(within(smoothing).getByLabelText("Smoothing amount")).toHaveTextContent("Off");
+    expect(kit.latest.drawStyle.smoothing).toEqual({ amount: 0 });
+
+    fireEvent.change(within(smoothing).getByRole("slider", { name: "Smoothing" }), { target: { value: "40" } });
+    expect(kit.latest.drawStyle.smoothing).toEqual({ amount: 40 });
+    expect(within(smoothing).getByLabelText("Smoothing amount")).toHaveTextContent("40%");
   });
 
   it("tells the canvas the mode and size, and takes the size from the slider's range 4 to 100 only", async () => {

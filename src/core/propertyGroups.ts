@@ -111,8 +111,21 @@ export interface Eraser {
   size: number;
 }
 
+/**
+ * The Pen's Smoothing (experimental): how much a stroke is smoothed as it is drawn, 0 (off) to 100. Like the Mode, a
+ * setting of the editor's Pen TOOL only: it changes the points a stroke is made of, and is never stored in a stroke.
+ */
+export const MIN_SMOOTHING = 0;
+export const MAX_SMOOTHING = 100;
+
+export interface Smoothing {
+  /** MIN_SMOOTHING-MAX_SMOOTHING (0-100); 0 draws the stroke as captured (only the light smoothing every stroke has). */
+  amount: number;
+}
+
 export interface PropertyGroups {
   eraser: Eraser;
+  smoothing: Smoothing;
   strength: Strength;
   stroke: Stroke;
   border: Border;
@@ -159,6 +172,11 @@ const GROUP_READERS: { [K in GroupId]: (raw: unknown) => PropertyGroups[K] | und
     if (!isRecord(raw) || (raw.mode !== "pen" && raw.mode !== "eraser") || typeof raw.size !== "number") return;
     const size = Math.round(raw.size);
     return size >= MIN_ERASER_SIZE && size <= MAX_ERASER_SIZE ? { mode: raw.mode, size } : undefined;
+  },
+  smoothing: (raw) => {
+    if (!isRecord(raw) || typeof raw.amount !== "number") return;
+    const amount = Math.round(raw.amount);
+    return amount >= MIN_SMOOTHING && amount <= MAX_SMOOTHING ? { amount } : undefined;
   },
   strength: (raw) => {
     if (!isRecord(raw) || typeof raw.blockSize !== "number") return;
