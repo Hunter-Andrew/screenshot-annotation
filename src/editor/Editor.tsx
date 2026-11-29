@@ -478,6 +478,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     },
     // A drag went further than the image may grow: it stopped at the limit (the edit it made was applied first).
     onLimit: () => report(AREA_LIMIT_MESSAGE),
+    onMovePointer: (x, y) => void bridge.movePointer(x, y).catch(() => {}),
     onTextSelection: setTextSelection,
     onSelect: (ids) => {
       setSelectedIds([...ids]);

@@ -32,6 +32,8 @@ export interface SimulatedShot {
 export interface FakeBridge extends PlatformBridge {
   /** URLs passed to openUrl, in order. */
   readonly openedUrls: string[];
+  /** Where movePointer put the mouse pointer, in order. */
+  readonly pointerMoves: { x: number; y: number }[];
   /** PNGs written to the fake clipboard, in order. */
   readonly copiedImages: Uint8Array[];
   /** Library files written, in order (`path` is relative to the Library folder). */
@@ -310,6 +312,7 @@ export function createFakeBridge(
     imageSettingsHandlers.forEach((handler) => handler(settings));
   };
   const openedUrls: string[] = [];
+  const pointerMoves: { x: number; y: number }[] = [];
   const copiedImages: Uint8Array[] = [];
   const libraryFiles: { path: string; bytes: Uint8Array }[] = [];
   const libraryUpdates: { path: string; bytes: Uint8Array }[] = [];
@@ -550,6 +553,10 @@ export function createFakeBridge(
     getVersion: async () => options.version ?? "0.0.0-fake",
     openUrl: async (url) => {
       openedUrls.push(url);
+    },
+    pointerMoves,
+    movePointer: async (x, y) => {
+      pointerMoves.push({ x, y });
     },
     startCapture: async () => simulateCapture(defaultShot()),
     delayedCaptures,

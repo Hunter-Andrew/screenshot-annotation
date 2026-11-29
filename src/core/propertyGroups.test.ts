@@ -107,23 +107,16 @@ describe("the Pen's Eraser group", () => {
   });
 });
 
-describe("the Pen's Smoothing in a stored style", () => {
-  it("keeps 0 to 100 and drops anything else", () => {
-    expect(sanitizeStyle({ smoothing: { amount: 0 } })).toEqual({ smoothing: { amount: 0 } });
-    expect(sanitizeStyle({ smoothing: { amount: 100 } })).toEqual({ smoothing: { amount: 100 } });
-    expect(sanitizeStyle({ smoothing: { amount: 101 } })).toEqual({});
-    expect(sanitizeStyle({ smoothing: { amount: "50" } })).toEqual({});
-  });
-});
-
-describe("the Pen's Mouse speed", () => {
-  it("keeps -100 to 100 in a stored style and drops anything else", () => {
-    expect(sanitizeStyle({ mouseSpeed: { amount: -100 } })).toEqual({ mouseSpeed: { amount: -100 } });
-    expect(sanitizeStyle({ mouseSpeed: { amount: 100 } })).toEqual({ mouseSpeed: { amount: 100 } });
-    expect(sanitizeStyle({ mouseSpeed: { amount: -101 } })).toEqual({});
+describe("the Pen's Stroke assist in a stored style", () => {
+  it("keeps Smoothing 0 to 100 and Mouse speed -100 to 100, and drops anything else", () => {
+    expect(sanitizeStyle({ assist: { smoothing: 0, mouseSpeed: -100 } })).toEqual({ assist: { smoothing: 0, mouseSpeed: -100 } });
+    expect(sanitizeStyle({ assist: { smoothing: 100, mouseSpeed: 100 } })).toEqual({ assist: { smoothing: 100, mouseSpeed: 100 } });
+    expect(sanitizeStyle({ assist: { smoothing: 101, mouseSpeed: 0 } })).toEqual({});
+    expect(sanitizeStyle({ assist: { smoothing: 20, mouseSpeed: -101 } })).toEqual({});
+    expect(sanitizeStyle({ assist: { smoothing: "50", mouseSpeed: 0 } })).toEqual({});
   });
 
-  it("is half speed at -100, unchanged at 0 and double at +100", () => {
+  it("makes Mouse speed half at -100, unchanged at 0 and double at +100", () => {
     expect(mouseSpeedFactor(-100)).toBe(0.5);
     expect(mouseSpeedFactor(0)).toBe(1);
     expect(mouseSpeedFactor(100)).toBe(2);

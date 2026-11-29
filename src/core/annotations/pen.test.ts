@@ -58,7 +58,7 @@ describe("Pen kind", () => {
   });
 
   it("has the Mode group for the active tool only (never for a stroke), starting in Pen mode with a 20 px eraser", () => {
-    expect(penKind.toolGroups).toEqual(["eraser", "smoothing", "mouseSpeed"]);
+    expect(penKind.toolGroups).toEqual(["eraser", "assist"]);
     expect(penKind.defaultStyle.eraser).toEqual({ mode: "pen", size: 20 });
     // A drawn stroke carries no eraser setting.
     expect(Object.keys(penKind.fromPath!("p", line(10, 5), style)!).sort()).toEqual(["id", "points", "stroke", "type"]);
@@ -184,10 +184,10 @@ describe("smoothStroke (the Pen's Smoothing)", () => {
 
   it("applies the Pen tool's Smoothing when a stroke is drawn", () => {
     const plain = penKind.fromPath!("a", wobbly, { stroke: { color: "#000000", width: 4 } }) as PenAnnotation;
-    const smooth = penKind.fromPath!("b", wobbly, { stroke: { color: "#000000", width: 4 }, smoothing: { amount: 80 } }) as PenAnnotation;
+    const smooth = penKind.fromPath!("b", wobbly, { stroke: { color: "#000000", width: 4 }, assist: { smoothing: 80, mouseSpeed: 0 } }) as PenAnnotation;
 
     expect(wobble(smooth.points)).toBeLessThan(wobble(plain.points) / 4);
-    expect(smooth).not.toHaveProperty("smoothing");
+    expect(smooth).not.toHaveProperty("assist");
   });
 });
 
@@ -204,7 +204,7 @@ describe("resample and simplify", () => {
 });
 
 describe("Mouse speed (the Pen's experimental scaling of the pointer's movement)", () => {
-  const style = (amount: number) => ({ stroke: { color: "#000000", width: 4 }, smoothing: { amount: 0 }, mouseSpeed: { amount } });
+  const style = (amount: number) => ({ stroke: { color: "#000000", width: 4 }, assist: { smoothing: 0, mouseSpeed: amount } });
   const drag = [{ x: 100, y: 100 }, { x: 110, y: 100 }, { x: 120, y: 110 }, { x: 140, y: 120 }];
 
   it("scales every point's offset from where the stroke began", () => {
@@ -218,11 +218,10 @@ describe("Mouse speed (the Pen's experimental scaling of the pointer's movement)
     expect(at(-100).at(-1)).toEqual({ x: 120, y: 110 });
     expect(at(100).at(-1)).toEqual({ x: 180, y: 140 });
     expect(at(-100)[0]).toEqual(drag[0]);
-    expect(penKind.fromPath!("a", drag, style(100))).not.toHaveProperty("mouseSpeed");
+    expect(penKind.fromPath!("a", drag, style(100))).not.toHaveProperty("assist");
   });
 
   it("starts at Normal and Smoothing at 20% for a fresh install", () => {
-    expect(penKind.defaultStyle.mouseSpeed).toEqual({ amount: 0 });
-    expect(penKind.defaultStyle.smoothing).toEqual({ amount: 20 });
+    expect(penKind.defaultStyle.assist).toEqual({ smoothing: 20, mouseSpeed: 0 });
   });
 });

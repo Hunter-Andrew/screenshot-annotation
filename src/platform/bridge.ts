@@ -135,6 +135,11 @@ export interface PlatformBridge {
   getVersion(): Promise<string>;
   /** Open a URL in the user's default browser. The app itself makes no network calls (ADR 0006). */
   openUrl(url: string): Promise<void>;
+  /**
+   * Move the mouse pointer to (x, y), CSS pixels from the top-left corner of the calling window's content: where a Pen
+   * stroke drawn at a Mouse speed other than Normal ended (Stroke assist).
+   */
+  movePointer(x: number, y: number): Promise<void>;
 
   /** Capture the monitor under the cursor (what the hotkey does). The result arrives via `onCapture`. */
   startCapture(): Promise<void>;

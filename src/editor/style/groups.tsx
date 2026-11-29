@@ -273,55 +273,49 @@ function EraserEditor({ value, onChange }: GroupEditorProps<"eraser">) {
   );
 }
 
-/** The Pen tool's Smoothing: 0 is off. Only while the tool is active; a drawn stroke keeps its shape. */
-function SmoothingEditor({ value, onChange }: GroupEditorProps<"smoothing">) {
+/**
+ * The Pen tool's Stroke assist: Smoothing (0 is off) and the experimental Mouse speed (0 in the middle is the mouse's own
+ * speed). Only while the tool is active; a drawn stroke keeps its shape.
+ */
+function StrokeAssistEditor({ value, onChange }: GroupEditorProps<"assist">) {
+  const speed = value.mouseSpeed === 0 ? "Normal" : `${value.mouseSpeed > 0 ? "+" : ""}${value.mouseSpeed} (${mouseSpeedFactor(value.mouseSpeed).toFixed(2)}x)`;
   return (
     <>
       <label className="row">
-        Amount
+        Smoothing
         <input
           type="range"
           min={MIN_SMOOTHING}
           max={MAX_SMOOTHING}
           step={5}
           aria-label="Smoothing"
-          value={value.amount}
-          onChange={(e) => onChange({ amount: Number(e.target.value) })}
+          value={value.smoothing}
+          onChange={(e) => onChange({ ...value, smoothing: Number(e.target.value) })}
         />
-        <span aria-label="Smoothing amount">{value.amount === 0 ? "Off" : `${value.amount}%`}</span>
+        <span aria-label="Smoothing amount">{value.smoothing === 0 ? "Off" : `${value.smoothing}%`}</span>
       </label>
-    </>
-  );
-}
-
-/** The Pen tool's Mouse speed (experimental): 0 in the middle is the pointer's own speed. Only while the tool is active. */
-function MouseSpeedEditor({ value, onChange }: GroupEditorProps<"mouseSpeed">) {
-  const shown = value.amount === 0 ? "Normal" : `${value.amount > 0 ? "+" : ""}${value.amount} (${mouseSpeedFactor(value.amount).toFixed(2)}x)`;
-  return (
-    <>
       <label className="row">
-        Speed
+        Mouse speed
         <input
           type="range"
           min={MIN_MOUSE_SPEED}
           max={MAX_MOUSE_SPEED}
           step={5}
           aria-label="Mouse speed"
-          value={value.amount}
-          onChange={(e) => onChange({ amount: Number(e.target.value) })}
-          onDoubleClick={() => onChange({ amount: 0 })}
+          value={value.mouseSpeed}
+          onChange={(e) => onChange({ ...value, mouseSpeed: Number(e.target.value) })}
+          onDoubleClick={() => onChange({ ...value, mouseSpeed: 0 })}
         />
-        <span aria-label="Mouse speed amount">{shown}</span>
+        <span aria-label="Mouse speed amount">{speed}</span>
       </label>
-      <p className="hint">Experimental: the ink moves slower (-) or faster (+) than the pointer. Double-click the slider for Normal.</p>
+      <p className="hint">Mouse speed is experimental: slower (-) for fine detail, faster (+) for big strokes. Double-click its slider for Normal.</p>
     </>
   );
 }
 
 export const GROUP_EDITORS: { [K in GroupId]: GroupEditor<K> } = {
   eraser: { title: "Mode", Editor: EraserEditor },
-  smoothing: { title: "Smoothing", Editor: SmoothingEditor },
-  mouseSpeed: { title: "Mouse speed", Editor: MouseSpeedEditor },
+  assist: { title: "Stroke assist", Editor: StrokeAssistEditor },
   strength: { title: "Strength", Editor: StrengthEditor },
   stroke: { title: "Stroke", Editor: StrokeEditor },
   border: { title: "Border", Editor: BorderEditor },

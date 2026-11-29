@@ -37,13 +37,11 @@ _Avoid_: Redact, mosaic, soft blur
 A mode of the Pen tool (chosen in its Style panel's Mode group, with a size of 4 to 100 px) that cuts away the part of a Pen stroke the pointer passes over. The stroke becomes two or more Pen strokes, a shorter one, or nothing; one drag is one Undo step. It only ever touches Pen strokes (never a Highlighter stroke, shape, text, Callout, Blur or Pasted image). It removes ink from the Annotated Image, not from the Capture.
 _Avoid_: Rubber, undo brush
 
-**Smoothing**:
-A setting of the editor's Pen tool (its Style panel's Smoothing group, 0 (Off) to 100%, 20% on a fresh install) that evens out the wobble of a Pen stroke as it is drawn; the stroke still starts and ends where the pointer did. It reshapes the points the stroke is made of, so a drawn stroke keeps its shape when the setting changes, and nothing about it is stored in the stroke. Drawing mode's pen is never smoothed.
-_Avoid_: Stabilizer, streamline
-
-**Mouse speed** (experimental):
-A setting of the editor's Pen tool (its Style panel's Mouse speed group, -100 to +100, Normal (0) in the middle) that scales how far the ink travels for the pointer's movement while a stroke is drawn: half as far at -100, twice as far at +100, measured from where the stroke began. Only the ink is scaled, never the Windows pointer, so the stroke's tip and the pointer part ways during a stroke; the next stroke starts at the pointer again. Not stored in the stroke; Drawing mode's pen does not use it.
-_Avoid_: Sensitivity, DPI, pointer acceleration
+**Stroke assist**:
+The editor's Pen tool settings that help the hand while drawing, in one Style panel section: **Smoothing** and **Mouse speed**. They shape a stroke as it is drawn, are remembered with the Pen tool, and are never stored in a stroke (a drawn stroke keeps its shape when they change). Drawing mode's pen uses neither.
+- **Smoothing**: 0 (Off) to 100%, 20% on a fresh install. Evens out the wobble of a Pen stroke; the stroke still starts and ends where the pointer did.
+- **Mouse speed** (experimental): -100 to +100, Normal (0) in the middle. How far the ink travels for the mouse's movement during a stroke, measured from where it began: half as far at -100, twice as far at +100. During such a stroke the Windows pointer is hidden and a crosshair is drawn on the ink's tip; on release the pointer is put where the ink ended, so the next stroke starts under it.
+_Avoid_: Stabilizer, streamline, sensitivity, DPI, pointer acceleration
 
 **Callout**:
 An Annotation of boxed text with a pointer tail that can be dragged to point anywhere. Resizing the box never moves where the tail points, and neither does moving it: dragging the box leaves the tail's tip where it was (the tail stretches), and holding Shift while dragging carries the tip along. Drawing one only places the tail: the press is the tip, the release is where the tail ends and the box starts (in the box corner nearest the tip, extending away from it), at a default size that grows with the text. It may have no text: an empty Callout stays (a Text Annotation with no text is not made). Its tailless sibling is the Text box. While a just-placed Callout is still being typed in, Undo takes the placing back.
