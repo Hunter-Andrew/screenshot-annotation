@@ -43,9 +43,10 @@
 //! - `cropMargin` (0 to 400 pixels, default 150): the same room while the Crop tool is active.
 //! - `darkBackground` (`#RRGGBB`, default `#191919`): the colour of a Dark image background, applied when the
 //!   image is drawn (never stored with an image). Anything that is not `#RRGGBB` is the default.
-//! - `outsideDarkness` (0 to 99.9 percent, to a tenth, default 95): how dark the area outside the canvas is shown.
-//!   A stored value such as 60 stays as stored; one with more decimals is rounded to a tenth.
-//! - `showOutsideDefault` (true by default): whether a new image shows the area outside its canvas.
+//! - `outsideDarkness` (0 to 99.9 percent, to a tenth, default 95): while the Crop tool is on, how far the parts
+//!   outside the canvas fade into the editor's background ("Outside darkness while cropping"). A stored value such
+//!   as 60 stays as stored; one with more decimals is rounded to a tenth. (An older file's `showOutsideDefault` is
+//!   ignored and dropped on the next save: the editor shows the outside only while cropping.)
 //!   A number outside its range is brought into the range; anything that is not a number is the default.
 //!   (A whole-number setting also takes a fraction as the default.)
 //! - `textAutoWiden` (true by default): whether a Text box or Callout widens itself while it is typed in, when its
@@ -55,9 +56,12 @@
 //!   drag, or a click, widens to it). It applies only while placing; 0 means no minimum.
 //! - `blankWidth` / `blankHeight` (1 to 8192 pixels, default 1920 x 1080): the size of a new blank canvas.
 //! - `libraryStripCollapsed` (false by default): whether the Library Strip along the bottom of the editor is
-//!   collapsed to a thin bar. The chevron on the strip's edge changes it; it is kept between launches.
+//!   collapsed to one slim row. The panel icon in the strip's header changes it; it is kept between launches.
 //! - `toolColumnCollapsed` (false by default): whether the tool column on the left of the editor is collapsed to
-//!   a thin column of icons. The button at its top changes it; it is kept between launches.
+//!   a thin column of icons. The panel icon in its header changes it; it is kept between launches.
+//! - `appTheme`: "system" (the default, also when the field is missing or not one of these: follow Windows),
+//!   "dark" or "light": the app's own colours in every window. The sun/moon button in the editor's top bar sets
+//!   "dark" or "light"; setting the field back to "system" (with the app closed) follows Windows again.
 //! - `trayNoticeShown`: true once the one-time "still running in the tray" message, shown the first time
 //!   the editor is closed, has been shown. Setting it back to false (with the app closed) shows it once more.
 
@@ -142,18 +146,18 @@ pub struct Settings {
     /// The colour of a Dark image background, `#rrggbb` (`DEFAULT_DARK_BACKGROUND`).
     #[serde(deserialize_with = "dark_background_or_default")]
     pub dark_background: String,
-    /// How dark the area outside the canvas is shown, in percent to a tenth (`OUTSIDE_DARKNESS`).
+    /// While cropping, how far the outside of the canvas fades into the background, in percent to a tenth (`OUTSIDE_DARKNESS`).
     #[serde(deserialize_with = "outside_darkness_or_default")]
     pub outside_darkness: f64,
-    /// Whether a new image shows the area outside its canvas.
-    #[serde(deserialize_with = "bool_or_true")]
-    pub show_outside_default: bool,
-    /// The Library Strip is collapsed to a thin bar (the chevron on its edge toggles it).
+    /// The Library Strip is collapsed to one slim row (the panel icon in its header toggles it).
     #[serde(deserialize_with = "bool_or_false")]
     pub library_strip_collapsed: bool,
-    /// The editor's tool column is collapsed to icons only (the button at its top toggles it).
+    /// The editor's tool column is collapsed to icons only (the panel icon in its header toggles it).
     #[serde(deserialize_with = "bool_or_false")]
     pub tool_column_collapsed: bool,
+    /// The app's own colours: one of `APP_THEMES` ("system" follows Windows).
+    #[serde(deserialize_with = "app_theme_or_default")]
+    pub app_theme: String,
     /// Whether a Text box or Callout widens itself when its lines are too tall for its width.
     #[serde(deserialize_with = "bool_or_true")]
     pub text_auto_widen: bool,
@@ -175,6 +179,8 @@ pub const BACKGROUNDS: [&str; 3] = ["white", "dark", "transparent"];
 pub const CHECKERBOARDS: [&str; 2] = ["dark", "light"];
 pub const DEFAULT_IMAGE_BACKGROUND: &str = "transparent";
 pub const DEFAULT_CHECKERBOARD: &str = "light";
+pub const APP_THEMES: [&str; 3] = ["system", "dark", "light"];
+pub const DEFAULT_APP_THEME: &str = "system";
 pub const LASER_POINTER_SIZES: [&str; 3] = ["small", "medium", "large"];
 pub const DEFAULT_LASER_POINTER_SIZE: &str = "medium";
 pub const DEFAULT_LASER_POINTER_COLOR: &str = "#e02424";
@@ -240,7 +246,6 @@ pub fn is_hex_color(value: &str) -> bool {
     value.len() == 7 && value.starts_with('#') && value[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
 pub const OUTSIDE_DARKNESS: DecimalRange = DecimalRange { min: 0.0, max: 99.9, default: 95.0 };
-pub const DEFAULT_SHOW_OUTSIDE: bool = true;
 
 /// What the editor and the Library read: both image settings, as the frontend spells them.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -252,9 +257,9 @@ pub struct ImageSettings {
     pub crop_margin: u32,
     pub dark_background: String,
     pub outside_darkness: f64,
-    pub show_outside_default: bool,
     pub library_strip_collapsed: bool,
     pub tool_column_collapsed: bool,
+    pub app_theme: String,
     pub text_auto_widen: bool,
     pub text_max_height_ratio: f64,
     pub text_min_width: u32,
@@ -279,6 +284,10 @@ fn background_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Strin
 
 fn checkerboard_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     choice_or(d, &CHECKERBOARDS, DEFAULT_CHECKERBOARD)
+}
+
+fn app_theme_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    choice_or(d, &APP_THEMES, DEFAULT_APP_THEME)
 }
 
 /// A stored whole number is brought into `range`; anything else (text, a fraction, null) is the default.
@@ -369,7 +378,7 @@ fn laser_pointer_size_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Resu
 fn bool_or_true<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
     Ok(match serde_json::Value::deserialize(d)? {
         serde_json::Value::Bool(b) => b,
-        _ => DEFAULT_SHOW_OUTSIDE,
+        _ => true,
     })
 }
 
@@ -433,9 +442,9 @@ impl Settings {
             crop_margin: self.crop_margin,
             dark_background: self.dark_background.clone(),
             outside_darkness: self.outside_darkness,
-            show_outside_default: self.show_outside_default,
             library_strip_collapsed: self.library_strip_collapsed,
             tool_column_collapsed: self.tool_column_collapsed,
+            app_theme: self.app_theme.clone(),
             text_auto_widen: self.text_auto_widen,
             text_max_height_ratio: self.text_max_height_ratio,
             text_min_width: self.text_min_width,
@@ -470,9 +479,9 @@ impl Default for Settings {
             crop_margin: CROP_MARGIN.default,
             dark_background: DEFAULT_DARK_BACKGROUND.into(),
             outside_darkness: OUTSIDE_DARKNESS.default,
-            show_outside_default: DEFAULT_SHOW_OUTSIDE,
             library_strip_collapsed: false,
             tool_column_collapsed: false,
+            app_theme: DEFAULT_APP_THEME.into(),
             text_auto_widen: true,
             text_max_height_ratio: TEXT_MAX_HEIGHT_RATIO.default,
             text_min_width: TEXT_MIN_WIDTH.default,
@@ -590,6 +599,15 @@ pub fn set_transparency_checkerboard(dir: &Path, settings: &mut Settings, theme:
     save(dir, settings)
 }
 
+/// Sets the app's theme (`APP_THEMES`) and then tries to save; same rules as `set_image_background`.
+pub fn set_app_theme(dir: &Path, settings: &mut Settings, theme: &str) -> io::Result<()> {
+    if !APP_THEMES.contains(&theme) {
+        return Err(invalid_choice("theme", theme));
+    }
+    settings.app_theme = theme.to_string();
+    save(dir, settings)
+}
+
 fn out_of_range(what: &str, value: u32, range: Range) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, format!("{value} is not a {what} ({} to {})", range.min, range.max))
 }
@@ -662,12 +680,6 @@ pub fn set_drawing_highlighter_opacity(dir: &Path, settings: &mut Settings, perc
         return Err(out_of_range("Drawing mode Highlighter opacity", percent, DRAWING_HIGHLIGHTER_OPACITY));
     }
     settings.drawing_highlighter_opacity = percent;
-    save(dir, settings)
-}
-
-/// Sets whether new images show the area outside the canvas.
-pub fn set_show_outside_default(dir: &Path, settings: &mut Settings, show: bool) -> io::Result<()> {
-    settings.show_outside_default = show;
     save(dir, settings)
 }
 
@@ -1200,9 +1212,9 @@ mod tests {
                 crop_margin: 150,
                 dark_background: "#191919".into(),
                 outside_darkness: 95.0,
-                show_outside_default: true,
                 library_strip_collapsed: false,
                 tool_column_collapsed: false,
+                app_theme: "system".into(),
                 text_auto_widen: true,
                 text_max_height_ratio: 2.0,
                 text_min_width: 240,
@@ -1219,9 +1231,28 @@ mod tests {
         assert_eq!(json["cropMargin"], 150);
         assert_eq!(json["darkBackground"], "#191919");
         assert_eq!(json["outsideDarkness"], 95.0);
-        assert_eq!(json["showOutsideDefault"], true);
+        assert!(json.get("showOutsideDefault").is_none());
         assert_eq!(json["libraryStripCollapsed"], false);
         assert_eq!(json["toolColumnCollapsed"], false);
+        assert_eq!(json["appTheme"], "system");
+    }
+
+    #[test]
+    fn the_app_theme_is_kept_when_known_follows_windows_otherwise_and_refuses_an_unknown_set() {
+        let dir = temp_dir("app-theme");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(FILE_NAME), br#"{"appTheme":"light"}"#).unwrap();
+        assert_eq!(load(&dir).app_theme, "light");
+        for stored in [r#"{"appTheme":"pink"}"#, r#"{"appTheme":3}"#, r#"{"hotkey":"alt+x"}"#] {
+            fs::write(dir.join(FILE_NAME), stored).unwrap();
+            assert_eq!(load(&dir).app_theme, "system", "stored {stored}");
+        }
+        let mut s = load(&dir);
+        set_app_theme(&dir, &mut s, "dark").unwrap();
+        assert_eq!(load(&dir).app_theme, "dark");
+        assert!(set_app_theme(&dir, &mut s, "pink").is_err());
+        assert_eq!(s.app_theme, "dark");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -1254,12 +1285,11 @@ mod tests {
         set_outside_darkness(&dir, &mut s, 99.9).unwrap();
         assert_eq!(s.outside_darkness, 99.9);
         set_outside_darkness(&dir, &mut s, 0.0).unwrap();
-        set_show_outside_default(&dir, &mut s, false).unwrap();
         let back = load(&dir);
-        assert_eq!((back.canvas_margin, back.outside_darkness, back.show_outside_default), (200, 0.0, false));
+        assert_eq!((back.canvas_margin, back.outside_darkness), (200, 0.0));
         assert_eq!(back.crop_margin, 400);
         let text = fs::read_to_string(dir.join(FILE_NAME)).unwrap();
-        assert!(text.contains("\"canvasMargin\": 200") && text.contains("\"showOutsideDefault\": false"), "{text}");
+        assert!(text.contains("\"canvasMargin\": 200") && !text.contains("showOutsideDefault"), "{text}");
 
         fs::write(
             dir.join(FILE_NAME),
@@ -1267,7 +1297,7 @@ mod tests {
         )
         .unwrap();
         let back = load(&dir);
-        assert_eq!((back.canvas_margin, back.outside_darkness, back.show_outside_default), (3, 95.0, true));
+        assert_eq!((back.canvas_margin, back.outside_darkness), (3, 95.0));
         fs::write(dir.join(FILE_NAME), br#"{"canvasMargin":1.5,"outsideDarkness":null}"#).unwrap();
         let back = load(&dir);
         assert_eq!((back.canvas_margin, back.outside_darkness), (16, 95.0));

@@ -68,8 +68,6 @@ export function invert(before: AnnotatedImage, edit: Edit): Edit | null {
       return sameCrop(before.model.crop, edit.crop) ? null : { kind: "setCrop", crop: before.model.crop };
     case "setBackground":
       return (before.model.background ?? null) === edit.background ? null : { kind: "setBackground", background: before.model.background ?? null };
-    case "setShowOutside":
-      return (before.model.showOutside ?? null) === edit.showOutside ? null : { kind: "setShowOutside", showOutside: before.model.showOutside ?? null };
     case "setGrowth": {
       const growth = growthOf(before.model);
       return sameGrowth(growth, edit.growth) ? null : { kind: "setGrowth", growth };

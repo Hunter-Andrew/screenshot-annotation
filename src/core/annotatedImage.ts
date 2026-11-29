@@ -61,21 +61,19 @@ export function stripEmbedded(png: Uint8Array): Uint8Array {
   return removeChunks(removeChunks(png, EMBED_CHUNK), IMAGE_CHUNK);
 }
 
-/** `showOutside`: the Settings default for "show outside the canvas", stored with a new image (left out: not stored, so it counts as true). */
-export function createFromCapture(capturePng: Uint8Array, options: { showOutside?: boolean } = {}): AnnotatedImage {
+export function createFromCapture(capturePng: Uint8Array): AnnotatedImage {
   if (!isPng(capturePng)) throw new Error("A Capture must be a PNG");
-  const model = emptyModel();
-  return { capture: capturePng, model: options.showOutside === undefined ? model : { ...model, showOutside: options.showOutside } };
+  return { capture: capturePng, model: emptyModel() };
 }
 
 /**
  * A blank canvas: an Annotated Image with no screenshot. Its `capture` is a generated transparent bitmap of
  * `width` x `height` (never a real Capture; `model.blank` says so) and the Background colours it.
  */
-export async function createBlank(options: { width: number; height: number; background: Background; showOutside?: boolean }): Promise<AnnotatedImage> {
-  const { width, height, background, showOutside } = options;
+export async function createBlank(options: { width: number; height: number; background: Background }): Promise<AnnotatedImage> {
+  const { width, height, background } = options;
   const capture = await encodeRgbaPngCompressed(width, height, new Uint8Array(width * height * 4));
-  const model = { ...emptyModel(), blank: true, background, ...(showOutside === undefined ? {} : { showOutside }) };
+  const model = { ...emptyModel(), blank: true, background };
   return { capture, model };
 }
 
@@ -137,6 +135,9 @@ function unpackEmbedded(data: Uint8Array): AnnotatedImage {
   const model = JSON.parse(
     new TextDecoder().decode(data.subarray(4, 4 + jsonLength)),
   ) as AnnotationModel;
+  // A file from before Nov 2026 may carry the retired per-image "Show outside the canvas" choice: dropped, so it is
+  // never written back (the editor now shows the outside only while cropping).
+  delete (model as { showOutside?: unknown }).showOutside;
   // Runs in a file are untrusted (older, newer or damaged): only well-formed ones reach the editor.
   if (Array.isArray(model.annotations)) model.annotations = model.annotations.map((a) => tidyRuns(tailOffToTextBox(a)));
   return { model, capture: data.slice(4 + jsonLength) };
@@ -161,4 +162,26 @@ export function decodeLibraryPng(bytes: Uint8Array, supportedVersion = SUPPORTED
   const image = unpackEmbedded(embedded);
   const images = Object.fromEntries(findChunks(bytes, IMAGE_CHUNK).map(unpackImage));
   return { ...image, images, readOnly: image.model.formatVersion > supportedVersion };
+}
+
+/**
+ * "Duplicate": a copy of `image` as it stands (Annotations, Crop, the grown area, Background, pasted pictures), for a
+ * new Library entry with a history of its own. Nothing is shared with `image`, so editing one never touches the other.
+ */
+export function duplicateOf(image: AnnotatedImage): AnnotatedImage {
+  return {
+    capture: image.capture.slice(),
+    model: structuredClone(image.model),
+    ...(image.images ? { images: Object.fromEntries(usedImageIds(image.model).flatMap((id) => (image.images![id] ? [[id, image.images![id]!.slice()]] : []))) } : {}),
+  };
+}
+
+/**
+ * "Duplicate Original Image": a new image of the original Capture alone (no Annotation, Crop or pasted picture), with
+ * `image`'s Background. A blank canvas has no original (callers offer it greyed out); this throws for one.
+ */
+export function originalOf(image: AnnotatedImage): AnnotatedImage {
+  if (image.model.blank) throw new Error("A blank canvas has no original image");
+  const model = emptyModel();
+  return { capture: image.capture.slice(), model: image.model.background === undefined ? model : { ...model, background: image.model.background } };
 }

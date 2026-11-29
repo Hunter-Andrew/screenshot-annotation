@@ -26,7 +26,7 @@ What fills the part of an Annotated Image's visible area that lies outside the C
 _Avoid_: Canvas colour, fill, margin (the margin is the dark space the editor shows around the image, which is not exported; its size is the Canvas margin Setting, 16 px by default, 0 to 200, and the "Canvas margin during crop" Setting, 150 px by default, 0 to 400, while the Crop tool is on, when a view in Fit re-fits to it with a short glide)
 
 **Outside**:
-Everything the editor draws outside the visible area: the dark margin around it and any cropped-out part of the Capture with its Annotations. It is dimmed by the Outside-canvas darkness setting, or, when the image's "Show outside the canvas" is off, replaced by the dark fill alone. Editor only; never part of an Export.
+Everything the editor shows outside the visible area: the margin around it, one flat colour per theme (`#07090d` dark, `#f4f3f0` light), and, only while the Crop tool is on, any cropped-out part of the Capture with its Annotations, faded into that colour by the "Outside darkness while cropping" setting. With any other tool the margin is the flat colour alone. Editor only; never part of an Export.
 _Avoid_: Margin (means only the space around the area), workspace
 
 **Blur**:
@@ -65,8 +65,12 @@ _Avoid_: Sticker, overlay image
 The collection of every Annotated Image the user has made.
 _Avoid_: History, gallery
 
+**Duplicate**:
+A new Annotated Image copied from another, made from the canvas's or a Library thumbnail's right-click menu. "Duplicate" copies all of it (Annotations, Crop, Background, pasted pictures); "Duplicate Original Image" copies only the Capture, with the source's Background (not offered for a blank canvas). Either is a new Library entry stamped with the time it was made, so it is the newest, with an undo history of its own. From the canvas it opens; from the Library it is added without switching images.
+_Avoid_: Clone, copy (Copy puts a picture on the clipboard)
+
 **Library Strip**:
-The horizontal row of Annotated Image thumbnails along the bottom of the editor; one of two views of the Library (the other is the full grid). A chevron on its top edge collapses it to a thin bar and expands it again; the choice is kept between launches.
+The horizontal row of Annotated Image thumbnails along the bottom of the editor; one of two views of the Library (the other is the full grid). The panel icon in its header (at the right, above "All Captures") collapses it to one slim row and expands it again; the choice is kept between launches.
 _Avoid_: Tray (means the Windows system tray), filmstrip, recent captures
 
 **Delay timer**:

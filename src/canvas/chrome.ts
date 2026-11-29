@@ -1,25 +1,27 @@
 // Two helper objects of the editor canvas (ticket 37) that are not Annotations and never reach the Export:
-//  - OutsideDim: dims everything the canvas draws outside the visible area (any cropped-out part of the Capture
-//    with the Annotations on it) by the Outside-canvas darkness setting, or, when the image does not show its
-//    outside, erases it so only the dark fill of the well shows there. It is the canvas's overlay, so the
-//    selection handles (drawn after it) stay bright. The margin itself is the well's own dark fill (editor.css),
-//    which this never paints over: it only touches pixels the canvas has drawn.
+//  - OutsideDim: while cropping, fades everything the canvas draws outside the visible area (any cropped-out part of
+//    the Capture with the Annotations on it) into the well's colour by the "Outside darkness while cropping" setting;
+//    otherwise erases it, so only the well's flat fill shows there. It is the canvas's overlay, so the selection
+//    handles (drawn after it) stay bright. The margin itself is the well's own fill (--outside in theme.css), which
+//    this never paints over: it only touches pixels the canvas has drawn.
 //  - CropFrame: the Crop tool's eight handles on the visible area. Dragging one inward crops, outward expands.
 //    It has no outline of its own: nothing is drawn around the area at rest.
 import { SELECTION_COLOR } from "./selectionColor";
 import { FabricObject, Rect } from "fabric";
 import type { Crop } from "../core/annotation";
 
-/** The dark that the outside is dimmed with (also the tint of the well's own fill, see editor.css). */
-export const OUTSIDE_DIM_RGB = "6, 8, 12";
+/** The colour the outside fades into when none is given: the dark theme's well (--outside in theme.css). */
+export const OUTSIDE_DIM_RGB = "7, 9, 13";
 
 export class OutsideDim extends FabricObject {
   static override type = "OutsideDim";
   area: Crop = { x: 0, y: 0, width: 0, height: 0 };
   /** The part the canvas shows, in Capture pixels. */
   workspace: Crop = { x: 0, y: 0, width: 0, height: 0 };
-  /** How dark the outside is, 0 to 99.9 percent. */
+  /** How far the outside fades into `rgb`, 0 to 99.9 percent. */
   darkness = 95;
+  /** The colour it fades into, as "r, g, b". */
+  rgb = OUTSIDE_DIM_RGB;
   /** False: what the canvas drew outside the area is erased instead of dimmed. */
   showOutside = true;
 
@@ -35,7 +37,7 @@ export class OutsideDim extends FabricObject {
     if (this.showOutside) {
       // Only over pixels that are there (the Capture and Annotations), so the margin stays the well's fill.
       ctx.globalCompositeOperation = "source-atop";
-      ctx.fillStyle = `rgba(${OUTSIDE_DIM_RGB}, ${this.darkness / 100})`;
+      ctx.fillStyle = `rgba(${this.rgb}, ${this.darkness / 100})`;
     } else {
       ctx.globalCompositeOperation = "destination-out";
       ctx.fillStyle = "#000";

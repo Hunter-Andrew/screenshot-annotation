@@ -49,13 +49,24 @@ export interface ImageCardProps {
   onClick: (event: React.MouseEvent, image: LibraryImage) => void;
   onCopy: (image: LibraryImage) => void;
   onDelete: (image: LibraryImage) => void;
+  /** A right-click on the card (its menu). */
+  onMenu?: (event: React.MouseEvent, image: LibraryImage) => void;
 }
 
 /** A thumbnail with its hover Copy and ✕ buttons: the same in the strip and the grid. */
-export function ImageCard({ image, loader, current, selected, showDetails, onClick, onCopy, onDelete }: ImageCardProps) {
+export function ImageCard({ image, loader, current, selected, showDetails, onClick, onCopy, onDelete, onMenu }: ImageCardProps) {
   const when = formatWhen(image.capturedAt);
   return (
-    <div className="lib-card" role="listitem" data-current={current} data-selected={selected}>
+    <div
+      className="lib-card"
+      role="listitem"
+      data-current={current}
+      data-selected={selected}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        onMenu?.(event, image);
+      }}
+    >
       <button
         type="button"
         className="lib-open"

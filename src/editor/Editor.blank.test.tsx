@@ -26,10 +26,11 @@ const newButton = () => screen.getByRole("button", { name: "New Blank Canvas" })
 const saved = (bridge: FakeBridge) => decodeLibraryPng(bridge.libraryFiles.at(-1)!.bytes);
 
 describe("New Blank Canvas", () => {
-  it("sits first in the top bar, just left of Capture, with a tooltip naming Ctrl+N", async () => {
+  it("sits first in the top bar, then New From Clipboard and Capture, with a tooltip naming Ctrl+N", async () => {
     await openEditor(createFakeBridge());
     const buttons = [...document.querySelectorAll(".topbar button")];
-    expect(buttons.indexOf(newButton())).toBe(buttons.indexOf(screen.getByRole("button", { name: "Capture" })) - 1);
+    expect(buttons.indexOf(newButton())).toBe(0);
+    expect(buttons.indexOf(newButton())).toBe(buttons.indexOf(screen.getByRole("button", { name: "Capture" })) - 2);
     expect(newButton()).toHaveAttribute("title", "New Blank Canvas (Ctrl+N)");
   });
 

@@ -19,6 +19,8 @@ interface Props {
   onClick: (event: React.MouseEvent, image: LibraryImage) => void;
   onCopy: (image: LibraryImage) => void;
   onDelete: (image: LibraryImage) => void;
+  /** A right-click on a thumbnail. */
+  onMenu?: (event: React.MouseEvent, image: LibraryImage) => void;
   onDeleteSelected: () => void;
   onClearSelection: () => void;
   onBack: () => void;
@@ -73,6 +75,7 @@ export function LibraryGrid(props: Props) {
                     onClick={props.onClick}
                     onCopy={props.onCopy}
                     onDelete={props.onDelete}
+                    onMenu={props.onMenu}
                   />
                 ))}
               </div>

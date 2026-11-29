@@ -17,6 +17,8 @@ interface Props {
   darkBackground: string;
   /** How dark the outside of the area is drawn (percent), and whether the outside shows the Capture and Annotations at all. */
   darkness: number;
+  /** The colour the outside fades into (the well's fill for the theme), as "r, g, b". */
+  outsideRgb: string;
   showOutside: boolean;
   /** Text boxes widen when their lines are taller than this many times their width; null: never. */
   textWidenRatio: number | null;
@@ -37,7 +39,7 @@ interface Props {
  * dark margin, and the annotation canvas laid over all of it. Mount one per image (`key` it by the image):
  * the canvas is created for that Capture and disposed with it.
  */
-export function Stage({ kit, imageUrl, size, area, background, darkBackground, darkness, showOutside, textWidenRatio, textMinWidth, margin, scale, interactive, events, onCanvas }: Props) {
+export function Stage({ kit, imageUrl, size, area, background, darkBackground, darkness, outsideRgb, showOutside, textWidenRatio, textMinWidth, margin, scale, interactive, events, onCanvas }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<AnnotationCanvas | null>(null);
   // The canvas covers the area and its margin, as Capture pixels (the margin is whole screen pixels).
@@ -49,13 +51,14 @@ export function Stage({ kit, imageUrl, size, area, background, darkBackground, d
       background,
       darkBackground,
       darkness,
+      outsideRgb,
       showOutside,
       textWidenRatio,
       textMinWidth,
       workspace: { x: area.x - mx, y: area.y - my, width: area.width + 2 * mx, height: area.height + 2 * my },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [area.x, area.y, area.width, area.height, background, darkBackground, darkness, showOutside, textWidenRatio, textMinWidth, margin.x, margin.y, scale]);
+  }, [area.x, area.y, area.width, area.height, background, darkBackground, darkness, outsideRgb, showOutside, textWidenRatio, textMinWidth, margin.x, margin.y, scale]);
   const latest = useRef({ events, onCanvas, scale, interactive, imageUrl, layout });
   latest.current = { events, onCanvas, scale, interactive, imageUrl, layout };
 
