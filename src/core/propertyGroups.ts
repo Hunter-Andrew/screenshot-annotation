@@ -112,8 +112,8 @@ export interface Eraser {
 }
 
 /**
- * The Pen's Smoothing (experimental): how much a stroke is smoothed as it is drawn, 0 (off) to 100. Like the Mode, a
- * setting of the editor's Pen TOOL only: it changes the points a stroke is made of, and is never stored in a stroke.
+ * The Pen's Smoothing: how much a stroke is smoothed as it is drawn, 0 (off) to 100 (20 on a fresh install). Like the
+ * Mode, a setting of the editor's Pen TOOL only: it changes the points a stroke is made of, and is never stored in a stroke.
  */
 export const MIN_SMOOTHING = 0;
 export const MAX_SMOOTHING = 100;
@@ -123,9 +123,27 @@ export interface Smoothing {
   amount: number;
 }
 
+/**
+ * The Pen's Mouse speed (experimental): how far the ink travels for each pixel the pointer moves while drawing,
+ * MIN_MOUSE_SPEED to MAX_MOUSE_SPEED around 0 (unchanged). Negative is slower (finer control), positive faster.
+ * A setting of the editor's Pen TOOL only, never stored in a stroke.
+ */
+export const MIN_MOUSE_SPEED = -100;
+export const MAX_MOUSE_SPEED = 100;
+
+export interface MouseSpeed {
+  /** MIN_MOUSE_SPEED-MAX_MOUSE_SPEED (-100 to 100); 0 is the pointer's own speed. */
+  amount: number;
+}
+
+/** How many pixels of ink one pixel of pointer movement makes: half at -100, double at +100, the same at 0. */
+export const mouseSpeedFactor = (amount: number): number =>
+  2 ** (Math.max(MIN_MOUSE_SPEED, Math.min(MAX_MOUSE_SPEED, amount)) / 100);
+
 export interface PropertyGroups {
   eraser: Eraser;
   smoothing: Smoothing;
+  mouseSpeed: MouseSpeed;
   strength: Strength;
   stroke: Stroke;
   border: Border;
@@ -177,6 +195,11 @@ const GROUP_READERS: { [K in GroupId]: (raw: unknown) => PropertyGroups[K] | und
     if (!isRecord(raw) || typeof raw.amount !== "number") return;
     const amount = Math.round(raw.amount);
     return amount >= MIN_SMOOTHING && amount <= MAX_SMOOTHING ? { amount } : undefined;
+  },
+  mouseSpeed: (raw) => {
+    if (!isRecord(raw) || typeof raw.amount !== "number") return;
+    const amount = Math.round(raw.amount);
+    return amount >= MIN_MOUSE_SPEED && amount <= MAX_MOUSE_SPEED ? { amount } : undefined;
   },
   strength: (raw) => {
     if (!isRecord(raw) || typeof raw.blockSize !== "number") return;

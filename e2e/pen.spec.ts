@@ -169,7 +169,9 @@ test.describe("a Pen stroke's life", () => {
     const [dot, line] = await savedAnnotations(page);
     expect(dot!.points).toHaveLength(2);
     expect(dot!.points[0]).toEqual(dot!.points[1]);
-    expect(line!.points.length).toBeGreaterThanOrEqual(3);
+    // A straight stroke may keep only its two ends (the Pen's Smoothing thins it out), but they are apart.
+    expect(line!.points.length).toBeGreaterThanOrEqual(2);
+    expect(line!.points.at(-1)!.x - line!.points[0]!.x).toBeGreaterThan(100);
   });
 
   test("Copy has the stroke burned in, and is still a plain PNG", async ({ page }) => {

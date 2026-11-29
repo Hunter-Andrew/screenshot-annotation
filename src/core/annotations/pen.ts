@@ -1,7 +1,7 @@
 // The Pen Annotation: a freehand stroke. The model keeps the captured points (thinned out), never a
 // Fabric path (ADR 0005). Smoothing happens when drawing, by `smoothPath`, which the canvas view and
 // the Export renderer both use, so what you see is what you copy.
-import { DEFAULT_ERASER_SIZE, MAX_SMOOTHING, type PropertyGroups, type Style } from "../propertyGroups";
+import { DEFAULT_ERASER_SIZE, MAX_SMOOTHING, mouseSpeedFactor, type PropertyGroups, type Style } from "../propertyGroups";
 import { type Bounds, strokeBounds } from "./bounds";
 import type { AnnotationKind, Point } from "./kind";
 
@@ -55,7 +55,7 @@ export function smoothPath(points: readonly Point[]): PathSegment[] {
   return path;
 }
 
-// --- Smoothing (experimental) -------------------------------------------------------------------
+// --- Smoothing --------------------------------------------------------------------------------
 // The Pen tool's Smoothing setting reshapes the captured points before they become the stroke: the stroke is
 // resampled at an even spacing along its length, then each point is replaced by a Gaussian-weighted average of its
 // neighbours along the stroke. The window shrinks towards the two ends, so the stroke still starts and ends exactly
@@ -131,7 +131,7 @@ export function simplify(points: readonly Point[], tolerance: number): Point[] {
 
 /**
  * The stroke with the Pen's Smoothing applied: `amount` from 0 (unchanged) to MAX_SMOOTHING. The first and last
- * points never move. Experimental: the constants above are the knobs to tune by feel.
+ * points never move. The constants above are the knobs to tune by feel.
  */
 export function smoothStroke(points: readonly Point[], amount: number): Point[] {
   if (amount <= 0 || points.length < 3) return points.map((p) => ({ ...p }));
@@ -159,6 +159,18 @@ export function smoothStroke(points: readonly Point[], amount: number): Point[] 
   return simplify(smoothed, SIMPLIFY_TOLERANCE);
 }
 
+// --- Mouse speed (experimental) -------------------------------------------------------------------
+// The Pen tool's Mouse speed scales the pointer's movement from where the stroke began: at a factor of 0.5 the ink
+// travels half as far as the pointer (fine control), at 2 twice as far. Only the ink is scaled, not the OS pointer, so
+// the stroke's tip leaves the pointer behind (or runs behind it) as the stroke grows; the next press starts at the pointer.
+
+/** The pointer's path as the ink travels it: every point's offset from the first scaled by `factor`. */
+export function scaleFromStart(points: readonly Point[], factor: number): Point[] {
+  const first = points[0];
+  if (!first || factor === 1) return points.map((p) => ({ ...p }));
+  return points.map((p) => ({ x: first.x + (p.x - first.x) * factor, y: first.y + (p.y - first.y) * factor }));
+}
+
 function travel(points: readonly Point[]): number {
   let total = 0;
   for (let i = 1; i < points.length; i++) total += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
@@ -170,19 +182,20 @@ export const penKind: AnnotationKind<PenAnnotation> = {
   label: "Pen",
   shortcutAction: "tool.pen",
   groups: ["stroke"],
-  // Pen or Eraser mode and the eraser's size, and the Smoothing: remembered with the tool's style, but not part of a stroke
-  // (ADR 0005 is unchanged). Drawing mode reads only `groups`, so its Pen is never smoothed.
-  toolGroups: ["eraser", "smoothing"],
+  // Pen or Eraser mode and the eraser's size, the Smoothing and the Mouse speed: remembered with the tool's style, but not
+  // part of a stroke (ADR 0005 is unchanged). Drawing mode reads only `groups`, so its Pen uses neither.
+  toolGroups: ["eraser", "smoothing", "mouseSpeed"],
   defaultStyle: {
     stroke: { color: "#e02424", width: 4 },
     eraser: { mode: "pen", size: DEFAULT_ERASER_SIZE },
-    smoothing: { amount: 0 },
+    smoothing: { amount: 20 },
+    mouseSpeed: { amount: 0 },
   },
   fromPath(id, points, style: Style) {
     const first = points[0];
     if (!first) return null;
     const stroke = style.stroke ?? penKind.defaultStyle.stroke!;
-    const kept = decimate(points, MIN_POINT_DISTANCE);
+    const kept = decimate(scaleFromStart(points, mouseSpeedFactor(style.mouseSpeed?.amount ?? 0)), MIN_POINT_DISTANCE);
     // A quick click (or a twitch) makes a dot: two identical points, which the round line caps draw as a disc.
     if (kept.length < 2 || travel(kept) < MIN_TRAVEL) return { id, type: "pen", points: [{ ...first }, { ...first }], stroke };
     const amount = style.smoothing?.amount ?? 0;
