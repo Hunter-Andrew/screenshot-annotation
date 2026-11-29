@@ -69,6 +69,11 @@ export interface CanvasEvents {
    */
   onCrop(crop: Crop, how?: "handle"): void;
   /**
+   * A Pen stroke drawn at a Mouse speed other than Normal ended with the ink away from the real pointer: put the pointer
+   * at (x, y), CSS pixels from the window's top-left corner, so the next stroke starts under it.
+   */
+  onMovePointer?(x: number, y: number): void;
+  /**
    * A drag was held back at the image's 8192 px limit (the pointer went further than the image may grow): sent after the
    * edit the gesture made, so the editor can say so in the status line.
    */

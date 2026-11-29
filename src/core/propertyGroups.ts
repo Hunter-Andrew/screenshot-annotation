@@ -111,8 +111,32 @@ export interface Eraser {
   size: number;
 }
 
+/**
+ * The Pen's Stroke assist: Smoothing and Mouse speed, two settings of the editor's Pen TOOL only (like the Mode). They
+ * change the points a stroke is made of while it is drawn, and are never stored in a stroke.
+ */
+export const MIN_SMOOTHING = 0;
+export const MAX_SMOOTHING = 100;
+export const MIN_MOUSE_SPEED = -100;
+export const MAX_MOUSE_SPEED = 100;
+
+export interface StrokeAssist {
+  /** MIN_SMOOTHING-MAX_SMOOTHING (0-100, 20 on a fresh install): how much a stroke's wobble is evened out; 0 is off. */
+  smoothing: number;
+  /**
+   * Experimental. MIN_MOUSE_SPEED-MAX_MOUSE_SPEED (-100 to 100): how far the ink, and the pointer with it, travels for the
+   * mouse's movement while drawing. 0 is the mouse's own speed; negative is slower (finer control), positive faster.
+   */
+  mouseSpeed: number;
+}
+
+/** How many pixels of ink one pixel of mouse movement makes: half at -100, double at +100, the same at 0. */
+export const mouseSpeedFactor = (amount: number): number =>
+  2 ** (Math.max(MIN_MOUSE_SPEED, Math.min(MAX_MOUSE_SPEED, amount)) / 100);
+
 export interface PropertyGroups {
   eraser: Eraser;
+  assist: StrokeAssist;
   strength: Strength;
   stroke: Stroke;
   border: Border;
@@ -159,6 +183,13 @@ const GROUP_READERS: { [K in GroupId]: (raw: unknown) => PropertyGroups[K] | und
     if (!isRecord(raw) || (raw.mode !== "pen" && raw.mode !== "eraser") || typeof raw.size !== "number") return;
     const size = Math.round(raw.size);
     return size >= MIN_ERASER_SIZE && size <= MAX_ERASER_SIZE ? { mode: raw.mode, size } : undefined;
+  },
+  assist: (raw) => {
+    if (!isRecord(raw) || typeof raw.smoothing !== "number" || typeof raw.mouseSpeed !== "number") return;
+    const smoothing = Math.round(raw.smoothing);
+    const mouseSpeed = Math.round(raw.mouseSpeed);
+    if (smoothing < MIN_SMOOTHING || smoothing > MAX_SMOOTHING || mouseSpeed < MIN_MOUSE_SPEED || mouseSpeed > MAX_MOUSE_SPEED) return;
+    return { smoothing, mouseSpeed };
   },
   strength: (raw) => {
     if (!isRecord(raw) || typeof raw.blockSize !== "number") return;

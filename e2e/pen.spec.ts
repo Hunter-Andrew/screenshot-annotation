@@ -14,6 +14,7 @@ interface Bridge {
   simulateCapture(shot: { width: number; height: number; rgba: Uint8Array; capturedAt?: Date }): void;
   copiedImages: Uint8Array[];
   libraryFiles: { path: string; bytes: Uint8Array }[];
+  pointerMoves: { x: number; y: number }[];
 }
 type InPage = { __fakeBridge: Bridge };
 
@@ -169,7 +170,9 @@ test.describe("a Pen stroke's life", () => {
     const [dot, line] = await savedAnnotations(page);
     expect(dot!.points).toHaveLength(2);
     expect(dot!.points[0]).toEqual(dot!.points[1]);
-    expect(line!.points.length).toBeGreaterThanOrEqual(3);
+    // A straight stroke may keep only its two ends (the Pen's Smoothing thins it out), but they are apart.
+    expect(line!.points.length).toBeGreaterThanOrEqual(2);
+    expect(line!.points.at(-1)!.x - line!.points[0]!.x).toBeGreaterThan(100);
   });
 
   test("Copy has the stroke burned in, and is still a plain PNG", async ({ page }) => {
@@ -217,5 +220,49 @@ test.describe("the renderer draws the same smoothing as the canvas", () => {
     expect(pixelAt(p, 52, 32)).toEqual([255, 255, 255, 255]); // the unsmoothed corner is cut off
     expect(pixelAt(p, 50, 12)).toEqual([224, 36, 36, 255]); // ends exactly at the last point
     expect(pixelAt(p, 5, 30)).toEqual([255, 255, 255, 255]); // nothing before the first point
+  });
+});
+
+test.describe("Stroke assist's Mouse speed", () => {
+  test("half speed draws half as far, hides the pointer for a crosshair on the ink, then puts the pointer where the ink ended", async ({ page }) => {
+    await page.goto("/");
+    await capture(page, 400, 300);
+    const view = await mapper(page, 400);
+    await page.keyboard.press("p");
+    await page.getByRole("slider", { name: "Mouse speed" }).fill("-100");
+
+    const a = view.at(100, 100);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 100 * view.scale, a.y + 40 * view.scale, { steps: 10 });
+    // While drawing, the pointer is hidden: the crosshair on the ink's tip stands in for it.
+    expect(await page.locator(".upper-canvas").evaluate((el) => getComputedStyle(el).cursor)).toBe("none");
+    await page.mouse.up();
+
+    await expectSaved(page, (pens) => pens.length === 1, "the stroke was saved");
+    const [pen] = await savedAnnotations(page);
+    const end = pen!.points.at(-1)!;
+    expect(close(pen!.points[0]!.x, 100, 1) && close(pen!.points[0]!.y, 100, 1)).toBe(true);
+    expect(close(end.x, 150, 1.5) && close(end.y, 120, 1.5)).toBe(true);
+
+    // The real pointer is put where the ink ended (window pixels), and shows again.
+    const moves = await page.evaluate(() => (window as unknown as InPage).__fakeBridge.pointerMoves);
+    expect(moves).toHaveLength(1);
+    const expected = view.at(end.x, end.y);
+    expect(close(moves[0]!.x, expected.x, 2) && close(moves[0]!.y, expected.y, 2)).toBe(true);
+    expect(await page.locator(".upper-canvas").evaluate((el) => getComputedStyle(el).cursor)).toBe("crosshair");
+  });
+
+  test("at Normal the ink stays under the pointer and the pointer is never moved", async ({ page }) => {
+    await page.goto("/");
+    await capture(page, 400, 300);
+    const view = await mapper(page, 400);
+    await page.keyboard.press("p");
+    await stroke(page, [view.at(100, 100), view.at(200, 140)]);
+
+    await expectSaved(page, (pens) => pens.length === 1, "the stroke was saved");
+    const [pen] = await savedAnnotations(page);
+    expect(close(pen!.points.at(-1)!.x, 200, 1.5) && close(pen!.points.at(-1)!.y, 140, 1.5)).toBe(true);
+    expect(await page.evaluate(() => (window as unknown as InPage).__fakeBridge.pointerMoves)).toHaveLength(0);
   });
 });

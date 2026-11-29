@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createFromCapture, decodeLibraryPng, encodeLibraryPng } from "../annotatedImage";
 import { applyEdit } from "../editSession";
 import { encodeRgbaPng } from "../png";
-import { decimate, penBounds, penKind, smoothPath, type PenAnnotation } from "./pen";
+import { decimate, penBounds, penKind, resample, scaleFromStart, simplify, smoothPath, smoothStroke, type PenAnnotation } from "./pen";
 
 const line = (n: number, step = 1) => Array.from({ length: n }, (_, i) => ({ x: i * step, y: 0 }));
 
@@ -58,7 +58,7 @@ describe("Pen kind", () => {
   });
 
   it("has the Mode group for the active tool only (never for a stroke), starting in Pen mode with a 20 px eraser", () => {
-    expect(penKind.toolGroups).toEqual(["eraser"]);
+    expect(penKind.toolGroups).toEqual(["eraser", "assist"]);
     expect(penKind.defaultStyle.eraser).toEqual({ mode: "pen", size: 20 });
     // A drawn stroke carries no eraser setting.
     expect(Object.keys(penKind.fromPath!("p", line(10, 5), style)!).sort()).toEqual(["id", "points", "stroke", "type"]);
@@ -150,5 +150,78 @@ describe("penBounds", () => {
     expect(b.top).toBeLessThanOrEqual(16);
     expect(b.left + b.width).toBeGreaterThanOrEqual(54);
     expect(b.top + b.height).toBeGreaterThanOrEqual(64);
+  });
+});
+
+describe("smoothStroke (the Pen's Smoothing)", () => {
+  // A horizontal stroke with a hand's wobble: up and down 3 px every other point.
+  const wobbly = Array.from({ length: 60 }, (_, i) => ({ x: i * 3, y: i % 2 === 0 ? 0 : 3 }));
+  const wobble = (pts: readonly { x: number; y: number }[]) => {
+    let total = 0;
+    for (let i = 1; i < pts.length - 1; i++) total += Math.abs(pts[i]!.y - (pts[i - 1]!.y + pts[i + 1]!.y) / 2);
+    return total;
+  };
+
+  it("leaves the stroke as captured at 0", () => {
+    expect(smoothStroke(wobbly, 0)).toEqual(wobbly);
+  });
+
+  it("keeps the first and last point exactly where the pointer was", () => {
+    const out = smoothStroke(wobbly, 60);
+
+    expect(out[0]).toEqual(wobbly[0]);
+    expect(out[out.length - 1]).toEqual(wobbly[wobbly.length - 1]);
+  });
+
+  it("evens out the wobble, more as the amount grows, and stores fewer points", () => {
+    const light = smoothStroke(wobbly, 20);
+    const strong = smoothStroke(wobbly, 100);
+
+    expect(wobble(light)).toBeLessThan(wobble(wobbly));
+    expect(wobble(strong)).toBeLessThan(wobble(light));
+    expect(strong.length).toBeLessThan(wobbly.length);
+  });
+
+  it("applies the Pen tool's Smoothing when a stroke is drawn", () => {
+    const plain = penKind.fromPath!("a", wobbly, { stroke: { color: "#000000", width: 4 } }) as PenAnnotation;
+    const smooth = penKind.fromPath!("b", wobbly, { stroke: { color: "#000000", width: 4 }, assist: { smoothing: 80, mouseSpeed: 0 } }) as PenAnnotation;
+
+    expect(wobble(smooth.points)).toBeLessThan(wobble(plain.points) / 4);
+    expect(smooth).not.toHaveProperty("assist");
+  });
+});
+
+describe("resample and simplify", () => {
+  it("resamples at an even spacing, ending exactly on the last point", () => {
+    const out = resample([{ x: 0, y: 0 }, { x: 10, y: 0 }], 2);
+
+    expect(out.map((p) => p.x)).toEqual([0, 2, 4, 6, 8, 10]);
+  });
+
+  it("drops points that lie on a straight line", () => {
+    expect(simplify(line(10), 0.1)).toEqual([{ x: 0, y: 0 }, { x: 9, y: 0 }]);
+  });
+});
+
+describe("Mouse speed (the Pen's experimental scaling of the pointer's movement)", () => {
+  const style = (amount: number) => ({ stroke: { color: "#000000", width: 4 }, assist: { smoothing: 0, mouseSpeed: amount } });
+  const drag = [{ x: 100, y: 100 }, { x: 110, y: 100 }, { x: 120, y: 110 }, { x: 140, y: 120 }];
+
+  it("scales every point's offset from where the stroke began", () => {
+    expect(scaleFromStart(drag, 2)).toEqual([{ x: 100, y: 100 }, { x: 120, y: 100 }, { x: 140, y: 120 }, { x: 180, y: 140 }]);
+  });
+
+  it("draws the pointer's path at 0, half as far at -100 and twice as far at +100, from the same start", () => {
+    const at = (amount: number) => (penKind.fromPath!("a", drag, style(amount)) as PenAnnotation).points;
+
+    expect(at(0)).toEqual(drag);
+    expect(at(-100).at(-1)).toEqual({ x: 120, y: 110 });
+    expect(at(100).at(-1)).toEqual({ x: 180, y: 140 });
+    expect(at(-100)[0]).toEqual(drag[0]);
+    expect(penKind.fromPath!("a", drag, style(100))).not.toHaveProperty("assist");
+  });
+
+  it("starts at Normal and Smoothing at 20% for a fresh install", () => {
+    expect(penKind.defaultStyle.assist).toEqual({ smoothing: 20, mouseSpeed: 0 });
   });
 });

@@ -47,11 +47,33 @@ describe("the Mode group in the Pen tool's Style panel", () => {
 
     const panel = screen.getByRole("complementary", { name: "Style" });
     const groups = within(panel).getAllByRole("region");
-    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Mode", "Stroke"]);
+    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Mode", "Stroke assist", "Stroke"]);
     expect(within(mode()!).getByRole("button", { name: "Pen" })).toHaveAttribute("aria-pressed", "true");
     expect(within(mode()!).getByRole("button", { name: "Eraser" })).toHaveAttribute("aria-pressed", "false");
     expect(within(mode()!).getByRole("slider", { name: "Eraser size" })).toHaveValue("20");
     expect(within(mode()!).getByRole("spinbutton", { name: "Eraser size number" })).toHaveValue(20);
+  });
+
+  it("has a Stroke assist section: Smoothing at 20% and the experimental Mouse speed at Normal, both sent to the canvas", async () => {
+    const { kit } = await openWithCapture(createFakeBridge());
+    await userEvent.keyboard("p");
+    const assist = screen.getByRole("region", { name: "Stroke assist" });
+    expect(within(assist).getByLabelText("Smoothing amount")).toHaveTextContent("20%");
+    expect(within(assist).getByLabelText("Mouse speed amount")).toHaveTextContent("Normal");
+    expect(kit.latest.drawStyle.assist).toEqual({ smoothing: 20, mouseSpeed: 0 });
+
+    fireEvent.change(within(assist).getByRole("slider", { name: "Smoothing" }), { target: { value: "40" } });
+    expect(kit.latest.drawStyle.assist).toEqual({ smoothing: 40, mouseSpeed: 0 });
+    expect(within(assist).getByLabelText("Smoothing amount")).toHaveTextContent("40%");
+
+    const speed = within(assist).getByRole("slider", { name: "Mouse speed" });
+    expect(speed).toHaveAttribute("min", "-100");
+    expect(speed).toHaveAttribute("max", "100");
+    fireEvent.change(speed, { target: { value: "-50" } });
+    expect(kit.latest.drawStyle.assist).toEqual({ smoothing: 40, mouseSpeed: -50 });
+    expect(within(assist).getByLabelText("Mouse speed amount")).toHaveTextContent("-50 (0.71x)");
+    fireEvent.doubleClick(speed);
+    expect(kit.latest.drawStyle.assist).toEqual({ smoothing: 40, mouseSpeed: 0 });
   });
 
   it("tells the canvas the mode and size, and takes the size from the slider's range 4 to 100 only", async () => {

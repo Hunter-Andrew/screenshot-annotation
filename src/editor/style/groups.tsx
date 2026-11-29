@@ -4,12 +4,16 @@
 import { type ComponentType, useEffect, useState } from "react";
 import {
   MAX_ERASER_SIZE,
+  MAX_MOUSE_SPEED,
+  MAX_SMOOTHING,
+  MIN_MOUSE_SPEED,
   MIN_ERASER_SIZE,
+  MIN_SMOOTHING,
   OPACITY_PRESETS,
   MAX_STRENGTH,
   MAX_STROKE_WIDTH,
   MIN_STRENGTH,
-  MIN_STROKE_WIDTH, type GroupId, type PropertyGroups } from "../../core/propertyGroups";
+  MIN_STROKE_WIDTH, mouseSpeedFactor, type GroupId, type PropertyGroups } from "../../core/propertyGroups";
 import type { RunFont, SelectionFont } from "../../core/annotations/runs";
 import { ColorField } from "./ColorField";
 import { FontEditor, TextOutlineEditor } from "./textGroups";
@@ -269,8 +273,49 @@ function EraserEditor({ value, onChange }: GroupEditorProps<"eraser">) {
   );
 }
 
+/**
+ * The Pen tool's Stroke assist: Smoothing (0 is off) and the experimental Mouse speed (0 in the middle is the mouse's own
+ * speed). Only while the tool is active; a drawn stroke keeps its shape.
+ */
+function StrokeAssistEditor({ value, onChange }: GroupEditorProps<"assist">) {
+  const speed = value.mouseSpeed === 0 ? "Normal" : `${value.mouseSpeed > 0 ? "+" : ""}${value.mouseSpeed} (${mouseSpeedFactor(value.mouseSpeed).toFixed(2)}x)`;
+  return (
+    <>
+      <label className="row">
+        Smoothing
+        <input
+          type="range"
+          min={MIN_SMOOTHING}
+          max={MAX_SMOOTHING}
+          step={5}
+          aria-label="Smoothing"
+          value={value.smoothing}
+          onChange={(e) => onChange({ ...value, smoothing: Number(e.target.value) })}
+        />
+        <span aria-label="Smoothing amount">{value.smoothing === 0 ? "Off" : `${value.smoothing}%`}</span>
+      </label>
+      <label className="row">
+        Mouse speed
+        <input
+          type="range"
+          min={MIN_MOUSE_SPEED}
+          max={MAX_MOUSE_SPEED}
+          step={5}
+          aria-label="Mouse speed"
+          value={value.mouseSpeed}
+          onChange={(e) => onChange({ ...value, mouseSpeed: Number(e.target.value) })}
+          onDoubleClick={() => onChange({ ...value, mouseSpeed: 0 })}
+        />
+        <span aria-label="Mouse speed amount">{speed}</span>
+      </label>
+      <p className="hint">Mouse speed is experimental: slower (-) for fine detail, faster (+) for big strokes. Double-click its slider for Normal.</p>
+    </>
+  );
+}
+
 export const GROUP_EDITORS: { [K in GroupId]: GroupEditor<K> } = {
   eraser: { title: "Mode", Editor: EraserEditor },
+  assist: { title: "Stroke assist", Editor: StrokeAssistEditor },
   strength: { title: "Strength", Editor: StrengthEditor },
   stroke: { title: "Stroke", Editor: StrokeEditor },
   border: { title: "Border", Editor: BorderEditor },

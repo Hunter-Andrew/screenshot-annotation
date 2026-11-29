@@ -11,10 +11,10 @@ import { highlightKind } from "../core/annotations/highlight";
 import type { DrawOptions, Point } from "../core/annotations";
 import { cropFromDrag, MIN_CROP } from "../core/crop";
 import { newAnnotationId, type Annotation, type AnnotationType, type AnnotationModel, type Crop } from "../core/annotation";
-import { DEFAULT_ERASER_SIZE, type Style } from "../core/propertyGroups";
+import { DEFAULT_ERASER_SIZE, mouseSpeedFactor, type Style } from "../core/propertyGroups";
 import { Backdrop } from "./backdrop";
 import { CropFrame, OUTSIDE_DIM_RGB, OutsideDim } from "./chrome";
-import { strokeContrastRing } from "./contrastRing";
+import { strokeContrastCrosshair, strokeContrastRing } from "./contrastRing";
 import type { AnnotationCanvas, CanvasLayout, MountOptions } from "./types";
 import { watchTextSelection } from "./textSelection";
 import { adapterFor, ImageShape, type ShapeAssets } from "./shapes";
@@ -242,11 +242,43 @@ export function createFabricCanvas(host: HTMLElement, { events, imageUrl, layout
   const highlighting = () => tool === "highlight";
   /** A ring follows the pointer: the Eraser's circle, or the Highlighter's stroke width. */
   const ringed = () => erasing() || highlighting();
+
+  // --- the Pen's Mouse speed (Stroke assist) ------------------------------------------------------
+  // The ink travels `inkFactor` times as far as the mouse from where the stroke began (penKind.fromPath scales the path).
+  // So the pointer is not left behind, it is hidden during such a stroke and a crosshair is drawn on the ink's tip, and
+  // on release the real pointer is put where the ink ended (events.onMovePointer): the next stroke starts under it.
+  const inkFactor = () => (tool === "pen" && !erasing() ? mouseSpeedFactor(drawStyle.assist?.mouseSpeed ?? 0) : 1);
+  /** Where the ink's tip is during a stroke at a Mouse speed other than Normal (Capture pixels); null otherwise. */
+  let inkTip: Point | null = null;
+  const inkAt = (from: Point, to: Point, factor: number): Point => ({ x: from.x + (to.x - from.x) * factor, y: from.y + (to.y - from.y) * factor });
+  /** A Capture-pixel point as a position in the window (CSS pixels from its top-left corner). */
+  const toClient = (p: Point): Point => {
+    const vt = canvas.viewportTransform;
+    const rect = canvas.upperCanvasEl.getBoundingClientRect();
+    const cssScale = canvas.getWidth() ? rect.width / canvas.getWidth() : 1;
+    return { x: rect.left + (p.x * vt[0] + p.y * vt[2] + vt[4]) * cssScale, y: rect.top + (p.x * vt[1] + p.y * vt[3] + vt[5]) * cssScale };
+  };
+  const showPointer = (shown: boolean) => {
+    if (shown) {
+      refreshMode();
+      return canvas.setCursor(canvas.defaultCursor);
+    }
+    canvas.defaultCursor = "none";
+    canvas.hoverCursor = "none";
+    canvas.setCursor("none");
+  };
   // The outline circle (dark ring, white one inside it: readable on any Capture), in the tool's size at the current zoom.
   // `after:render` also fires for Fabric's overlay layer (`renderTop`, on the upper canvas). Drawing there left a ring
   // that nothing clears (Fabric only clears that layer when it drew a selection box or a brush): the stuck after-image.
   canvas.on("after:render", ({ ctx }) => {
     if (ctx !== canvas.getContext()) return;
+    if (inkTip) {
+      const vt = canvas.viewportTransform;
+      ctx.save();
+      ctx.transform(vt[0], vt[1], vt[2], vt[3], vt[4], vt[5]);
+      strokeContrastCrosshair(ctx, inkTip, 1 / (canvas.getZoom() || 1));
+      ctx.restore();
+    }
     if (!pointer || !interactive || !ringed()) return;
     const scene = canvas.viewportTransform;
     ctx.save();
@@ -467,6 +499,10 @@ export function createFabricCanvas(host: HTMLElement, { events, imageUrl, layout
       return eraseSegment(erase, from, from); // a click cuts a hole
     }
     drag = { from, path: [from], ghost: null };
+    if (inkFactor() !== 1) {
+      inkTip = from;
+      showPointer(false);
+    }
   });
   canvas.on("mouse:move", (event) => {
     if (ringed() && interactive) {
@@ -490,6 +526,7 @@ export function createFabricCanvas(host: HTMLElement, { events, imageUrl, layout
     const showsShape = kind.type === "callout";
     if (kind.typedInPlace && !showsShape) return previewArea(drag, to);
     drag.path.push(to);
+    if (inkTip) inkTip = inkAt(drag.from, to, inkFactor());
     // A freehand kind (Pen) gets every point the pointer passed; the others only the two ends.
     const preview = kind.fromPath
       ? kind.fromPath("preview", pathFor(kind, drag, to, (event.e as MouseEvent).shiftKey), drawStyle)
@@ -529,6 +566,13 @@ export function createFabricCanvas(host: HTMLElement, { events, imageUrl, layout
     if (!gesture || !kind) return;
     if (gesture.ghost) canvas.remove(gesture.ghost);
     const to = reach(canvas.getScenePoint(event.e), gesture.from);
+    if (inkTip) {
+      // The real pointer goes where the ink ended, and shows again.
+      const end = toClient(inkAt(gesture.from, to, inkFactor()));
+      inkTip = null;
+      showPointer(true);
+      events.onMovePointer?.(end.x, end.y);
+    }
     const annotation = kind.fromPath
       ? kind.fromPath(newAnnotationId(), pathFor(kind, { ...gesture, path: [...gesture.path, to] }, to, (event.e as MouseEvent).shiftKey), drawStyle)
       : kind.fromDrag(newAnnotationId(), gesture.from, to, drawStyle, layout.area, drawOptions());

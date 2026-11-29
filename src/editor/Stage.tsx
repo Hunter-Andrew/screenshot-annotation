@@ -77,6 +77,7 @@ export function Stage({ kit, imageUrl, size, area, background, darkBackground, d
           onUpdateMany: (updates) => latest.current.events.onUpdateMany(updates),
           onCrop: (crop, how) => latest.current.events.onCrop(crop, how),
           onLimit: () => latest.current.events.onLimit?.(),
+          onMovePointer: (x, y) => latest.current.events.onMovePointer?.(x, y),
           onTextSelection: (selection) => latest.current.events.onTextSelection?.(selection),
         },
       })

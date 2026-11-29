@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { MAX_ERASER_SIZE, MIN_ERASER_SIZE, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, fillPaint, isUnderlined, sanitizeStyle, valignOf } from "./propertyGroups";
+import { mouseSpeedFactor, MAX_ERASER_SIZE, MIN_ERASER_SIZE, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, fillPaint, isUnderlined, sanitizeStyle, valignOf } from "./propertyGroups";
 
 describe("Stroke thickness limits", () => {
   it("are 1 to 30 and are the exact edges sanitizeStyle accepts", () => {
@@ -104,5 +104,21 @@ describe("the Pen's Eraser group", () => {
     expect(sanitizeStyle({ eraser: { mode: "eraser", size: "20" } })).toEqual({});
     expect(sanitizeStyle({ eraser: "eraser" })).toEqual({});
     expect(sanitizeStyle({ eraser: null })).toEqual({});
+  });
+});
+
+describe("the Pen's Stroke assist in a stored style", () => {
+  it("keeps Smoothing 0 to 100 and Mouse speed -100 to 100, and drops anything else", () => {
+    expect(sanitizeStyle({ assist: { smoothing: 0, mouseSpeed: -100 } })).toEqual({ assist: { smoothing: 0, mouseSpeed: -100 } });
+    expect(sanitizeStyle({ assist: { smoothing: 100, mouseSpeed: 100 } })).toEqual({ assist: { smoothing: 100, mouseSpeed: 100 } });
+    expect(sanitizeStyle({ assist: { smoothing: 101, mouseSpeed: 0 } })).toEqual({});
+    expect(sanitizeStyle({ assist: { smoothing: 20, mouseSpeed: -101 } })).toEqual({});
+    expect(sanitizeStyle({ assist: { smoothing: "50", mouseSpeed: 0 } })).toEqual({});
+  });
+
+  it("makes Mouse speed half at -100, unchanged at 0 and double at +100", () => {
+    expect(mouseSpeedFactor(-100)).toBe(0.5);
+    expect(mouseSpeedFactor(0)).toBe(1);
+    expect(mouseSpeedFactor(100)).toBe(2);
   });
 });

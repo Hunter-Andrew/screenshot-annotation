@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
+import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { emit, listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { DRAWING_TOOLS, type DrawingTool } from "../drawing/drawingState";
 import type { DrawingEdit } from "../drawing/toolbarState";
 import { sanitizeImageSettings } from "../shared/imageSettings";
@@ -75,6 +77,7 @@ export function createTauriBridge(): PlatformBridge {
   return {
     getVersion: () => invoke<string>("app_version"),
     openUrl: (url) => invoke<void>("open_url", { url }),
+    movePointer: (x, y) => getCurrentWindow().setCursorPosition(new LogicalPosition(Math.round(x), Math.round(y))),
     startCapture: () => invoke<void>("start_capture"),
     startDelayedCapture: (seconds) => invoke<void>("start_delayed_capture", { seconds }),
     getCountdown: () => invoke<number | null>("countdown_remaining"),
