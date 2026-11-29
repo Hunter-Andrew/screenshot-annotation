@@ -51,6 +51,13 @@ For v1.2.0 (Saved colors, custom-colors spec), on top of the lists above (Window
 - [ ] **The picker fits and stays put.** With the editor small and maximized, and on both monitors, open the picker from the Stroke bar and from the Text box's Font bar: it is fully on screen (it may cover part of the canvas), the wheel drags smoothly, Cancel and Esc put the color back, a click elsewhere keeps it.
 - [ ] **Reset colors asks first.** Settings > Colors > Reset colors, then Cancel: nothing changes; again with "Yes, reset colors": the editor (still open) shows the 8 defaults at once.
 
+For v1.2.1 (the Pen's Stroke assist: Smoothing and the experimental Mouse speed), on top of the lists above (Windows only; the Linux tests cannot move the real pointer or see display scaling):
+
+- [ ] **Smoothing starts at 20% and is kept.** Fresh install: the Pen's Style panel has a Stroke assist section with Smoothing at 20%. Over v1.2.0: the Pen's other styles are as they were and Smoothing is 20%. Draw a shaky stroke at Off and at 100%: the second is clearly smoother and starts and ends where the pointer did. Set it to 60%, restart the app: still 60%.
+- [ ] **Mouse speed keeps the pointer on the ink.** Set Mouse speed to -100, draw a stroke: the Windows pointer is hidden and a crosshair rides on the ink's tip the whole time; on release the real pointer appears exactly at the end of the ink. Repeat at +100. Do both at 100% display scaling and on a monitor at 125% or 150%: the pointer must land on the ink's end, not beside it.
+- [ ] **Mouse speed survives leaving the window.** At -100, start a stroke near the editor's edge and move the mouse well past the window: the stroke keeps drawing, and on release the pointer comes back to the ink's end inside the editor.
+- [ ] **Normal and Drawing mode are untouched.** At Normal (double-click the slider) the pointer stays visible and is never moved. In Drawing mode (Alt+D) the pen is neither smoothed nor sped up.
+
 Already checked on earlier releases and only worth repeating if the installer or capture code changed: no-admin install, uninstall leaves `Pictures\Sigil (Screenshot Annotation)` alone, capture on all monitors, Teams and Outlook paste, Discard to the Recycle Bin.
 
 ## Full checklist (reference)
