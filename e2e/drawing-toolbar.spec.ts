@@ -34,7 +34,7 @@ test("shows the buttons in order, icon-only, with the key in each tooltip, and A
   ]);
   await expect(button(page, "Arrow")).toHaveAttribute("aria-pressed", "true");
   const accent = await button(page, "Arrow").evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(accent).toBe("rgb(37, 232, 183)"); // the facelift green, #25E8B7
+  expect(accent).toBe("rgb(196, 245, 229)"); // the selection fill (light theme: pale mint, #C4F5E5), as in the editor
 });
 
 test("each tool button highlights and tells the platform", async ({ page }) => {

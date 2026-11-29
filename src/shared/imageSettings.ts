@@ -7,6 +7,10 @@ import type { Background } from "../core/annotation";
 export type CheckerboardTheme = "dark" | "light";
 export const CHECKERBOARD_THEMES: readonly CheckerboardTheme[] = ["dark", "light"];
 
+/** The app's own colours in every window: "system" follows Windows; the editor's sun/moon button sets dark or light. */
+export type AppTheme = "system" | "dark" | "light";
+export const APP_THEMES: readonly AppTheme[] = ["system", "dark", "light"];
+
 export interface ImageSettings {
   /** The background a new image starts with (it is stored with the image the first time its area extends past the Capture). */
   background: Background;
@@ -18,14 +22,14 @@ export interface ImageSettings {
   cropMargin: number;
   /** The colour a Dark background is drawn in, `#rrggbb` (applied when drawing, never stored with an image). */
   darkBackground: string;
-  /** How dark the area outside the canvas is shown, in percent (0 to 99.9, to a tenth). */
+  /** While cropping, how far the parts outside the canvas fade into the editor's background, in percent (0 to 99.9, to a tenth). */
   outsideDarkness: number;
-  /** Whether a new image shows the area outside its canvas. */
-  showOutsideDefault: boolean;
-  /** The Library Strip is collapsed to a thin bar (a view preference of the editor, kept between launches). */
+  /** The Library Strip is collapsed to one slim row (a view preference of the editor, kept between launches). */
   libraryStripCollapsed: boolean;
   /** The editor's tool column is collapsed to icons only (a view preference, kept between launches). */
   toolColumnCollapsed: boolean;
+  /** The app's theme (kept between launches; applies to every window). */
+  appTheme: AppTheme;
   /** A Text box or Callout widens itself while it is typed in when its lines would be taller than `textMaxHeightRatio` times its width. */
   textAutoWiden: boolean;
   /** How many times taller than wide the lines of a Text box may be before it widens itself while typing (0.5 to 20, to a tenth). */
@@ -72,9 +76,9 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   cropMargin: CROP_MARGIN.default,
   darkBackground: DEFAULT_DARK_BACKGROUND,
   outsideDarkness: OUTSIDE_DARKNESS.default,
-  showOutsideDefault: true,
   libraryStripCollapsed: false,
   toolColumnCollapsed: false,
+  appTheme: "system",
   textAutoWiden: true,
   textMaxHeightRatio: TEXT_MAX_HEIGHT_RATIO.default,
   textMinWidth: TEXT_MIN_WIDTH.default,
@@ -102,6 +106,7 @@ export const clampToRange = (range: NumberRange, value: unknown): number => {
   return Math.min(range.max, Math.max(range.min, rounded(range, value)));
 };
 
+export const isAppTheme = (value: unknown): value is AppTheme => APP_THEMES.includes(value as AppTheme);
 export const isCheckerboard = (value: unknown): value is CheckerboardTheme => CHECKERBOARD_THEMES.includes(value as CheckerboardTheme);
 
 /** Settings from the platform, with anything unknown replaced by its default. */
@@ -114,9 +119,9 @@ export function sanitizeImageSettings(raw: unknown): ImageSettings {
     cropMargin: clampToRange(CROP_MARGIN, value.cropMargin),
     darkBackground: isDarkBackground(value.darkBackground) ? value.darkBackground.toLowerCase() : DEFAULT_DARK_BACKGROUND,
     outsideDarkness: clampToRange(OUTSIDE_DARKNESS, value.outsideDarkness),
-    showOutsideDefault: typeof value.showOutsideDefault === "boolean" ? value.showOutsideDefault : DEFAULT_IMAGE_SETTINGS.showOutsideDefault,
     libraryStripCollapsed: value.libraryStripCollapsed === true,
     toolColumnCollapsed: value.toolColumnCollapsed === true,
+    appTheme: isAppTheme(value.appTheme) ? value.appTheme : DEFAULT_IMAGE_SETTINGS.appTheme,
     textAutoWiden: typeof value.textAutoWiden === "boolean" ? value.textAutoWiden : DEFAULT_IMAGE_SETTINGS.textAutoWiden,
     textMaxHeightRatio: clampToRange(TEXT_MAX_HEIGHT_RATIO, value.textMaxHeightRatio),
     textMinWidth: clampToRange(TEXT_MIN_WIDTH, value.textMinWidth),

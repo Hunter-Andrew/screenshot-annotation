@@ -11,8 +11,10 @@ function vars(block: string): Record<string, string> {
   for (const m of block.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) out[m[1]!] = m[2]!.toLowerCase();
   return out;
 }
-const dark = /@media \(prefers-color-scheme: dark\)\s*\{([\s\S]*?)\n\}/.exec(css)![1]!;
-const light = vars(css.replace(dark, ""));
+// The light theme is `:root`, the dark theme `:root[data-theme="dark"]` (set from the App theme setting).
+const block = (selector: string) => new RegExp(`(?:^|\\n)${selector.replace(/[[\]"]/g, "\\$&")} \\{([\\s\\S]*?)\\n\\}`).exec(css)![1]!;
+const light = vars(block(":root"));
+const dark = block(':root[data-theme="dark"]');
 const themes = { light, dark: { ...light, ...vars(dark) } };
 
 function luminance(hex: string): number {
@@ -27,28 +29,36 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// [foreground, background, minimum]: 4.5 for text, 3 for non-text (focus ring, selection outline).
+// [foreground, background, minimum]: 4.5 for text, 3 for non-text (focus ring, outlines, icons, checkboxes).
+// --select-edge is not here on purpose: in light it is a pale mint border, decoration only (the fill, the bold label
+// and --select-icon carry a selection); see theme.css.
 const PAIRS: [string, string, number][] = [
   ["fg", "chrome", 4.5],
   ["fg", "bg", 4.5],
   ["muted", "chrome", 4.5],
   ["muted", "bg", 4.5],
   ["fg", "pressed", 4.5],
-  ["fg", "pressed2", 4.5],
   ["accent-fg", "accent", 4.5],
-  ["accent2-fg", "accent2", 4.5],
-  ["accent2-text", "chrome", 4.5],
-  ["accent2-text", "pressed2", 4.5],
   ["accent-text", "chrome", 4.5],
   ["accent-text", "pressed", 4.5],
+  ["action-fg", "action", 4.5],
+  ["action-fg", "action-hi", 4.5],
+  ["heading", "chrome", 4.5],
+  ["heading", "bg", 4.5],
+  ["select-fg", "select-fill", 4.5],
+  ["select-fg", "select-tint", 4.5],
+  ["select-icon", "select-tint", 3],
+  ["select-ring", "chrome", 3],
+  ["control", "chrome", 3],
+  ["control", "bg", 3],
+  ["library", "chrome", 3],
+  ["library", "bg", 3],
   ["danger", "chrome", 4.5],
   ["warn", "chrome", 4.5],
   ["toast-fg", "toast-bg", 4.5],
   ["toast-accent", "toast-bg", 3],
   ["focus", "chrome", 3],
   ["focus", "bg", 3],
-  ["accent2-edge", "chrome", 3],
-  ["accent2-edge", "pressed2", 3],
 ];
 
 describe.each(Object.entries(themes))("palette, %s theme", (_name, t) => {
@@ -59,14 +69,17 @@ describe.each(Object.entries(themes))("palette, %s theme", (_name, t) => {
   });
 });
 
-describe("the chosen palette (ticket 42, option 3)", () => {
-  it("is purple-led with green second", () => {
+describe("the colour roles (editor-aesthetics, Nov 2026)", () => {
+  it("swaps purple and green between the themes, and keeps checkboxes and sliders purple in both", () => {
     expect(themes.light.accent).toBe("#520df2");
-    expect(themes.light.accent2).toBe("#25e8b7");
-    expect(themes.light["accent2-text"]).toBe("#046a50");
     expect(themes.dark.accent).toBe("#6d32f5");
-    expect(themes.dark.accent2).toBe("#25e8b7");
-    expect(themes.dark["accent2-text"]).toBe("#25e8b7");
+    // Dark: green acts, purple selects.
+    expect([themes.dark.action, themes.dark.heading, themes.dark.library]).toEqual(["#25e8b7", "#25e8b7", "#25e8b7"]);
+    expect(themes.dark["select-fill"]).toBe(themes.dark.pressed);
+    // Light: purple acts, mint selects.
+    expect([themes.light.action, themes.light.heading, themes.light.library]).toEqual(["#4c0be0", "#520df2", "#520df2"]);
+    expect(themes.light["select-fill"]).toBe("#c4f5e5");
+    expect([themes.light.control, themes.dark.control]).toEqual(["#520df2", "#9b6dff"]);
   });
 });
 

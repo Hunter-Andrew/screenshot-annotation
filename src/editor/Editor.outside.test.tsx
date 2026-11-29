@@ -1,12 +1,11 @@
 // The area outside the visible area (M4 polish B), with the fake bridge and the stub canvas: no border at rest,
-// the canvas margin and darkness settings, the per-image "Show outside the canvas", and the visible area
+// the canvas margin and darkness settings, the outside showing only while cropping, and the visible area
 // following the Annotations that grew it back in. The pixels and the measured spacing are checked by
 // e2e/outside.spec.ts on the real canvas.
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStubKit, type StubKit } from "../canvas/stubKit";
-import { decodeLibraryPng } from "../core/annotatedImage";
 import type { RectAnnotation } from "../core/annotation";
 import { createFakeBridge, type FakeBridge } from "../platform/fakeBridge";
 import { Editor } from "./Editor";
@@ -41,9 +40,7 @@ async function openWithCapture(bridge: FakeBridge = createFakeBridge()) {
   await waitFor(() => expect(kit.canvases.length).toBeGreaterThan(0));
   return { bridge, kit };
 }
-const autosave = () => act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
 const imageSection = () => screen.getByRole("region", { name: "Image" });
-const showOutside = () => within(imageSection()).getByRole("checkbox", { name: "Show outside the canvas" });
 const area = (kit: StubKit) => kit.latest.layout.area;
 
 describe("no border at rest", () => {
@@ -75,13 +72,11 @@ describe("the canvas margin and the outside darkness settings", () => {
     const bridge = createFakeBridge();
     const { kit } = await openWithCapture(bridge);
     expect(kit.latest.layout.darkness).toBe(95);
-    expect(document.querySelector<HTMLElement>(".well")!.style.getPropertyValue("--outside-darkness")).toBe("0.95");
 
     await act(async () => bridge.setOutsideDarkness(0));
     expect(kit.latest.layout.darkness).toBe(0);
     await act(async () => bridge.setOutsideDarkness(99.9));
     expect(kit.latest.layout.darkness).toBe(99.9);
-    expect(document.querySelector<HTMLElement>(".well")!.style.getPropertyValue("--outside-darkness")).toBe("0.999");
     await act(async () => bridge.setOutsideDarkness(72.5));
     expect(kit.latest.layout.darkness).toBe(72.5);
   });
@@ -99,47 +94,25 @@ describe("the text box widening settings", () => {
   });
 });
 
-describe("Show outside the canvas", () => {
-  it("is a toggle in the Image section with Select and nothing selected, and with the Crop tool; on unless the file says no", async () => {
-    await openWithCapture();
-    expect(showOutside()).toBeChecked();
+describe("the outside of the canvas", () => {
+  it("is hidden at rest and shown while the Crop tool is on; there is no per-image toggle", async () => {
+    const { kit } = await openWithCapture();
+    expect(kit.latest.layout.showOutside).toBe(false);
     await userEvent.keyboard("c");
-    expect(showOutside()).toBeChecked();
-    await userEvent.keyboard("r");
-    expect(screen.queryByRole("region", { name: "Image" })).toBeNull();
-  });
-
-  it("switching it off is one undo step, tells the canvas, and is saved with the image", async () => {
-    const { bridge, kit } = await openWithCapture();
     expect(kit.latest.layout.showOutside).toBe(true);
-
-    await userEvent.click(showOutside());
-    expect(kit.latest.model!.showOutside).toBe(false);
-    expect(kit.latest.layout.showOutside).toBe(false);
-    await autosave();
-    expect(decodeLibraryPng(bridge.libraryFiles[0]!.bytes).model.showOutside).toBe(false);
-
-    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(kit.latest.layout.showOutside).toBe(true);
-    await userEvent.click(screen.getByRole("button", { name: "Redo" }));
+    expect(within(imageSection()).queryByRole("checkbox", { name: /Show outside/ })).toBeNull();
+    await userEvent.keyboard("{Escape}");
     expect(kit.latest.layout.showOutside).toBe(false);
   });
 
-  it("a new image takes the Settings default (on by default, off when the setting is off), stored with the image", async () => {
-    const first = await openWithCapture();
-    expect(first.kit.latest.model!.showOutside).toBe(true);
-  });
-
-  it("a new image with the setting off starts with it off", async () => {
+  it("fades into the well's colour for the theme", async () => {
+    document.documentElement.dataset.theme = "dark";
     const bridge = createFakeBridge();
-    await bridge.setShowOutsideDefault(false);
     const { kit } = await openWithCapture(bridge);
-    expect(kit.latest.model!.showOutside).toBe(false);
-    expect(kit.latest.layout.showOutside).toBe(false);
-    expect(showOutside()).not.toBeChecked();
-    // Changing the setting later does not change an image that has its value.
-    await act(async () => bridge.setShowOutsideDefault(true));
-    expect(kit.latest.layout.showOutside).toBe(false);
+    await act(async () => bridge.setAppTheme("dark"));
+    expect(kit.latest.layout.outsideRgb).toBe("7, 9, 13");
+    await act(async () => bridge.setAppTheme("light"));
+    expect(kit.latest.layout.outsideRgb).toBe("244, 243, 240");
   });
 });
 

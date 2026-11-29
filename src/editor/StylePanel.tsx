@@ -47,7 +47,7 @@ interface Props {
   toolOption?: { label: string; checked: boolean; onChange(value: boolean): void; hidden?: boolean } | null;
   /** The Image section (ticket 37 and M4 polish B): the background outside the Capture, and whether the editor shows what is outside the canvas. Null: not shown. */
   textEditing?: TextEditing | null;
-  image?: { background: Background; onChange(background: Background): void; showOutside: boolean; onShowOutside(show: boolean): void } | null;
+  image?: { background: Background; onChange(background: Background): void } | null;
 }
 
 /** The Style panel (right column): one section per property group the kind opts into. */
@@ -96,10 +96,6 @@ export function StylePanel({ selectedCount = 0, kind, style, onChange, toolGroup
               </label>
             ))}
           </div>
-          <label className="tool-option">
-            <input type="checkbox" checked={image.showOutside} onChange={(e) => image.onShowOutside(e.target.checked)} />
-            Show outside the canvas
-          </label>
         </section>
       )}
       {kind === null ? (

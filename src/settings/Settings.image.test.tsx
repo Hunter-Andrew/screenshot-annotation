@@ -56,9 +56,9 @@ describe("Settings > Image", () => {
   it("shows the view defaults with their labels", async () => {
     render(<Settings bridge={createFakeBridge()} />);
     await waitFor(() => expect(screen.getByLabelText("Canvas margin (px)")).toHaveValue(16));
-    expect(screen.getByLabelText("Outside-canvas darkness (%)")).toHaveValue(95);
-    expect(screen.getByLabelText("Outside-canvas darkness slider")).toHaveValue("95");
-    expect(screen.getByLabelText("Show outside the canvas on new images")).toBeChecked();
+    expect(screen.getByLabelText("Outside darkness while cropping (%)")).toHaveValue(95);
+    expect(screen.getByLabelText("Outside darkness while cropping slider")).toHaveValue("95");
+    expect(screen.queryByLabelText("Show outside the canvas on new images")).toBeNull();
   });
 
   it("has the crop margin (default 150, 0 to 400) and the dark background colour (default #191919), which is stored", async () => {
@@ -111,18 +111,17 @@ describe("Settings > Image", () => {
     await userEvent.clear(margin);
     await userEvent.type(margin, "100");
     await userEvent.tab();
-    const dark = screen.getByLabelText("Outside-canvas darkness (%)");
+    const dark = screen.getByLabelText("Outside darkness while cropping (%)");
     await userEvent.clear(dark);
     await userEvent.type(dark, "0");
     await userEvent.tab();
-    await userEvent.click(screen.getByLabelText("Show outside the canvas on new images"));
-    expect(bridge.imageSettings).toMatchObject({ canvasMargin: 100, outsideDarkness: 0, showOutsideDefault: false });
+    expect(bridge.imageSettings).toMatchObject({ canvasMargin: 100, outsideDarkness: 0 });
   });
 
   it("the darkness takes a tenth in its number box, up to 99.9, and the slider moves the same value", async () => {
     const bridge = createFakeBridge();
     render(<Settings bridge={bridge} />);
-    const box = await screen.findByLabelText("Outside-canvas darkness (%)");
+    const box = await screen.findByLabelText("Outside darkness while cropping (%)");
     await waitFor(() => expect(box).toBeEnabled());
     expect(box).toHaveAttribute("step", "0.1");
     expect(box).toHaveAttribute("max", "99.9");
@@ -144,7 +143,7 @@ describe("Settings > Image", () => {
     expect(box).toHaveValue(99.9);
     expect(screen.getByText(/0 to 99\.9/)).toBeVisible();
 
-    const slider = screen.getByLabelText("Outside-canvas darkness slider");
+    const slider = screen.getByLabelText("Outside darkness while cropping slider");
     expect(slider).toHaveAttribute("step", "0.1");
     fireEvent.change(slider, { target: { value: "40.3" } });
     expect(box).toHaveValue(40.3); // the box follows the slider while it moves
@@ -180,6 +179,6 @@ describe("Settings > Image", () => {
     const bridge = createFakeBridge();
     await bridge.setOutsideDarkness(60);
     render(<Settings bridge={bridge} />);
-    await waitFor(() => expect(screen.getByLabelText("Outside-canvas darkness (%)")).toHaveValue(60));
+    await waitFor(() => expect(screen.getByLabelText("Outside darkness while cropping (%)")).toHaveValue(60));
   });
 });

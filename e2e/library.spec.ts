@@ -123,3 +123,28 @@ test("the folder is the source of truth: a file dropped in appears, one deleted 
   await page.evaluate((path) => (window as unknown as InPage).__fakeBridge.removeLibraryFile(path), dropped);
   await expect(strip(page).getByRole("button", { name: "All Captures (1)" })).toBeVisible();
 });
+
+test("right-click Duplicate: from the canvas it opens the copy; from the Library it adds the copy without switching", async ({ page }) => {
+  await page.goto("/");
+  await capture(page, T1, 40);
+  await capture(page, T2, 120);
+  const files = () => page.evaluate(() => (window as unknown as InPage).__fakeBridge.libraryFiles.length);
+
+  // The canvas menu: the copy is the newest entry, and it is the open image.
+  await page.locator(".well").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Duplicate", exact: true }).click();
+  await expect.poll(files).toBe(3);
+  const cards = strip(page).getByRole("button", { name: /^Open image/ });
+  await expect(cards).toHaveCount(3);
+  await expect(cards.first()).toHaveAttribute("aria-current", "true");
+  await expect(strip(page).locator(".lib-thumb img")).toHaveCount(3);
+
+  // The Library menu on the oldest image: Duplicate Original Image adds a fourth, and the open image stays open.
+  await open(page, "15 Nov 2026 13:45:01").click({ button: "right" });
+  await expect(page.getByRole("menu", { name: "Library image" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Duplicate Original Image" }).click();
+  await expect.poll(files).toBe(4);
+  await expect(cards).toHaveCount(4);
+  await expect(cards.nth(1)).toHaveAttribute("aria-current", "true");
+  await expect(strip(page).locator(".lib-thumb img")).toHaveCount(4);
+});

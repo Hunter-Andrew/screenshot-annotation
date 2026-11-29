@@ -76,12 +76,6 @@ export interface AnnotationModel {
    */
   blank?: boolean;
   /**
-   * Whether the editor shows what lies outside the visible area (cropped-out parts, off-canvas Annotations),
-   * dimmed. Absent means true (every file from before this field looks as it did); a new image gets the
-   * Settings default stored at creation. Editor-only: never part of an Export.
-   */
-  showOutside?: boolean;
-  /**
    * Auto-grown area (M4 polish B): the base area the growth started from (the Capture, or the Crop the user set
    * explicitly) and the Annotations that reach outside it, each with what it covers. The visible area (`crop`) is
    * the base plus these extents, so it follows them back in. Both are absent when nothing grew it, and cleared

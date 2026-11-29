@@ -217,40 +217,22 @@ describe("shrink-back", () => {
   });
 });
 
-describe("showOutside", () => {
-  it("is one undo step per change; a missing value is true", () => {
-    const s = make();
-    expect(s.image.model.showOutside).toBeUndefined();
-    s.apply({ kind: "setShowOutside", showOutside: false });
-    s.apply({ kind: "setShowOutside", showOutside: false });
-    expect(s.image.model.showOutside).toBe(false);
-    s.apply({ kind: "setShowOutside", showOutside: true });
-    s.undo();
-    expect(s.image.model.showOutside).toBe(false);
-    s.undo();
-    expect(s.image.model.showOutside).toBeUndefined();
-    expect(s.canUndo).toBe(false);
+describe("the retired showOutside", () => {
+  it("is dropped from a file that still carries it", async () => {
+    const old = createFromCapture(capture());
+    (old.model as { showOutside?: boolean }).showOutside = false;
+    const decoded = decodeLibraryPng(await encodeLibraryPng(old));
+    expect("showOutside" in decoded.model).toBe(false);
   });
 
-  it("a new image takes the Settings default; a file without the field loads without it", async () => {
-    const off = createFromCapture(capture(), { showOutside: false });
-    expect(off.model.showOutside).toBe(false);
-    expect(createFromCapture(capture(), { showOutside: true }).model.showOutside).toBe(true);
-    expect("showOutside" in createFromCapture(capture()).model).toBe(false);
-
-    const decoded = decodeLibraryPng(await encodeLibraryPng(off));
-    expect(decoded.model.showOutside).toBe(false);
-    const old = decodeLibraryPng(await encodeLibraryPng(createFromCapture(capture())));
-    expect("showOutside" in old.model).toBe(false);
-  });
-
-  it("survives the history file", () => {
+  it("a history step of it is skipped; the rest of the history is kept", () => {
     const s = make();
-    s.apply({ kind: "setShowOutside", showOutside: false });
-    const file = parseHistory(serializeHistory({ hash: "h", touchedAt: 1, history: s.history }))!;
+    s.apply({ kind: "setBackground", background: "dark" });
+    const stored = JSON.parse(serializeHistory({ hash: "h", touchedAt: 1, history: s.history }));
+    stored.history.undo.push({ undo: { kind: "setShowOutside", showOutside: null }, redo: { kind: "setShowOutside", showOutside: false }, at: 2 });
+    const file = parseHistory(JSON.stringify(stored))!;
     expect(file).not.toBeNull();
-    const again = createEditSession(s.image, { history: file.history });
-    again.undo();
-    expect(again.image.model.showOutside).toBeUndefined();
+    expect(file.history.undo).toHaveLength(1);
+    expect(file.history.undo[0]!.redo.kind).toBe("setBackground");
   });
 });

@@ -23,9 +23,13 @@ export interface CanvasLayout {
   background: Background;
   /** The colour a Dark background is drawn in (`#rrggbb`; the "Dark image background" setting). */
   darkBackground: string;
-  /** How dark everything outside the visible area is drawn, 0 to 99.9 percent (Settings). */
+  /** How far what is drawn outside the visible area fades into `outsideRgb`, 0 to 99.9 percent (the "Outside darkness
+   *  while cropping" setting). */
   darkness: number;
-  /** False: nothing of the cropped-out Capture or of Annotations outside the area is drawn (the outside is only the dark fill). */
+  /** The colour the outside fades into: the well's own fill for the current theme, as "r, g, b". */
+  outsideRgb?: string;
+  /** False: nothing of the cropped-out Capture or of Annotations outside the area is drawn (the outside is only the
+   *  well's flat fill). The editor shows the outside only while the Crop tool is active. */
   showOutside: boolean;
   /** Text boxes and Callouts widen when their lines are taller than this many times their width (Settings); null or absent: they do not. */
   textWidenRatio?: number | null;

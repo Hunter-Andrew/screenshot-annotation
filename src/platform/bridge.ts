@@ -8,7 +8,7 @@
 import type { Background } from "../core/annotation";
 import type { DrawingTool } from "../drawing/drawingState";
 import type { DrawingEdit } from "../drawing/toolbarState";
-import type { CheckerboardTheme, ImageSettings } from "../shared/imageSettings";
+import type { AppTheme, CheckerboardTheme, ImageSettings } from "../shared/imageSettings";
 
 /** A Capture handed to the editor: a plain PNG of one monitor at native resolution. */
 export interface CaptureResult {
@@ -163,6 +163,11 @@ export interface PlatformBridge {
 
   /** Put a plain PNG (an Export) on the clipboard. */
   copyImage(png: Uint8Array): Promise<void>;
+  /**
+   * The picture on the clipboard as a PNG, read natively (New From Clipboard): null when it holds no picture;
+   * undefined where there is no native clipboard (the browser build), so the caller asks the webview instead.
+   */
+  readClipboardImage(): Promise<Uint8Array | null | undefined>;
   /**
    * Save a new Library PNG as Pictures\Sigil (Screenshot Annotation)\YYYY-MM\YYYY-MM-DD HHmmss.png
    * (never overwriting; a -2, -3 suffix on collision, written atomically). Returns the path.
@@ -322,10 +327,8 @@ export interface PlatformBridge {
   setCropMargin(pixels: number): Promise<void>;
   /** Store the colour of the Dark image background (`#rrggbb`). Anything else is refused. */
   setDarkBackground(color: string): Promise<void>;
-  /** Store how dark the outside of the canvas is shown, in percent (0 to 99.9, to a tenth). A value outside the range, or with more decimals, is refused. */
+  /** Store how far the outside of the canvas fades while cropping, in percent (0 to 99.9, to a tenth). A value outside the range, or with more decimals, is refused. */
   setOutsideDarkness(percent: number): Promise<void>;
-  /** Store whether a new image shows the area outside its canvas. */
-  setShowOutsideDefault(show: boolean): Promise<void>;
   /** Store whether narrow Text boxes and Callouts widen themselves (see `textAutoWiden`). */
   setTextAutoWiden(enabled: boolean): Promise<void>;
   /** Store how many times taller than wide a Text box's lines may be before it widens (2 to 20). A value outside the range is refused. */
@@ -335,7 +338,9 @@ export interface PlatformBridge {
   /** The default width / height of a new blank canvas, in pixels (1 to 8192). */
   setBlankWidth(pixels: number): Promise<void>;
   setBlankHeight(pixels: number): Promise<void>;
-  /** Store whether the Library Strip is collapsed to a thin bar (kept between launches). */
+  /** Store the app's theme ("system", "dark" or "light") and tell every window via `onImageSettings`. */
+  setAppTheme(theme: AppTheme): Promise<void>;
+  /** Store whether the Library Strip is collapsed to one slim row (kept between launches). */
   setLibraryStripCollapsed(collapsed: boolean): Promise<void>;
   /** Store whether the editor's tool column is collapsed to icons only (kept between launches). */
   setToolColumnCollapsed(collapsed: boolean): Promise<void>;

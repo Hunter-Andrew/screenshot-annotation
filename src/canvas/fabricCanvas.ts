@@ -13,7 +13,7 @@ import { cropFromDrag, MIN_CROP } from "../core/crop";
 import { newAnnotationId, type Annotation, type AnnotationType, type AnnotationModel, type Crop } from "../core/annotation";
 import { DEFAULT_ERASER_SIZE, mouseSpeedFactor, type Style } from "../core/propertyGroups";
 import { Backdrop } from "./backdrop";
-import { CropFrame, OutsideDim } from "./chrome";
+import { CropFrame, OUTSIDE_DIM_RGB, OutsideDim } from "./chrome";
 import { strokeContrastCrosshair, strokeContrastRing } from "./contrastRing";
 import type { AnnotationCanvas, CanvasLayout, MountOptions } from "./types";
 import { watchTextSelection } from "./textSelection";
@@ -114,6 +114,7 @@ export function createFabricCanvas(host: HTMLElement, { events, imageUrl, layout
   dim.area = layout.area;
   dim.workspace = layout.workspace;
   dim.darkness = layout.darkness;
+  dim.rgb = layout.outsideRgb ?? OUTSIDE_DIM_RGB;
   dim.showOutside = layout.showOutside;
   canvas.overlayImage = dim;
   canvas.controlsAboveOverlay = true;
@@ -711,6 +712,7 @@ export function createFabricCanvas(host: HTMLElement, { events, imageUrl, layout
       dim.area = next.area;
       dim.workspace = next.workspace;
       dim.darkness = next.darkness;
+      dim.rgb = next.outsideRgb ?? OUTSIDE_DIM_RGB;
       dim.showOutside = next.showOutside;
       applyView();
       if (frame) frame.place(next.area);

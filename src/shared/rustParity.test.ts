@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BACKGROUNDS } from "../core/area";
 import { CAPTURE_DELAYS } from "../platform/bridge";
-import { CANVAS_MARGIN, CHECKERBOARD_THEMES, CROP_MARGIN, DEFAULT_DARK_BACKGROUND, DEFAULT_IMAGE_SETTINGS, BLANK_HEIGHT, BLANK_WIDTH, OUTSIDE_DARKNESS, TEXT_MIN_WIDTH, TEXT_MAX_HEIGHT_RATIO } from "./imageSettings";
+import { APP_THEMES, CANVAS_MARGIN, CHECKERBOARD_THEMES, CROP_MARGIN, DEFAULT_DARK_BACKGROUND, DEFAULT_IMAGE_SETTINGS, BLANK_HEIGHT, BLANK_WIDTH, OUTSIDE_DARKNESS, TEXT_MIN_WIDTH, TEXT_MAX_HEIGHT_RATIO } from "./imageSettings";
 import { COUNTDOWN_HASH, DRAWING_HASH_PREFIX, DRAWING_TOOLBAR_HASH, DRAWING_TOOLBAR_SIZE, OVERLAY_HASH_PREFIX, LASER_POINTER_HASH, RELEASES_URL, SETTINGS_HASH } from "./constants";
 import { DEFAULT_LASER_POINTER_SETTINGS, LASER_POINTER_SIZES } from "../platform/bridge";
 import { DEFAULT_SAVED_COLORS } from "./savedColors";
@@ -62,6 +62,8 @@ describe("TS/Rust shared constants", () => {
     expect(list("CHECKERBOARDS")).toEqual([...CHECKERBOARD_THEMES]);
     expect(text("DEFAULT_IMAGE_BACKGROUND")).toBe(DEFAULT_IMAGE_SETTINGS.background);
     expect(text("DEFAULT_CHECKERBOARD")).toBe(DEFAULT_IMAGE_SETTINGS.checkerboard);
+    expect(list("APP_THEMES")).toEqual([...APP_THEMES]);
+    expect(text("DEFAULT_APP_THEME")).toBe(DEFAULT_IMAGE_SETTINGS.appTheme);
   });
 
   it("settings.rs has the same ranges and defaults for the numeric and boolean image settings as the editor", () => {
@@ -83,7 +85,6 @@ describe("TS/Rust shared constants", () => {
     expect(decimalRange("TEXT_MAX_HEIGHT_RATIO")).toEqual(TEXT_MAX_HEIGHT_RATIO);
     expect(text("DEFAULT_DARK_BACKGROUND")).toBe(DEFAULT_DARK_BACKGROUND);
     expect(decimalRange("OUTSIDE_DARKNESS")).toEqual(OUTSIDE_DARKNESS);
-    expect(rust("settings.rs").match(/pub const DEFAULT_SHOW_OUTSIDE: bool = (\w+);/)?.[1]).toBe(String(DEFAULT_IMAGE_SETTINGS.showOutsideDefault));
   });
 
   it("the bridge's image-setting commands exist in lib.rs, are registered, and use the argument names Rust expects", () => {
@@ -94,9 +95,9 @@ describe("TS/Rust shared constants", () => {
       set_crop_margin: "pixels: u32",
       set_library_strip_collapsed: "collapsed: bool",
       set_tool_column_collapsed: "collapsed: bool",
+      set_app_theme: "theme: String",
       set_dark_background: "color: String",
       set_outside_darkness: "percent: f64",
-      set_show_outside_default: "show: bool",
       set_text_auto_widen: "enabled: bool",
       set_text_max_height_ratio: "ratio: f64",
       set_text_min_width: "pixels: u32",

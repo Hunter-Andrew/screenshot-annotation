@@ -72,8 +72,6 @@ function isEdit(value: unknown, depth = 0): value is Edit {
       return value.crop === null || (isObject(value.crop) && ["x", "y", "width", "height"].every((k) => isNumber((value.crop as Record<string, unknown>)[k])));
     case "setBackground":
       return value.background === null || value.background === "white" || value.background === "dark" || value.background === "transparent";
-    case "setShowOutside":
-      return value.showOutside === null || typeof value.showOutside === "boolean";
     case "setGrowth":
       return (
         value.growth === null ||
@@ -85,6 +83,11 @@ function isEdit(value: unknown, depth = 0): value is Edit {
     default:
       return false;
   }
+}
+
+/** A step of the per-image "Show outside the canvas" checkbox (removed Nov 2026). */
+function isRetiredStep(value: unknown): boolean {
+  return isObject(value) && isObject(value.redo) && value.redo.kind === "setShowOutside";
 }
 
 function isStep(value: unknown): value is Step {
@@ -103,9 +106,14 @@ export function parseHistory(text: string): HistoryFile | null {
   const { hash, touchedAt, history } = data;
   if (!isString(hash) || !isNumber(touchedAt) || !isObject(history)) return null;
   const { undo, redo } = history;
-  if (!Array.isArray(undo) || !Array.isArray(redo) || !undo.every(isStep) || !redo.every(isStep)) return null;
+  if (!Array.isArray(undo) || !Array.isArray(redo)) return null;
+  // A step of the retired "Show outside the canvas" checkbox is skipped, not treated as damage.
+  const kept = (steps: unknown[]) => steps.filter((step) => !isRetiredStep(step));
+  const undoSteps = kept(undo);
+  const redoSteps = kept(redo);
+  if (!undoSteps.every(isStep) || !redoSteps.every(isStep)) return null;
   const images = readImages(data.images);
-  return { hash, touchedAt, history: { undo, redo }, ...(Object.keys(images).length > 0 ? { images } : {}) };
+  return { hash, touchedAt, history: { undo: undoSteps, redo: redoSteps }, ...(Object.keys(images).length > 0 ? { images } : {}) };
 }
 
 /** The stored pasted images; an entry that is not valid base64 text is dropped (its Undo then has nothing to restore). */

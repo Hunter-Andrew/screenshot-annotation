@@ -9,7 +9,7 @@ import { liveArea } from "./liveCanvas";
 
 // The area outside the visible area (M4 polish B) on the real Fabric canvas with the fake bridge: no border at
 // rest, the canvas margin measured around the area in Fit at several window sizes (and after a crop, and
-// scrollable after a zoom), the outside darkness, the per-image "Show outside the canvas", and the visible area
+// scrollable after a zoom), the outside darkness while cropping, the outside showing only while cropping, and the visible area
 // following the Annotations that grew it back in (Delete, Undo, an explicit Crop).
 
 interface Bridge {
@@ -17,7 +17,6 @@ interface Bridge {
   setCanvasMargin(value: number): Promise<void>;
   setCropMargin(value: number): Promise<void>;
   setOutsideDarkness(value: number): Promise<void>;
-  setShowOutsideDefault(value: boolean): Promise<void>;
   copiedImages: Uint8Array[];
 }
 type InPage = { __fakeBridge: Bridge };
@@ -62,12 +61,20 @@ async function cropMiddle(page: Page) {
   await expect.poll(() => areaWidth(page)).toBe(150);
 }
 
+/** Turn the Crop tool on if a crop drag returned to Select: the outside shows only while cropping. */
+async function ensureCropping(page: Page) {
+  const crop = page.getByRole("button", { name: /^Crop \(/ });
+  if ((await crop.getAttribute("aria-pressed")) !== "true") await page.keyboard.press("c");
+  await expect(crop).toHaveAttribute("aria-pressed", "true");
+}
+
 const rgb = (pixel: number[]) => pixel.slice(0, 3);
 const near = (actual: number[], expected: number[], tolerance = 2) => expected.forEach((v, k) => expect(Math.abs(actual[k]! - v)).toBeLessThanOrEqual(tolerance));
-const DIM = [6, 8, 12];
+// The dark theme's well (--outside), which the outside fades into while cropping. These tests run in dark mode.
+const DIM = [7, 9, 13];
 const dimmed = (own: number[], percent: number) => own.slice(0, 3).map((c, k) => c * (1 - percent / 100) + DIM[k]! * (percent / 100));
 
-test.use({ viewport: { width: 1000, height: 700 } });
+test.use({ viewport: { width: 1000, height: 700 }, colorScheme: "dark" });
 
 test.beforeEach(async ({ page }) => {
   await shapesReturnToSelect(page);
@@ -86,7 +93,7 @@ test.describe("no border", () => {
 
     // With the Crop tool's handles up too: just inside the edge the pixel is the Capture's own (not a white outline),
     // just outside it is the Capture dimmed. Sampled a quarter of the way along each edge, clear of the handles.
-    await page.keyboard.press("c");
+    await ensureCropping(page);
     const ownAt = (x: number, y: number) => pattern(100 + x, 50 + y);
     const inside = [
       { x: 37, y: 0, own: ownAt(37, 0) },
@@ -216,6 +223,7 @@ test.describe("the outside darkness", () => {
     await page.goto("/");
     await capture(page, 300, 200);
     await cropMiddle(page);
+    await ensureCropping(page);
     // Capture (80, 70) is at (-20, 20) from the area's corner.
     const read = async () => (await liveArea(page, { x: -20, y: 20, w: 1, h: 1 }))!.data;
 
@@ -234,7 +242,7 @@ test.describe("the outside darkness", () => {
   });
 });
 
-test.describe("Show outside the canvas", () => {
+test.describe("the outside shows only while cropping", () => {
   /** A red rectangle whose left side lies in the Capture's cropped-out part: Capture x 58..62 at y 60..110. */
   async function drawRectThenCrop(page: Page) {
     await page.getByRole("button", { name: "100%" }).click();
@@ -244,25 +252,23 @@ test.describe("Show outside the canvas", () => {
     await page.keyboard.press("c");
     await drag(page, { x: stage.x + 100, y: stage.y + 50 }, { x: stage.x + 250, y: stage.y + 150 });
     await expect.poll(() => areaWidth(page)).toBe(150);
-    await page.keyboard.press("c"); // the Image section shows with the Crop tool
   }
-  const toggle = (page: Page) => page.getByRole("checkbox", { name: "Show outside the canvas" });
 
-  test("on (the default) the outside shows dimmed, Annotations included; off it shows only the dark fill, and Undo brings it back", async ({ page }) => {
+  test("with the Crop tool on the outside shows dimmed, Annotations included; with it off only the flat fill shows", async ({ page }) => {
     await page.goto("/");
     await capture(page, 300, 200);
     await drawRectThenCrop(page);
-    await expect(toggle(page)).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /Show outside/ })).toHaveCount(0);
+    await ensureCropping(page);
 
     // The rectangle's left side is outside the area: Capture x 60, y 80 is at (-40, 30) from the area's corner.
     const rect = async () => (await liveArea(page, { x: -40, y: 30, w: 1, h: 1 }))!.data;
     const capturePixel = async () => (await liveArea(page, { x: -20, y: 20, w: 1, h: 1 }))!.data;
-    const onRect = await rect();
-    expect(onRect[3]).toBe(255);
-    near(onRect, dimmed([224, 36, 36], 95));
+    await expect.poll(async () => (await rect())[3]).toBe(255);
+    near(await rect(), dimmed([224, 36, 36], 95));
     expect((await capturePixel())[3]).toBe(255);
 
-    await toggle(page).uncheck();
+    await page.keyboard.press("Escape");
     await expect.poll(async () => (await rect())[3]).toBe(0);
     expect((await capturePixel())[3]).toBe(0);
     // The visible area is untouched, and Copy is the same either way (the outside never reaches an Export).
@@ -271,20 +277,15 @@ test.describe("Show outside the canvas", () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as InPage).__fakeBridge.copiedImages.length)).toBe(1);
     const copied = decodePixels(Uint8Array.from(await page.evaluate(() => Array.from((window as unknown as InPage).__fakeBridge.copiedImages.at(-1)!))));
     expect([copied.width, copied.height]).toEqual([150, 100]);
-
-    await page.keyboard.press("Control+z");
-    await expect(toggle(page)).toBeChecked();
-    await expect.poll(async () => (await rect())[3]).toBe(255);
   });
 
-  test("a new image takes the Settings default", async ({ page }) => {
+  test("the margin is one flat colour per theme: #07090d dark, #f4f3f0 light", async ({ page }) => {
     await page.goto("/");
-    await bridge(page, "setShowOutsideDefault", false);
     await capture(page, 300, 200);
-    await page.keyboard.press("c");
-    await expect(toggle(page)).not.toBeChecked();
-    await cropMiddle(page);
-    expect((await liveArea(page, { x: -20, y: 20, w: 1, h: 1 }))!.data[3]).toBe(0);
+    const well = () => page.locator(".well").evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await well()).toBe("rgb(7, 9, 13)");
+    await page.getByRole("button", { name: "Switch to light mode" }).click();
+    await expect.poll(well).toBe("rgb(244, 243, 240)");
   });
 });
 

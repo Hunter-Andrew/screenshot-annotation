@@ -581,6 +581,8 @@ export function createFakeBridge(
         handlers.delete(handler);
       };
     },
+    // No native clipboard in the browser: the editor reads it through the webview.
+    readClipboardImage: async () => undefined,
     copyImage: async (png) => {
       copiedImages.push(png);
     },
@@ -866,6 +868,9 @@ export function createFakeBridge(
       if (!inRange(CANVAS_MARGIN, pixels)) throw new Error(`${pixels} is not a canvas margin`);
       writeImageSettings({ ...readImageSettings(), canvasMargin: pixels });
     },
+    setAppTheme: async (appTheme) => {
+      writeImageSettings({ ...readImageSettings(), appTheme });
+    },
     setLibraryStripCollapsed: async (collapsed) => {
       writeImageSettings({ ...readImageSettings(), libraryStripCollapsed: collapsed });
     },
@@ -902,9 +907,6 @@ export function createFakeBridge(
     setBlankHeight: async (pixels) => {
       if (!inRange(BLANK_HEIGHT, pixels)) throw new Error(`${pixels} is not a blank canvas height`);
       writeImageSettings({ ...readImageSettings(), blankHeight: pixels });
-    },
-    setShowOutsideDefault: async (show) => {
-      writeImageSettings({ ...readImageSettings(), showOutsideDefault: show });
     },
     onImageSettings: async (handler) => {
       imageSettingsHandlers.add(handler);

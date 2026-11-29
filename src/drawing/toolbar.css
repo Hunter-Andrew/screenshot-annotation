@@ -1,5 +1,5 @@
 /* The Drawing mode toolbar (ticket 53): a small pill in its own transparent window. Colours come from theme.css
-   (the facelift green marks the active tool, the purple accent marks Use apps). */
+   (the active tool is a selection, like the editor's; the purple accent marks Use apps). */
 .drawing-toolbar {
   box-sizing: border-box;
   width: 100vw;
@@ -54,9 +54,9 @@
   cursor: default;
 }
 .drawing-toolbar button[aria-pressed="true"][data-kind="tool"] {
-  background: var(--accent2);
-  color: var(--accent2-fg);
-  border-color: var(--accent2-edge);
+  background: var(--select-fill);
+  color: var(--select-fg);
+  border-color: var(--select-edge);
 }
 .drawing-toolbar button[aria-pressed="true"][data-kind="useApps"] {
   background: var(--accent);
