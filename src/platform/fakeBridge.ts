@@ -881,6 +881,9 @@ export function createFakeBridge(
       if (!inRange(CROP_MARGIN, pixels)) throw new Error(`${pixels} is not a crop margin`);
       writeImageSettings({ ...readImageSettings(), cropMargin: pixels });
     },
+    setFitEnlarges: async (enabled) => {
+      writeImageSettings({ ...readImageSettings(), fitEnlarges: enabled });
+    },
     setDarkBackground: async (color) => {
       if (!isDarkBackground(color)) throw new Error(`${color} is not a dark background colour`);
       writeImageSettings({ ...readImageSettings(), darkBackground: color.toLowerCase() });

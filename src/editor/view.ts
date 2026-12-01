@@ -3,8 +3,10 @@
 // vertical scrolling: tall Captures, window resize and switching images must feel right).
 //
 // The rules the Well component builds on:
-//  - Fit (the default and what every newly shown image starts in) shows the whole image, scaled down
-//    to the well but never enlarged past 100%, so a tall Capture needs no scrolling at all.
+//  - Fit (the default and what every newly shown image starts in) shows the whole image as large as the
+//    well allows: a big Capture is scaled down, a small one is enlarged (up to the largest zoom), so a
+//    tall Capture needs no scrolling at all and a small one fills the window. With the "Enlarge small
+//    images to fit" setting off, a small one stays at 100% instead.
 //  - A zoom level is kept as chosen when the window is resized; the well then scrolls.
 //  - The image is centred when it is smaller than the well, and sits at the top-left (reachable by
 //    scrolling) when it is bigger, never clipped.
@@ -23,22 +25,37 @@ export const FIT: ViewMode = { kind: "fit" };
 export const WELL_PADDING = 16;
 
 const MIN_SCALE = 0.05;
-const ZOOM_LADDER = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.5, 2, 3, 4, 6, 8] as const;
+const MAX_SCALE = 8;
 
-/** The scale that shows the whole image in the well with `margin` px free on every side: shrinks to fit, never enlarges. */
-export function fitScale(image: Size, well: Size, margin: number = WELL_PADDING): number {
+/**
+ * The zoom levels the + and - buttons, Ctrl + wheel and the shortcuts step through: every 5% up to 200%,
+ * then every 10% up to 400% and every 25% up to 800%, so the fine steps are where they matter most.
+ */
+const ZOOM_LADDER: readonly number[] = (() => {
+  const percents: number[] = [];
+  for (let p = 5; p <= 200; p += 5) percents.push(p);
+  for (let p = 210; p <= 400; p += 10) percents.push(p);
+  for (let p = 425; p <= MAX_SCALE * 100; p += 25) percents.push(p);
+  return percents.map((p) => p / 100);
+})();
+
+/**
+ * The scale that shows the whole image in the well with `margin` px free on every side: shrinks to fit, and
+ * enlarges to fit too unless `enlarge` is false (then a smaller image stays at 100%).
+ */
+export function fitScale(image: Size, well: Size, margin: number = WELL_PADDING, enlarge = true): number {
   const availableWidth = well.width - 2 * margin;
   const availableHeight = well.height - 2 * margin;
   // The well has not been laid out yet (or is collapsed): show the image as it is.
   if (availableWidth <= 0 || availableHeight <= 0 || image.width <= 0 || image.height <= 0) return 1;
-  return Math.max(MIN_SCALE, Math.min(1, availableWidth / image.width, availableHeight / image.height));
+  return Math.max(MIN_SCALE, Math.min(enlarge ? MAX_SCALE : 1, availableWidth / image.width, availableHeight / image.height));
 }
 
-export function effectiveScale(mode: ViewMode, image: Size, well: Size, margin: number = WELL_PADDING): number {
-  return mode.kind === "fit" ? fitScale(image, well, margin) : mode.scale;
+export function effectiveScale(mode: ViewMode, image: Size, well: Size, margin: number = WELL_PADDING, enlarge = true): number {
+  return mode.kind === "fit" ? fitScale(image, well, margin, enlarge) : mode.scale;
 }
 
-/** The next zoom level up (1) or down (-1) from `scale`, which need not be on the ladder (e.g. a fitted 56.8%). */
+/** The next zoom level up (1) or down (-1) from `scale`, which need not be on the ladder (e.g. a fitted 56.8%), in 5% steps near 100%. */
 export function zoomStep(scale: number, direction: 1 | -1): number {
   const epsilon = 1e-9;
   if (direction === 1) return ZOOM_LADDER.find((z) => z > scale + epsilon) ?? ZOOM_LADDER[ZOOM_LADDER.length - 1]!;

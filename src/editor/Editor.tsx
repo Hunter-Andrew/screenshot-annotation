@@ -409,7 +409,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   // a view in Fit re-fits to it, gliding, when the tool is entered or left (a zoom the user chose stays as chosen).
   const cropping = tool === CROP_TOOL.id;
   const wellMargin = useEasedNumber(cropping ? imageSettings.cropMargin : imageSettings.canvasMargin, cropping);
-  const view = useWellView(area, current?.id ?? null, area ?? undefined, wellMargin);
+  const view = useWellView(area, current?.id ?? null, area ?? undefined, wellMargin, imageSettings.fitEnlarges);
   /** What fills the area outside the Capture: the image's own choice, else the Settings default. */
   const background: Background = image?.model.background ?? imageSettings.background;
   /** What lies outside the visible area (cropped-out parts, off-canvas Annotations) shows only while cropping, faded

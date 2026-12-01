@@ -1,4 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import { nativeSizeFit } from "./nativeSizeFit";
+
+nativeSizeFit(test);
 import { shapesReturnToSelect } from "./legacyStyles";
 import { decodePixels, hasChunk } from "../src/core/testing";
 
@@ -410,7 +413,7 @@ test.describe("fit and scroll", () => {
     const before = await centreRow();
 
     await page.getByRole("button", { name: "Zoom in" }).click();
-    await expect(page.getByLabel("Zoom level")).toHaveText("150%");
+    await expect(page.getByLabel("Zoom level")).toHaveText("105%"); // zoom steps 5% at a time
 
     expect(Math.abs((await centreRow()) - before)).toBeLessThan(3);
   });

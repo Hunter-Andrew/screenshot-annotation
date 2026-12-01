@@ -20,6 +20,8 @@ export interface ImageSettings {
   canvasMargin: number;
   /** The room kept around the canvas while the Crop tool is active, in pixels. */
   cropMargin: number;
+  /** Fit enlarges an image smaller than the editor to fill it (up to the largest zoom); off keeps it at 100%. */
+  fitEnlarges: boolean;
   /** The colour a Dark background is drawn in, `#rrggbb` (applied when drawing, never stored with an image). */
   darkBackground: string;
   /** While cropping, how far the parts outside the canvas fade into the editor's background, in percent (0 to 99.9, to a tenth). */
@@ -74,6 +76,7 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   checkerboard: "light",
   canvasMargin: CANVAS_MARGIN.default,
   cropMargin: CROP_MARGIN.default,
+  fitEnlarges: true,
   darkBackground: DEFAULT_DARK_BACKGROUND,
   outsideDarkness: OUTSIDE_DARKNESS.default,
   libraryStripCollapsed: false,
@@ -117,6 +120,7 @@ export function sanitizeImageSettings(raw: unknown): ImageSettings {
     checkerboard: isCheckerboard(value.checkerboard) ? value.checkerboard : DEFAULT_IMAGE_SETTINGS.checkerboard,
     canvasMargin: clampToRange(CANVAS_MARGIN, value.canvasMargin),
     cropMargin: clampToRange(CROP_MARGIN, value.cropMargin),
+    fitEnlarges: typeof value.fitEnlarges === "boolean" ? value.fitEnlarges : DEFAULT_IMAGE_SETTINGS.fitEnlarges,
     darkBackground: isDarkBackground(value.darkBackground) ? value.darkBackground.toLowerCase() : DEFAULT_DARK_BACKGROUND,
     outsideDarkness: clampToRange(OUTSIDE_DARKNESS, value.outsideDarkness),
     libraryStripCollapsed: value.libraryStripCollapsed === true,

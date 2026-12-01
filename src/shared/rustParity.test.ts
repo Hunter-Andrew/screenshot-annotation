@@ -93,6 +93,7 @@ describe("TS/Rust shared constants", () => {
     const expected: Record<string, string> = {
       set_canvas_margin: "pixels: u32",
       set_crop_margin: "pixels: u32",
+      set_fit_enlarges: "enabled: bool",
       set_library_strip_collapsed: "collapsed: bool",
       set_tool_column_collapsed: "collapsed: bool",
       set_app_theme: "theme: String",
