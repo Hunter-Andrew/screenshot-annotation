@@ -204,6 +204,22 @@ export function ImageSettingsSection({ bridge }: { bridge: PlatformBridge }) {
         value={settings?.canvasMargin}
         onCommit={(value) => save({ canvasMargin: value }, () => bridge.setCanvasMargin(value), "setCanvasMargin")}
       />
+      <p>
+        <label>
+          <input
+            type="checkbox"
+            checked={settings?.fitEnlarges ?? true}
+            disabled={settings === null}
+            onChange={(event) => {
+              const enabled = event.target.checked;
+              save({ fitEnlarges: enabled }, () => bridge.setFitEnlarges(enabled), "setFitEnlarges");
+            }}
+          />{" "}
+          Enlarge small images to fit
+        </label>
+        <br />
+        <small>Fit zooms an image smaller than the editor in until it fills the space. Turn off to show small images at 100%, pixel for pixel.</small>
+      </p>
       <NumberSetting
         label="Canvas margin during crop (px)"
         hint="Room kept around the canvas while the Crop tool is on, so the handles can be dragged outwards."

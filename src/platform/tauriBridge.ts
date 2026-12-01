@@ -213,6 +213,7 @@ export function createTauriBridge(): PlatformBridge {
     setLibraryStripCollapsed: (collapsed) => invoke<void>("set_library_strip_collapsed", { collapsed }),
     setToolColumnCollapsed: (collapsed) => invoke<void>("set_tool_column_collapsed", { collapsed }),
     setCropMargin: (pixels) => invoke<void>("set_crop_margin", { pixels }),
+    setFitEnlarges: (enabled) => invoke<void>("set_fit_enlarges", { enabled }),
     setDarkBackground: (color) => invoke<void>("set_dark_background", { color }),
     setOutsideDarkness: (percent) => invoke<void>("set_outside_darkness", { percent }),
     setTextAutoWiden: (enabled) => invoke<void>("set_text_auto_widen", { enabled }),

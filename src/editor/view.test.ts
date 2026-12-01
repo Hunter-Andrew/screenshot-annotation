@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { FIT, effectiveScale, fitScale, marginPx, scrollAfterZoom, visibleCaptureArea, zoomStep } from "./view";
 
 // The well is the area around the canvas; with no margin setting given it keeps 16 px on every side.
-describe("fitScale: whole image visible, never enlarged", () => {
+describe("fitScale: whole image visible, as large as the well allows", () => {
   it("fits a tall Capture by height, so there is nothing to scroll", () => {
     // 100 x 1000 in an 800 x 600 well: (600 - 2 * 16) / 1000
     expect(fitScale({ width: 100, height: 1000 }, { width: 800, height: 600 })).toBeCloseTo(0.568);
@@ -14,13 +14,25 @@ describe("fitScale: whole image visible, never enlarged", () => {
     expect(fitScale({ width: 2000, height: 500 }, { width: 800, height: 600 })).toBeCloseTo(0.384);
   });
 
-  it("shows a small Capture at 100%, not stretched", () => {
-    expect(fitScale({ width: 64, height: 48 }, { width: 800, height: 600 })).toBe(1);
+  it("enlarges a small Capture to fill the well", () => {
+    // 640 x 480 in an 800 x 600 well: (800 - 32) / 640 wide, (600 - 32) / 480 high
+    expect(fitScale({ width: 640, height: 480 }, { width: 800, height: 600 })).toBeCloseTo(568 / 480);
   });
 
-  it("in a large (maximized-window) well a Capture that fits is shown at 100%, a bigger one is fitted", () => {
+  it("keeps a small Capture at 100% when enlarging is turned off, and still shrinks a big one", () => {
+    expect(fitScale({ width: 640, height: 480 }, { width: 800, height: 600 }, 16, false)).toBe(1);
+    expect(fitScale({ width: 2000, height: 500 }, { width: 800, height: 600 }, 16, false)).toBeCloseTo(0.384);
+    expect(effectiveScale(FIT, { width: 64, height: 48 }, { width: 800, height: 600 }, 16, false)).toBe(1);
+  });
+
+  it("never enlarges past the largest zoom (800%)", () => {
+    expect(fitScale({ width: 16, height: 16 }, { width: 800, height: 600 })).toBe(8);
+  });
+
+  it("in a large (maximized-window) well a smaller Capture is enlarged, a bigger one is shrunk", () => {
     const well = { width: 2200, height: 1300 };
-    expect(fitScale({ width: 1920, height: 1080 }, well)).toBe(1);
+    // 1920 x 1080: (2200 - 32) / 1920
+    expect(fitScale({ width: 1920, height: 1080 }, well)).toBeCloseTo(2168 / 1920);
     // 3840 x 2160 in 2200 x 1300: (2200 - 32) / 3840
     expect(fitScale({ width: 3840, height: 2160 }, well)).toBeCloseTo(0.5646);
   });
@@ -55,16 +67,24 @@ describe("effectiveScale", () => {
 });
 
 describe("zoomStep", () => {
-  it("steps along a ladder from wherever the view is, e.g. a fitted 56.8%", () => {
-    expect(zoomStep(0.568, 1)).toBe(0.67);
-    expect(zoomStep(0.568, -1)).toBe(0.5);
-    expect(zoomStep(1, 1)).toBe(1.5);
-    expect(zoomStep(1, -1)).toBe(0.75);
+  it("steps 5% at a time from wherever the view is, e.g. a fitted 56.8%", () => {
+    expect(zoomStep(0.568, 1)).toBe(0.6);
+    expect(zoomStep(0.568, -1)).toBe(0.55);
+    expect(zoomStep(1, 1)).toBe(1.05);
+    expect(zoomStep(1, -1)).toBe(0.95);
+    expect(zoomStep(0.82, 1)).toBe(0.85);
+    expect(zoomStep(1.15, -1)).toBe(1.1);
+  });
+
+  it("takes bigger steps at high zoom", () => {
+    expect(zoomStep(2, 1)).toBe(2.1);
+    expect(zoomStep(4, 1)).toBe(4.25);
+    expect(zoomStep(4.25, -1)).toBe(4);
   });
 
   it("stops at the ends of the ladder", () => {
     expect(zoomStep(8, 1)).toBe(8);
-    expect(zoomStep(0.1, -1)).toBe(0.1);
+    expect(zoomStep(0.05, -1)).toBe(0.05);
   });
 });
 
@@ -174,7 +194,7 @@ describe("the visible area is what Fit fits", () => {
   it("an expanded area is fitted like any image: it fills the same space", () => {
     const well = { width: 800, height: 600 };
     expect(fitScale({ width: 1600, height: 400 }, well)).toBeCloseTo(0.48);
-    expect(fitScale({ width: 700, height: 200 }, well)).toBe(1);
+    expect(fitScale({ width: 700, height: 200 }, well)).toBeCloseTo(768 / 700);
   });
 });
 
@@ -182,7 +202,7 @@ describe("fitScale with the canvas margin setting", () => {
   it("leaves the margin free on every side of the area", () => {
     // 2000 x 1000 in a 1000 x 700 well with 48 px: (1000 - 96) / 2000 wide, (700 - 96) / 1000 high
     expect(fitScale({ width: 2000, height: 1000 }, { width: 1000, height: 700 }, 48)).toBeCloseTo(0.452);
-    expect(fitScale({ width: 400, height: 300 }, { width: 1000, height: 700 }, 48)).toBe(1);
+    expect(fitScale({ width: 400, height: 300 }, { width: 1000, height: 700 }, 48)).toBeCloseTo(604 / 300);
     // exactly fits at 100%: 400 + 96 wide
     expect(fitScale({ width: 400, height: 300 }, { width: 496, height: 396 }, 48)).toBe(1);
     expect(fitScale({ width: 400, height: 300 }, { width: 480, height: 396 }, 48)).toBeCloseTo(384 / 400);

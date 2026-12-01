@@ -1,4 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import { nativeSizeFit } from "./nativeSizeFit";
+
+nativeSizeFit(test);
 import { shapesReturnToSelect } from "./legacyStyles";
 import { legacyMargins } from "./sameCropMargin";
 

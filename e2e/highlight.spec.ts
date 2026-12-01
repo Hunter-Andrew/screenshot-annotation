@@ -1,4 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import { nativeSizeFit } from "./nativeSizeFit";
+
+nativeSizeFit(test);
 import { decodePixels } from "../src/core/testing";
 
 // The Highlighter in real Chromium with the real Fabric canvas and the fake bridge.
@@ -110,8 +113,8 @@ test.describe("the Highlighter", () => {
     expect(await ringPixels(150, 100, 10)).toBeGreaterThan(0); // the default stroke is 20 px wide: radius 10
     expect(await ringPixels(150, 100, 25)).toBe(0);
 
-    // Zoomed in, the ring is that much further from the pointer on the screen.
-    await page.keyboard.press("Control+=");
+    // Zoomed in (ten 5% steps: 150%), the ring is that much further from the pointer on the screen.
+    for (let i = 0; i < 10; i++) await page.keyboard.press("Control+=");
     await settle();
     const zoomed = (await page.locator(".stage").boundingBox())!;
     const scale = zoomed.width / 300;

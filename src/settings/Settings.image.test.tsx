@@ -151,6 +151,17 @@ describe("Settings > Image", () => {
     expect(bridge.imageSettings.outsideDarkness).toBe(40.3);
   });
 
+  it("stores whether Fit enlarges small images (on by default)", async () => {
+    const bridge = createFakeBridge();
+    render(<Settings bridge={bridge} />);
+    const toggle = await screen.findByLabelText("Enlarge small images to fit");
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    expect(bridge.imageSettings.fitEnlarges).toBe(false);
+    expect(toggle).not.toBeChecked();
+  });
+
   it("stores whether narrow text boxes widen, and how tall they may get first (2 times their width by default, in tenths)", async () => {
     const bridge = createFakeBridge();
     render(<Settings bridge={bridge} />);

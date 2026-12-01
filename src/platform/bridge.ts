@@ -325,6 +325,8 @@ export interface PlatformBridge {
   setCanvasMargin(pixels: number): Promise<void>;
   /** Store the canvas margin used while the Crop tool is active, in pixels (0 to 400). A value outside the range is refused. */
   setCropMargin(pixels: number): Promise<void>;
+  /** Store whether Fit enlarges an image smaller than the editor (see `fitEnlarges`). */
+  setFitEnlarges(enabled: boolean): Promise<void>;
   /** Store the colour of the Dark image background (`#rrggbb`). Anything else is refused. */
   setDarkBackground(color: string): Promise<void>;
   /** Store how far the outside of the canvas fades while cropping, in percent (0 to 99.9, to a tenth). A value outside the range, or with more decimals, is refused. */

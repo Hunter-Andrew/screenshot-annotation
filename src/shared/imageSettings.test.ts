@@ -8,6 +8,7 @@ describe("sanitizeImageSettings", () => {
       checkerboard: "light",
       canvasMargin: 16,
       cropMargin: 150,
+      fitEnlarges: true,
       darkBackground: "#191919",
       outsideDarkness: 95,
       libraryStripCollapsed: false,
@@ -24,7 +25,7 @@ describe("sanitizeImageSettings", () => {
 
   it("keeps valid values, clamps numbers into their range, and defaults anything that is not a whole number", () => {
     const value = sanitizeImageSettings({ background: "white", checkerboard: "dark", canvasMargin: 3, outsideDarkness: "x", showOutsideDefault: false });
-    expect(value).toEqual({ background: "white", checkerboard: "dark", canvasMargin: 3, cropMargin: 150, darkBackground: "#191919", outsideDarkness: 95, libraryStripCollapsed: false, toolColumnCollapsed: false, appTheme: "system", textAutoWiden: true, textMaxHeightRatio: 2, textMinWidth: 240, blankWidth: 1920, blankHeight: 1080 });
+    expect(value).toEqual({ background: "white", checkerboard: "dark", canvasMargin: 3, cropMargin: 150, fitEnlarges: true, darkBackground: "#191919", outsideDarkness: 95, libraryStripCollapsed: false, toolColumnCollapsed: false, appTheme: "system", textAutoWiden: true, textMaxHeightRatio: 2, textMinWidth: 240, blankWidth: 1920, blankHeight: 1080 });
     expect(sanitizeImageSettings({ canvasMargin: 1.5, outsideDarkness: 100 })).toMatchObject({ canvasMargin: 16, outsideDarkness: 99.9 });
     expect(sanitizeImageSettings({ appTheme: "light" }).appTheme).toBe("light");
     expect(sanitizeImageSettings({ appTheme: "pink" }).appTheme).toBe("system");
@@ -61,6 +62,9 @@ describe("sanitizeImageSettings", () => {
 describe("the text box widening settings", () => {
   it("widening is on by default, and only a boolean turns it off", () => {
     expect(sanitizeImageSettings({}).textAutoWiden).toBe(true);
+    expect(sanitizeImageSettings({}).fitEnlarges).toBe(true);
+    expect(sanitizeImageSettings({ fitEnlarges: false }).fitEnlarges).toBe(false);
+    expect(sanitizeImageSettings({ fitEnlarges: "no" }).fitEnlarges).toBe(true);
     expect(sanitizeImageSettings({ textAutoWiden: false }).textAutoWiden).toBe(false);
     expect(sanitizeImageSettings({ textAutoWiden: "no" }).textAutoWiden).toBe(true);
   });

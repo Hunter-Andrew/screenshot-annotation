@@ -1,4 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import { nativeSizeFit } from "./nativeSizeFit";
+
+nativeSizeFit(test);
 import { shapesReturnToSelect } from "./legacyStyles";
 import { legacyMargins } from "./sameCropMargin";
 
@@ -173,8 +176,9 @@ test.describe("a drag follows the pointer past the canvas and the window", () =>
   test("after a manual zoom a drag far up and left still reaches as far as the pointer (the view keeps what was on screen)", async ({ page }) => {
     await page.goto("/");
     await capture(page, 300, 200);
-    await page.getByRole("button", { name: "Zoom in" }).click();
-    await page.getByRole("button", { name: "Zoom in" }).click();
+    // Twenty 5% steps: 200%.
+    for (let i = 0; i < 20; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(page.getByLabel("Zoom level")).toHaveText("200%");
     const stage = (await page.locator(".stage").boundingBox())!;
     const scale = stage.width / 300;
     expect(scale).toBeGreaterThan(1.4);

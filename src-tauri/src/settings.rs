@@ -49,6 +49,8 @@
 //!   ignored and dropped on the next save: the editor shows the outside only while cropping.)
 //!   A number outside its range is brought into the range; anything that is not a number is the default.
 //!   (A whole-number setting also takes a fraction as the default.)
+//! - `fitEnlarges` (true by default): whether Fit enlarges an image smaller than the editor to fill it (up to the
+//!   largest zoom); off shows such an image at 100%.
 //! - `textAutoWiden` (true by default): whether a Text box or Callout widens itself while it is typed in, when its
 //!   lines would be taller than `textMaxHeightRatio` times its width.
 //! - `textMaxHeightRatio` (0.5 to 20, to a tenth, default 2): that ratio; a number outside the range is brought into it.
@@ -158,6 +160,9 @@ pub struct Settings {
     /// The app's own colours: one of `APP_THEMES` ("system" follows Windows).
     #[serde(deserialize_with = "app_theme_or_default")]
     pub app_theme: String,
+    /// Whether Fit enlarges an image smaller than the editor to fill it.
+    #[serde(deserialize_with = "bool_or_true")]
+    pub fit_enlarges: bool,
     /// Whether a Text box or Callout widens itself when its lines are too tall for its width.
     #[serde(deserialize_with = "bool_or_true")]
     pub text_auto_widen: bool,
@@ -255,6 +260,7 @@ pub struct ImageSettings {
     pub checkerboard: String,
     pub canvas_margin: u32,
     pub crop_margin: u32,
+    pub fit_enlarges: bool,
     pub dark_background: String,
     pub outside_darkness: f64,
     pub library_strip_collapsed: bool,
@@ -440,6 +446,7 @@ impl Settings {
             checkerboard: self.transparency_checkerboard.clone(),
             canvas_margin: self.canvas_margin,
             crop_margin: self.crop_margin,
+            fit_enlarges: self.fit_enlarges,
             dark_background: self.dark_background.clone(),
             outside_darkness: self.outside_darkness,
             library_strip_collapsed: self.library_strip_collapsed,
@@ -477,6 +484,7 @@ impl Default for Settings {
             transparency_checkerboard: DEFAULT_CHECKERBOARD.into(),
             canvas_margin: CANVAS_MARGIN.default,
             crop_margin: CROP_MARGIN.default,
+            fit_enlarges: true,
             dark_background: DEFAULT_DARK_BACKGROUND.into(),
             outside_darkness: OUTSIDE_DARKNESS.default,
             library_strip_collapsed: false,
@@ -680,6 +688,12 @@ pub fn set_drawing_highlighter_opacity(dir: &Path, settings: &mut Settings, perc
         return Err(out_of_range("Drawing mode Highlighter opacity", percent, DRAWING_HIGHLIGHTER_OPACITY));
     }
     settings.drawing_highlighter_opacity = percent;
+    save(dir, settings)
+}
+
+/// Sets whether Fit enlarges an image smaller than the editor.
+pub fn set_fit_enlarges(dir: &Path, settings: &mut Settings, enabled: bool) -> io::Result<()> {
+    settings.fit_enlarges = enabled;
     save(dir, settings)
 }
 
@@ -1182,6 +1196,19 @@ mod tests {
     }
 
     #[test]
+    fn fit_enlarges_small_images_by_default_and_can_be_turned_off() {
+        let dir = temp_dir("fit-enlarges");
+        let mut s = load(&dir);
+        assert!(s.fit_enlarges);
+        set_fit_enlarges(&dir, &mut s, false).unwrap();
+        assert!(!load(&dir).fit_enlarges);
+        assert_eq!(serde_json::to_value(load(&dir).image_settings()).unwrap()["fitEnlarges"], false);
+        fs::write(dir.join(FILE_NAME), br#"{"fitEnlarges":"no"}"#).unwrap();
+        assert!(load(&dir).fit_enlarges);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn the_text_box_minimum_width_is_240_by_default_and_takes_0_to_2000() {
         let dir = temp_dir("text-box-min-width");
         let mut s = Settings::default();
@@ -1210,6 +1237,7 @@ mod tests {
                 checkerboard: "light".into(),
                 canvas_margin: 16,
                 crop_margin: 150,
+                fit_enlarges: true,
                 dark_background: "#191919".into(),
                 outside_darkness: 95.0,
                 library_strip_collapsed: false,

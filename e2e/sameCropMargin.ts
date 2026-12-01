@@ -11,7 +11,8 @@ export function legacyMargins(test: TestType<any, any>) {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       try {
-        localStorage.setItem("fake.imageSettings", JSON.stringify({ canvasMargin: 48, cropMargin: 48 }));
+        const stored = JSON.parse(localStorage.getItem("fake.imageSettings") ?? "{}");
+        localStorage.setItem("fake.imageSettings", JSON.stringify({ ...stored, canvasMargin: 48, cropMargin: 48 }));
       } catch {
         // storage unavailable: the spec runs with the defaults
       }

@@ -592,6 +592,20 @@ fn set_library_strip_collapsed(app: AppHandle, state: tauri::State<'_, AppSettin
     saved.or_else(|e| if e.kind() == std::io::ErrorKind::InvalidInput { Err(e.to_string()) } else { Ok(()) })
 }
 
+/// Stores whether Fit enlarges an image smaller than the editor; same rules as `set_image_background`.
+#[tauri::command]
+fn set_fit_enlarges(app: AppHandle, state: tauri::State<'_, AppSettings>, enabled: bool) -> Result<(), String> {
+    let mut data = state.data.lock().unwrap();
+    let saved = settings::set_fit_enlarges(&state.dir, &mut data, enabled);
+    if let Err(e) = &saved {
+        diag::log(&format!("fit enlarges set to {enabled}; could not save settings.json (kept in memory): {e}"));
+    }
+    let now = data.image_settings();
+    drop(data);
+    let _ = app.emit(IMAGE_SETTINGS_EVENT, now);
+    saved.or_else(|e| if e.kind() == std::io::ErrorKind::InvalidInput { Err(e.to_string()) } else { Ok(()) })
+}
+
 /// Stores whether narrow Text boxes widen themselves; same rules as `set_image_background`.
 #[tauri::command]
 fn set_text_auto_widen(app: AppHandle, state: tauri::State<'_, AppSettings>, enabled: bool) -> Result<(), String> {
@@ -1561,6 +1575,7 @@ pub fn run() {
             set_app_theme,
             set_canvas_margin,
             set_crop_margin,
+            set_fit_enlarges,
             set_library_strip_collapsed,
             set_tool_column_collapsed,
             set_dark_background,

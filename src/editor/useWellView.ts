@@ -25,19 +25,20 @@ function scrollWellTo(el: HTMLElement | null, left: number, top: number) {
 
 /**
  * `image` is the size of the visible area (what Fit fits); `origin` is its top-left corner in Capture pixels.
- * `canvasMargin` is the Canvas margin setting (px). `resetKey`: changes when a different image is shown.
+ * `canvasMargin` is the Canvas margin setting (px); `fitEnlarges` lets Fit zoom a small image in. `resetKey`: changes when a different image is shown.
  */
 export function useWellView(
   image: Size | null,
   resetKey: unknown,
   origin: { x: number; y: number } = { x: 0, y: 0 },
   canvasMargin: number = WELL_PADDING,
+  fitEnlarges = true,
 ): WellView {
   const wellRef = useRef<HTMLElement | null>(null);
   const [well, setWell] = useState<Size>({ width: 0, height: 0 });
   const [mode, setMode] = useState<ViewMode>(FIT);
   const pendingScroll = useRef<{ left: number; top: number } | null>(null);
-  const scale = image ? effectiveScale(mode, image, well, canvasMargin) : 1;
+  const scale = image ? effectiveScale(mode, image, well, canvasMargin, fitEnlarges) : 1;
   const margin = image ? marginPx(image, scale, well, mode, canvasMargin) : { x: 0, y: 0 };
   // Where the content sat before the last change of area, to keep what is on screen where it is after a manual zoom.
   const placed = useRef<{ origin: { x: number; y: number }; margin: { x: number; y: number }; scale: number } | null>(null);
