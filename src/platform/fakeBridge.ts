@@ -1,4 +1,5 @@
 import { encodeRgbaPng, readSize } from "../core/png";
+import { changedAtOf } from "../core/annotatedImage";
 import { cleanSavedColors, DEFAULT_SAVED_COLORS } from "../shared/savedColors";
 import { BLANK_HEIGHT, BLANK_WIDTH, CANVAS_MARGIN, CROP_MARGIN, DEFAULT_IMAGE_SETTINGS, type ImageSettings, inRange, isDarkBackground, OUTSIDE_DARKNESS, sanitizeImageSettings, TEXT_MIN_WIDTH, TEXT_MAX_HEIGHT_RATIO } from "../shared/imageSettings";
 import { DEFAULT_TOOL, type DrawingTool } from "../drawing/drawingState";
@@ -619,6 +620,7 @@ export function createFakeBridge(
           path: f.path,
           modifiedMs: writtenAt.get(f.path) ?? 0,
           createdMs: null,
+          changedMs: changedAtOf(f.bytes),
           bytes: f.bytes.length,
           width: size.width,
           height: size.height,

@@ -146,7 +146,20 @@ describe("Library Strip (ticket 14)", () => {
     expect(await shownPixels(bridge)).toEqual(B);
   });
 
-  it("editing an older image does not move it in the strip", async () => {
+  it("opening an older image does not move it in the strip", async () => {
+    const bridge = createFakeBridge();
+    await openEditor(bridge);
+    await capture(bridge, A, T1);
+    await capture(bridge, B, T2);
+    await userEvent.click(open(WHEN1));
+    await waitFor(() => expect(open(WHEN1)).toHaveAttribute("aria-current", "true"));
+    await autosave();
+    await settle();
+
+    expect(stripPaths()).toEqual([`Open image from ${WHEN2}`, `Open image from ${WHEN1}`]);
+  });
+
+  it("editing an older image moves it to the front after auto-save, and Undo puts it back", async () => {
     const bridge = createFakeBridge();
     const kit = await openEditor(bridge);
     await capture(bridge, A, T1);
@@ -155,10 +168,11 @@ describe("Library Strip (ticket 14)", () => {
     await waitFor(() => expect(open(WHEN1)).toHaveAttribute("aria-current", "true"));
     await draw(kit, arrow("x"));
     await autosave();
-    await waitFor(() => expect(bridge.libraryUpdates.some((u) => u.path.includes("134501"))).toBe(true));
-    await settle();
+    await waitFor(() => expect(stripPaths()).toEqual([`Open image from ${WHEN1}`, `Open image from ${WHEN2}`]));
 
-    expect(stripPaths()).toEqual([`Open image from ${WHEN2}`, `Open image from ${WHEN1}`]);
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await autosave();
+    await waitFor(() => expect(stripPaths()).toEqual([`Open image from ${WHEN2}`, `Open image from ${WHEN1}`]));
   });
 });
 

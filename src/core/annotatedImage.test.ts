@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type AnnotatedImage,
   createBlank,
+  changedAtOf,
   createFromCapture,
   decodeLibraryPng,
   duplicateOf,
@@ -13,7 +14,7 @@ import {
 } from "./annotatedImage";
 import { type ArrowAnnotation, emptyModel } from "./annotation";
 import { applyEdit } from "./editSession";
-import { encodeRgbaPng, insertChunk, readSize } from "./png";
+import { encodeRgbaPng, insertChunk, readChunks, readSize } from "./png";
 import { decodePixels, hasChunk } from "./testing";
 
 // 2x2: red, green / blue, translucent grey
@@ -189,5 +190,37 @@ describe("duplicateOf and originalOf", () => {
     expect(original.model).toEqual({ ...emptyModel(), background: "dark" });
     const blank = await createBlank({ width: 2, height: 2, background: "white" });
     expect(() => originalOf(blank)).toThrow();
+  });
+});
+
+describe("the change time (snCT)", () => {
+  const render: FinishedRenderer = async () => finishedPng();
+  const changed = (at: number): AnnotatedImage => {
+    const image = annotated();
+    return { ...image, model: { ...image.model, changedAt: at } };
+  };
+
+  it("is written right after IHDR, read back, and kept in the model", async () => {
+    const at = Date.UTC(2026, 11, 3, 9, 30, 0);
+    const png = await encodeLibraryPng(changed(at), render);
+    expect(readChunks(png).map((c) => c.type).slice(0, 2)).toEqual(["IHDR", "snCT"]);
+    expect(changedAtOf(png)).toBe(at);
+    expect(decodeLibraryPng(png).model.changedAt).toBe(at);
+  });
+
+  it("is absent from an image that never changed, and from a plain PNG", async () => {
+    const png = await encodeLibraryPng(annotated(), render);
+    expect(hasChunk(png, "snCT")).toBe(false);
+    expect(changedAtOf(png)).toBeNull();
+    expect(changedAtOf(capturePng())).toBeNull();
+  });
+
+  it("never reaches an Export", async () => {
+    const out = await exportPng(changed(5), render);
+    expect(hasChunk(out, "snCT")).toBe(false);
+  });
+
+  it("is not copied by Duplicate: the copy is a new entry", () => {
+    expect(duplicateOf(changed(5)).model.changedAt).toBeUndefined();
   });
 });

@@ -13,12 +13,17 @@ import {
 import { tailOffToTextBox } from "./annotations/callout";
 import { tidyRuns } from "./annotations/runs";
 import { contentHash } from "./hash";
-import { addChunk, encodeRgbaPngCompressed, findChunk, findChunks, insertChunk, isPng, removeChunks } from "./png";
+import { addChunk, encodeRgbaPngCompressed, findChunk, findChunks, insertChunk, insertChunkAfterHeader, isPng, removeChunks } from "./png";
 
 /** Private, ancillary, unsafe-to-copy PNG chunk that only this app reads. */
 export const EMBED_CHUNK = "snAP";
 /** One per distinct pasted image (ticket 38): the id of the picture, then its PNG bytes. Same rules as `snAP`. */
 export const IMAGE_CHUNK = "snIM";
+/**
+ * The model's `changedAt` as a u64 (big-endian ms since the epoch), right after IHDR, so the Library list (Rust) reads it
+ * from the file's first bytes without parsing `snAP`. A copy for ordering only: the model stays the source of truth.
+ */
+export const CHANGED_CHUNK = "snCT";
 
 export interface AnnotatedImage {
   /** The original Capture as a PNG, never altered. */
@@ -58,7 +63,7 @@ export function formatVersionFor(model: AnnotationModel): number {
 
 /** `png` as a plain PNG: neither the editable data (`snAP`) nor any pasted image (`snIM`) is left in it. */
 export function stripEmbedded(png: Uint8Array): Uint8Array {
-  return removeChunks(removeChunks(png, EMBED_CHUNK), IMAGE_CHUNK);
+  return removeChunks(removeChunks(removeChunks(png, EMBED_CHUNK), IMAGE_CHUNK), CHANGED_CHUNK);
 }
 
 export function createFromCapture(capturePng: Uint8Array): AnnotatedImage {
@@ -146,12 +151,27 @@ function unpackEmbedded(data: Uint8Array): AnnotatedImage {
 /** A Library PNG: visible pixels are the finished image; the editable data rides in a chunk. */
 export async function encodeLibraryPng(image: AnnotatedImage, render?: FinishedRenderer): Promise<Uint8Array> {
   let png = insertChunk(await renderFinished(image, render), EMBED_CHUNK, packEmbedded(image));
+  const { changedAt } = image.model;
+  if (changedAt !== undefined) png = insertChunkAfterHeader(png, CHANGED_CHUNK, packChangedAt(changedAt));
   // Only the pictures an Annotation still uses; the rest are dropped on this save.
   for (const id of usedImageIds(image.model)) {
     const bytes = image.images?.[id];
     if (bytes) png = addChunk(png, IMAGE_CHUNK, packImage(id, bytes));
   }
   return png;
+}
+
+function packChangedAt(ms: number): Uint8Array {
+  const out = new Uint8Array(8);
+  new DataView(out.buffer).setBigUint64(0, BigInt(Math.max(0, Math.round(ms))));
+  return out;
+}
+
+/** When a Library PNG's Annotations last changed (its `snCT` chunk), or null when it does not say. */
+export function changedAtOf(png: Uint8Array): number | null {
+  const data = isPng(png) ? findChunk(png, CHANGED_CHUNK) : undefined;
+  if (!data || data.length !== 8) return null;
+  return Number(new DataView(data.buffer, data.byteOffset, 8).getBigUint64(0));
 }
 
 /** Read a Library PNG, or any plain PNG (which becomes an Annotated Image with no Annotations). */
@@ -169,11 +189,21 @@ export function decodeLibraryPng(bytes: Uint8Array, supportedVersion = SUPPORTED
  * new Library entry with a history of its own. Nothing is shared with `image`, so editing one never touches the other.
  */
 export function duplicateOf(image: AnnotatedImage): AnnotatedImage {
+  // A new entry is new: without the source's change time it sorts by its own (the time it was made).
+  const { changedAt: _old, ...model } = image.model;
   return {
     capture: image.capture.slice(),
-    model: structuredClone(image.model),
+    model: structuredClone(model),
     ...(image.images ? { images: Object.fromEntries(usedImageIds(image.model).flatMap((id) => (image.images![id] ? [[id, image.images![id]!.slice()]] : []))) } : {}),
   };
+}
+
+/**
+ * A new entry (Duplicate, Duplicate Original Image) stamped as changed at `at`, the moment it was made: its file name
+ * holds that time only to the second, which could sort it behind an image edited in the same second.
+ */
+export function madeAt(image: AnnotatedImage, at: number): AnnotatedImage {
+  return { ...image, model: { ...image.model, changedAt: at } };
 }
 
 /**

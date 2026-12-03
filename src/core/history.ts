@@ -22,6 +22,12 @@ export interface Step {
   redo: Edit;
   /** When it was applied (ms since the epoch, from the session's clock). */
   at: number;
+  /**
+   * The image's `changedAt` before this step (null: it had none), which Undo puts back. Only steps made since the
+   * image was opened carry it: the session drops it from a history restored from an earlier run, so undoing an older
+   * step counts as a change now.
+   */
+  before?: number | null;
 }
 
 export interface HistoryState {
@@ -121,7 +127,7 @@ export function record(history: HistoryState, step: Step, coalesce = true): Hist
     step.at - top.at <= COALESCE_MS
   ) {
     // Keep the oldest "before" and the newest "after".
-    undo = [...history.undo.slice(0, -1), { undo: top.undo, redo: step.redo, at: step.at }];
+    undo = [...history.undo.slice(0, -1), withBefore({ undo: top.undo, redo: step.redo, at: step.at }, top)];
   } else {
     undo = [...history.undo, step];
   }
@@ -142,7 +148,12 @@ function joinEdits(a: Edit, b: Edit): Edit {
 
 /** `top` and the newer `step` as one step: redo does both in order, undo takes back `step` first, then `top`. */
 export function mergeSteps(top: Step, step: Step): Step {
-  return { undo: joinEdits(step.undo, top.undo), redo: joinEdits(top.redo, step.redo), at: step.at };
+  return withBefore({ undo: joinEdits(step.undo, top.undo), redo: joinEdits(top.redo, step.redo), at: step.at }, top);
+}
+
+/** `step` carrying the `before` of `oldest` (a merged step undoes back to before its oldest part). */
+function withBefore(step: Step, oldest: Step): Step {
+  return oldest.before === undefined ? step : { ...step, before: oldest.before };
 }
 
 /** The history without its Saved color steps: what is written to the history file (they last for the run only). */

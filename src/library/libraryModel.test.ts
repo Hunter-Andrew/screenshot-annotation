@@ -6,13 +6,14 @@ const item = (path: string, over: Partial<LibraryItem> = {}): LibraryItem => ({
   path,
   modifiedMs: 1,
   createdMs: null,
+  changedMs: null,
   bytes: 10,
   width: 4,
   height: 3,
   ...over,
 });
 
-const image = (at: Date, path = `${at.getTime()}.png`): LibraryImage => ({ path, capturedAt: at, width: 1, height: 1, modifiedMs: 1, bytes: 1 });
+const image = (at: Date, path = `${at.getTime()}.png`): LibraryImage => ({ path, capturedAt: at, changedAt: at, width: 1, height: 1, modifiedMs: 1, bytes: 1 });
 
 describe("toLibraryImages", () => {
   it("puts the newest capture first, by the time in the file name", () => {
@@ -28,12 +29,29 @@ describe("toLibraryImages", () => {
     ]);
   });
 
-  it("does not move an image to the front when it is edited (its write time changes, its capture time does not)", () => {
+  it("does not move an image to the front only because its file was written (the change time decides)", () => {
     const list = toLibraryImages([
       item("a\\2026-11-01 100000.png", { modifiedMs: 9_999_999 }),
       item("a\\2026-11-02 100000.png", { modifiedMs: 1 }),
     ]);
     expect(list[0]!.path).toBe("a\\2026-11-02 100000.png");
+  });
+
+  it("puts the most recently changed image first, ahead of newer captures that were not changed since", () => {
+    const edited = new Date(2026, 10, 20, 9, 0, 0).getTime();
+    const list = toLibraryImages([
+      item("a\\2026-11-01 100000.png", { changedMs: edited }),
+      item("a\\2026-11-10 100000.png"),
+      item("a\\2026-11-05 100000.png", { changedMs: new Date(2026, 10, 6).getTime() }),
+    ]);
+    expect(list.map((i) => i.path)).toEqual(["a\\2026-11-01 100000.png", "a\\2026-11-10 100000.png", "a\\2026-11-05 100000.png"]);
+    expect(list[0]!.changedAt.getTime()).toBe(edited);
+    expect(list[0]!.capturedAt).toEqual(new Date(2026, 10, 1, 10, 0, 0));
+  });
+
+  it("uses the capture time as the change time for a file that does not store one", () => {
+    const [one] = toLibraryImages([item("a\\2026-11-01 100000.png")]);
+    expect(one!.changedAt).toEqual(one!.capturedAt);
   });
 
   it("files a PNG dropped in with any other name by when it was created, else last written", () => {
@@ -73,6 +91,7 @@ describe("sameLibrary", () => {
     expect(sameLibrary(a, a.slice(1))).toBe(false);
     expect(sameLibrary(a, toLibraryImages([item("L\\2026-11-15 134501.png", { modifiedMs: 2 }), item("L\\2026-11-14 134501.png")]))).toBe(false);
     expect(sameLibrary(a, toLibraryImages([item("L\\2026-11-15 134501.png", { bytes: 11 }), item("L\\2026-11-14 134501.png")]))).toBe(false);
+    expect(sameLibrary(a, toLibraryImages([item("L\\2026-11-15 134501.png", { changedMs: 5 }), item("L\\2026-11-14 134501.png")]))).toBe(false);
   });
 });
 
@@ -131,6 +150,11 @@ describe("groupByDate", () => {
 
   it("treats a capture time after now (a clock that moved back) as Today", () => {
     expect(headings([image(new Date(2026, 10, 16, 9, 0, 0))])).toEqual(["Today"]);
+  });
+
+  it("groups by when an image last changed, not when it was captured", () => {
+    const old = new Date(2026, 8, 1, 12, 0, 0);
+    expect(headings([{ ...image(old), changedAt: new Date(2026, 10, 15, 10, 0, 0) }])).toEqual(["Today"]);
   });
 
   it("gives every group a distinct stable key and an empty list no groups", () => {

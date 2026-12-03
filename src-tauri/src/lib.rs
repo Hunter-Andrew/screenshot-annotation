@@ -998,14 +998,16 @@ fn library_update(app: AppHandle, request: Request<'_>) -> Result<(), String> {
     Ok(())
 }
 
-/// One Library file as the webview sees it: the path, file times (ms since the epoch), size in bytes
-/// and the pixel size of its visible pixels. The webview sorts and groups them.
+/// One Library file as the webview sees it: the path, file times and change time (ms since the epoch),
+/// size in bytes and the pixel size of its visible pixels. The webview sorts and groups them.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct LibraryItem {
     path: String,
     modified_ms: u64,
     created_ms: Option<u64>,
+    /// When its Annotations last changed (the `snCT` chunk); null when the file does not say.
+    changed_ms: Option<u64>,
     bytes: u64,
     width: u32,
     height: u32,
@@ -1040,6 +1042,7 @@ async fn library_list(app: AppHandle) -> Result<Vec<LibraryItem>, String> {
                 path: l.file.path.to_string_lossy().into_owned(),
                 modified_ms: l.file.modified_ms,
                 created_ms: l.file.created_ms,
+                changed_ms: l.changed_ms,
                 bytes: l.file.bytes,
                 width: l.width,
                 height: l.height,
