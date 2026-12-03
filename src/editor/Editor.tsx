@@ -9,6 +9,7 @@ import {
   decodeLibraryPng,
   duplicateOf,
   encodeLibraryPng,
+  madeAt,
   exportPng,
   imageIdFor,
   originalOf,
@@ -304,7 +305,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     void (async () => {
       // Drop the undo history of images not opened for 60 days (before opening, which counts as use).
       await historyStore.purgeExpired();
-      // First reopen the newest image (by capture time), so edits survive a restart. Before subscribing to
+      // First reopen the most recently changed image, so edits survive a restart. Before subscribing to
       // Captures: a Capture that is saved later can then never be mistaken for it.
       try {
         const [newest] = toLibraryImages(await bridge.listLibrary());
@@ -660,7 +661,8 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     const open = currentRef.current;
     if (!open) return;
     try {
-      startNewImage(original ? originalOf(open.session.image) : duplicateOf(open.session.image), original ? "Duplicated the original image. " : "Duplicated. ");
+      const copy = original ? originalOf(open.session.image) : duplicateOf(open.session.image);
+      startNewImage(madeAt(copy, Date.now()), original ? "Duplicated the original image. " : "Duplicated. ");
     } catch (e) {
       setStatus(`Could not duplicate: ${String(e)}`);
     }
@@ -798,8 +800,9 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     try {
       const { image: source, readOnly: newer } = await libraryImageAt(path);
       if (!original && newer) return setStatus("An image saved by a newer version of Sigil cannot be duplicated");
-      const copy = original ? originalOf(source) : duplicateOf(source);
-      const saved = await bridge.saveToLibrary(await encodeLibraryPng(copy, renderForExport), new Date());
+      const made = new Date();
+      const copy = madeAt(original ? originalOf(source) : duplicateOf(source), made.getTime());
+      const saved = await bridge.saveToLibrary(await encodeLibraryPng(copy, renderForExport), made);
       await library.refresh();
       setStatus(`${original ? "Duplicated the original image" : "Duplicated"}. Saved to ${saved}`);
     } catch (e) {

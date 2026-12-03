@@ -291,3 +291,124 @@ describe("Saved color steps", () => {
     expect(withoutSavedColorSteps(session.history).undo).toHaveLength(0);
   });
 });
+
+describe("when the image last changed (changedAt: what the Library is ordered by)", () => {
+  /** A clock the test sets by hand. */
+  const clock = (start = 1_000_000) => {
+    let t = start;
+    return { now: () => t, set: (at: number) => void (t = at) };
+  };
+  const rect = (id: string) =>
+    ({ id, type: "rect", x: 0, y: 0, width: 10, height: 10, rotation: 0, stroke: { color: "#e02424", width: 4 }, fill: { mode: "none", color: "#ffffff", opacity: 1 } }) as never;
+
+  it("is unset on a new image, and set by every kind of change", () => {
+    const time = clock();
+    const session = createEditSession(blank(), time);
+    expect(session.image.model.changedAt).toBeUndefined();
+    const edits = [
+      { kind: "add", annotation: arrow("a") },
+      { kind: "update", id: "a", patch: { x2: 7 } },
+      { kind: "add", annotation: arrow("b") },
+      { kind: "reorder", id: "a", to: 1 },
+      { kind: "setCrop", crop: { x: 0, y: 0, width: 1, height: 1 } },
+      { kind: "setBackground", background: "dark" },
+      { kind: "delete", id: "b" },
+    ] as const;
+    edits.forEach((edit, n) => {
+      time.set(2_000_000 + n * 10_000);
+      session.apply(edit);
+      expect(session.image.model.changedAt, edit.kind).toBe(2_000_000 + n * 10_000);
+    });
+  });
+
+  it("an edit that changes nothing leaves it alone", () => {
+    const session = createEditSession(blank(), clock());
+    session.apply({ kind: "delete", id: "nope" });
+    expect(session.image.model.changedAt).toBeUndefined();
+  });
+
+  it("Undo of a change made since opening puts the earlier time back; Redo puts the change's time back", () => {
+    const time = clock();
+    const opened = { ...blank(), model: { ...blank().model, changedAt: 500 } };
+    const session = createEditSession(opened, time);
+    time.set(2_000_000);
+    session.apply({ kind: "add", annotation: arrow("a") });
+    time.set(3_000_000);
+    session.apply({ kind: "update", id: "a", patch: { x2: 7 } });
+
+    time.set(9_000_000);
+    session.undo();
+    expect(session.image.model.changedAt).toBe(2_000_000);
+    session.undo();
+    expect(session.image.model.changedAt).toBe(500);
+    session.redo();
+    expect(session.image.model.changedAt).toBe(2_000_000);
+    session.redo();
+    expect(session.image.model.changedAt).toBe(3_000_000);
+  });
+
+  it("Undo back to an image that never changed removes it again, so the capture time stands in", () => {
+    const session = createEditSession(blank(), clock());
+    session.apply({ kind: "add", annotation: arrow("a") });
+    session.undo();
+    expect("changedAt" in session.image.model).toBe(false);
+  });
+
+  it("a burst of updates merged into one step undoes to the time before the burst", () => {
+    const time = clock();
+    const session = createEditSession(blank(), time);
+    time.set(2_000_000);
+    session.apply({ kind: "add", annotation: arrow("a") });
+    time.set(3_000_000);
+    session.apply({ kind: "update", id: "a", patch: { x2: 1 } });
+    time.set(3_000_100);
+    session.apply({ kind: "update", id: "a", patch: { x2: 2 } });
+    expect(session.history.undo).toHaveLength(2);
+    session.undo();
+    expect(session.image.model.changedAt).toBe(2_000_000);
+  });
+
+  it("Undo of a step from an earlier run counts as a change now; its Redo puts back the step's own time", () => {
+    const time = clock();
+    const first = createEditSession(blank(), time);
+    time.set(2_000_000);
+    first.apply({ kind: "add", annotation: arrow("a") });
+    const saved = JSON.parse(JSON.stringify(first.history));
+
+    const second = createEditSession(first.image, { history: saved, now: time.now });
+    time.set(50_000_000);
+    second.undo();
+    expect(second.image.model.annotations).toEqual([]);
+    expect(second.image.model.changedAt).toBe(50_000_000);
+    second.redo();
+    expect(second.image.model.changedAt).toBe(2_000_000);
+  });
+
+  it("a color picker session that ends where it began keeps the earlier time, and tells listeners", () => {
+    const time = clock();
+    const session = createEditSession(blank(), time);
+    time.set(2_000_000);
+    session.apply({ kind: "add", annotation: rect("r") });
+    const seen: number[] = [];
+    session.subscribe(({ image }) => seen.push(image.model.changedAt ?? 0));
+    session.beginGroup();
+    time.set(3_000_000);
+    session.apply({ kind: "update", id: "r", patch: { stroke: { color: "#000001", width: 4 } } as never });
+    session.apply({ kind: "update", id: "r", patch: { stroke: { color: "#e02424", width: 4 } } as never });
+    session.endGroup();
+    expect(session.image.model.changedAt).toBe(2_000_000);
+    expect(seen.at(-1)).toBe(2_000_000);
+  });
+
+  it("a cancelled color picker session puts the earlier time back", () => {
+    const time = clock();
+    const session = createEditSession(blank(), time);
+    time.set(2_000_000);
+    session.apply({ kind: "add", annotation: rect("r") });
+    session.beginGroup();
+    time.set(3_000_000);
+    session.apply({ kind: "update", id: "r", patch: { stroke: { color: "#000001", width: 4 } } as never });
+    session.endGroup(true);
+    expect(session.image.model.changedAt).toBe(2_000_000);
+  });
+});

@@ -3,7 +3,7 @@ import type { PlatformBridge } from "../platform/bridge";
 import { type LibraryImage, sameLibrary, toLibraryImages } from "./libraryModel";
 
 export interface LibraryList {
-  /** Every Annotated Image in the Library folder, newest capture first. */
+  /** Every Annotated Image in the Library folder, most recently changed first. */
   images: LibraryImage[];
   /** The first listing has come back (until then an empty list means "not known yet", not "no images"). */
   loaded: boolean;

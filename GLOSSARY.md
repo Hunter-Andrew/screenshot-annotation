@@ -75,6 +75,10 @@ _Avoid_: History, gallery
 A new Annotated Image copied from another, made from the canvas's or a Library thumbnail's right-click menu. "Duplicate" copies all of it (Annotations, Crop, Background, pasted pictures); "Duplicate Original Image" copies only the Capture, with the source's Background (not offered for a blank canvas). Either is a new Library entry stamped with the time it was made, so it is the newest, with an undo history of its own. From the canvas it opens; from the Library it is added without switching images.
 _Avoid_: Clone, copy (Copy puts a picture on the clipboard)
 
+**Last changed**:
+When an Annotated Image's Annotations, Crop or Background last changed: adding, editing, moving, reordering or deleting an Annotation, a Crop, a Background, or an Undo or Redo. The Library (Strip and grid) is ordered by it, most recent first, and its date headings follow it; a thumbnail's time stays the capture time. Opening or viewing an image never changes it. An Undo of a change made since the image was opened puts back the time before that change; an Undo of a step from an earlier run counts as a change now; a Redo puts back the time of the change it redoes. An image that has not changed since this was added (Dec 2026) uses its capture time. A Duplicate is stamped with the moment it was made. Stored in the image's file (ADR 0012), never taken from the file's write time.
+_Avoid_: Modified date, last edited, updated
+
 **Library Strip**:
 The horizontal row of Annotated Image thumbnails along the bottom of the editor; one of two views of the Library (the other is the full grid). The panel icon in its header (at the right, above "All Captures") collapses it to one slim row and expands it again; the choice is kept between launches.
 _Avoid_: Tray (means the Windows system tray), filmstrip, recent captures

@@ -1,4 +1,4 @@
-// The Library as the strip and grid show it: the platform's list of files, sorted newest first, and
+// The Library as the strip and grid show it: the platform's list of files, most recently changed first, and
 // grouped under date headings. Pure functions (no DOM, no bridge) so the rules are unit tested.
 import type { LibraryItem } from "../platform/bridge";
 import { capturedAtFromPath } from "../shared/stamp";
@@ -8,6 +8,11 @@ export interface LibraryImage {
   path: string;
   /** When it was captured: the time in its file name, else when the file was created (or last written). */
   capturedAt: Date;
+  /**
+   * When its Annotations, Crop or Background last changed: what the list is ordered and grouped by. The capture time
+   * when the file does not say (never changed, or saved before Dec 2026).
+   */
+  changedAt: Date;
   /** Pixel size of the finished image. */
   width: number;
   height: number;
@@ -22,16 +27,21 @@ export function fileName(path: string): string {
 }
 
 /**
- * The Library list, newest capture on the left (first). Ordered by the capture time in the file name,
- * never by when the file was last written: editing an old image must not move it to the front. Files
- * without a time in their name (PNGs dropped into the folder) use when they were created. Ties go to
- * the later write, then to the path, so the order is stable.
+ * The Library list, most recently changed on the left (first): by when the Annotations, Crop or Background last
+ * changed (stored in the file), never by when the file was last written, so only a real change (or its Undo)
+ * moves an image. A file that does not say uses its capture time: the time in its file name, else when the file
+ * was created. Ties go to the later capture, then the later write, then the path, so the order is stable.
  */
 export function toLibraryImages(items: readonly LibraryItem[]): LibraryImage[] {
   return items
-    .map((item) => ({
+    .map((item) => {
+      const capturedAt = capturedAtFromPath(item.path) ?? new Date(item.createdMs ?? item.modifiedMs);
+      return { item, capturedAt, changedAt: item.changedMs !== null ? new Date(item.changedMs) : capturedAt };
+    })
+    .map(({ item, capturedAt, changedAt }) => ({
       path: item.path,
-      capturedAt: capturedAtFromPath(item.path) ?? new Date(item.createdMs ?? item.modifiedMs),
+      capturedAt,
+      changedAt,
       width: item.width,
       height: item.height,
       modifiedMs: item.modifiedMs,
@@ -39,6 +49,7 @@ export function toLibraryImages(items: readonly LibraryItem[]): LibraryImage[] {
     }))
     .sort(
       (a, b) =>
+        b.changedAt.getTime() - a.changedAt.getTime() ||
         b.capturedAt.getTime() - a.capturedAt.getTime() ||
         b.modifiedMs - a.modifiedMs ||
         (a.path < b.path ? -1 : a.path > b.path ? 1 : 0),
@@ -47,7 +58,16 @@ export function toLibraryImages(items: readonly LibraryItem[]): LibraryImage[] {
 
 /** Whether two lists show the same thing (same files, same versions of them, same order). */
 export function sameLibrary(a: readonly LibraryImage[], b: readonly LibraryImage[]): boolean {
-  return a.length === b.length && a.every((x, i) => x.path === b[i]!.path && x.modifiedMs === b[i]!.modifiedMs && x.bytes === b[i]!.bytes);
+  return (
+    a.length === b.length &&
+    a.every(
+      (x, i) =>
+        x.path === b[i]!.path &&
+        x.modifiedMs === b[i]!.modifiedMs &&
+        x.bytes === b[i]!.bytes &&
+        x.changedAt.getTime() === b[i]!.changedAt.getTime(),
+    )
+  );
 }
 
 export interface DateGroup {
@@ -72,7 +92,7 @@ function calendarDaysBetween(from: Date, to: Date): number {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
- * Group a newest-first list under date headings relative to `now`: Today, Yesterday, then each day of
+ * Group a most-recently-changed-first list under date headings (of when each image last changed) relative to `now`: Today, Yesterday, then each day of
  * the rest of the past week as "Wednesday 11 November", and anything older by month ("October 2026").
  * The order of the images, and of the groups, is the order given. A time after `now` (a clock that
  * moved) counts as Today.
@@ -80,7 +100,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export function groupByDate(images: readonly LibraryImage[], now: Date): DateGroup[] {
   const groups: DateGroup[] = [];
   for (const image of images) {
-    const at = image.capturedAt;
+    const at = image.changedAt;
     const age = calendarDaysBetween(at, now);
     let key: string;
     let heading: string;
@@ -121,6 +141,6 @@ export function neighbourAfterRemoval(before: readonly LibraryImage[], removed: 
     for (let i = from; i >= 0 && i < before.length; i += step) if (!removed.has(before[i]!.path)) return before[i]!.path;
     return null;
   };
-  // Older images come later in a newest-first list.
+  // Less recently changed images come later in the list.
   return remaining(index + 1, 1) ?? remaining(index - 1, -1);
 }

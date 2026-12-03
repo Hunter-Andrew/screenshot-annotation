@@ -6,7 +6,7 @@ import type { AnnotatedImage } from "./annotatedImage";
 import type { Annotation, AnnotationModel, Background, Crop, GrowCause } from "./annotation";
 import { tidyRuns } from "./annotations/runs";
 import { sameCrop } from "./crop";
-import { emptyHistory, invert, mergeSteps, popRedo, popUndo, record, type HistoryState } from "./history";
+import { emptyHistory, invert, mergeSteps, popRedo, popUndo, record, type HistoryState, type Step } from "./history";
 import type { SavedColorChange, SavedColorsStore } from "../shared/savedColors";
 
 /** What the model records about an auto-grown area: the base it grew from and the Annotations that reach past it. */
@@ -137,7 +137,7 @@ export interface EditSession {
 }
 
 export interface SessionOptions {
-  /** Steps restored from an earlier run of the app. */
+  /** Steps restored from an earlier run of the app (undoing one counts as a change now, not a return to an older time). */
   history?: HistoryState;
   /** Milliseconds since the epoch; injectable so tests control step times. */
   now?: () => number;
@@ -145,9 +145,31 @@ export interface SessionOptions {
   savedColors?: Pick<SavedColorsStore, "apply" | "invert">;
 }
 
+/** `image` with its `changedAt` set to `at` (null: removed). */
+function stamped(image: AnnotatedImage, at: number | null): AnnotatedImage {
+  if ((image.model.changedAt ?? null) === at) return image;
+  const { changedAt: _old, ...rest } = image.model;
+  return { ...image, model: at === null ? rest : { ...rest, changedAt: at } };
+}
+
+/** The model without its `changedAt`, for "is the image back where it was?". */
+function withoutStamp(model: AnnotationModel): AnnotationModel {
+  const { changedAt: _old, ...rest } = model;
+  return rest;
+}
+
+/** Steps from an earlier run, without the `before` that only steps made since opening may use. */
+function fromEarlierRun(history: HistoryState): HistoryState {
+  const strip = (step: Step): Step => {
+    const { before: _old, ...rest } = step;
+    return rest;
+  };
+  return { undo: history.undo.map(strip), redo: history.redo.map(strip) };
+}
+
 export function createEditSession(initial: AnnotatedImage, options: SessionOptions = {}): EditSession {
   let image = initial;
-  let history = options.history ?? emptyHistory();
+  let history = options.history ? fromEarlierRun(options.history) : emptyHistory();
   const now = options.now ?? Date.now;
   const listeners = new Set<(change: EditChange) => void>();
   const notify = (edit: Edit) => listeners.forEach((listener) => listener({ image, edit }));
@@ -175,7 +197,11 @@ export function createEditSession(initial: AnnotatedImage, options: SessionOptio
         continue;
       }
       history = next.history;
-      if (changed !== true) image = changed;
+      if (changed !== true) {
+        // Redo puts back the time of the change; Undo the time before it, or (a step from an earlier run) now.
+        const { step } = next;
+        image = stamped(changed, which === "redo" ? step.at : step.before !== undefined ? step.before : now());
+      }
       notify(edit);
       return true;
     }
@@ -205,15 +231,17 @@ export function createEditSession(initial: AnnotatedImage, options: SessionOptio
           : invert(image, edit);
       const next = perform(edit);
       if (next === null) return;
+      const at = now();
       if (inverse) {
-        const step = { undo: inverse, redo: edit, at: now() };
+        const step: Step =
+          next === true ? { undo: inverse, redo: edit, at } : { undo: inverse, redo: edit, at, before: image.model.changedAt ?? null };
         const top = history.undo.at(-1);
         if (group?.started && top) history = { undo: [...history.undo.slice(0, -1), mergeSteps(top, step)], redo: [] };
         // A group's first edit starts a step of its own: Cancel must not take back the edit before the group.
         else history = record(history, step, !group);
         if (group) group.started = true;
       }
-      if (next !== true) image = next;
+      if (next !== true) image = stamped(next, at);
       notify(edit);
     },
     beginGroup() {
@@ -229,8 +257,16 @@ export function createEditSession(initial: AnnotatedImage, options: SessionOptio
         history = open.history;
         return true;
       }
-      // Nothing changed after all (the color picked back): no step, and Redo is kept.
-      if (JSON.stringify(image.model) === JSON.stringify(open.image.model)) history = open.history;
+      // Nothing changed after all (the color picked back): no step, Redo is kept, and so is the time it last changed.
+      if (JSON.stringify(withoutStamp(image.model)) === JSON.stringify(withoutStamp(open.image.model))) {
+        history = open.history;
+        const before = stamped(image, open.image.model.changedAt ?? null);
+        if (before !== image) {
+          image = before;
+          // An edit that changes nothing, so listeners (the auto-save) see the time put back.
+          notify({ kind: "batch", edits: [] });
+        }
+      }
       return true;
     },
     registerImage(imageId, png) {

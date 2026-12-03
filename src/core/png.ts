@@ -79,6 +79,14 @@ export function insertChunk(png: Uint8Array, type: string, data: Uint8Array): Ui
   return assemble(chunks);
 }
 
+/** Copy of `png` with one chunk right after IHDR (so a reader finds it in the file's first bytes), replacing any of the same type. */
+export function insertChunkAfterHeader(png: Uint8Array, type: string, data: Uint8Array): Uint8Array {
+  const chunks = readChunks(png).filter((c) => c.type !== type);
+  if (chunks[0]?.type !== "IHDR") throw new Error("PNG does not start with IHDR");
+  chunks.splice(1, 0, { type, data });
+  return assemble(chunks);
+}
+
 /** Copy of `png` with one more chunk just before IEND; unlike `insertChunk` it keeps chunks of the same type. */
 export function addChunk(png: Uint8Array, type: string, data: Uint8Array): Uint8Array {
   const chunks = readChunks(png);

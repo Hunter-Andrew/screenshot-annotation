@@ -18,12 +18,14 @@ pub struct Scanned {
     pub bytes: u64,
 }
 
-/// A scanned file plus the pixel size of its visible pixels (the finished image).
+/// A scanned file plus the pixel size of its visible pixels (the finished image) and, when the file
+/// says, when its Annotations last changed (the `snCT` chunk).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listed {
     pub file: Scanned,
     pub width: u32,
     pub height: u32,
+    pub changed_ms: Option<u64>,
 }
 
 fn ms(time: std::time::SystemTime) -> u64 {
@@ -102,15 +104,41 @@ pub fn png_size(head: &[u8]) -> Option<(u32, u32)> {
     (width > 0 && height > 0).then_some((width, height))
 }
 
-/// Remembers the pixel size of files already read, so a rescan only opens new or changed files.
-#[derive(Default)]
-pub struct SizeCache(HashMap<(PathBuf, u64, u64), (u32, u32)>);
+/// The private chunk holding when an image's Annotations last changed (`CHANGED_CHUNK` in annotatedImage.ts):
+/// 8 bytes, big-endian ms since the epoch, written right after IHDR so it is in the file's first bytes.
+pub const CHANGED_CHUNK: &[u8; 4] = b"snCT";
+/// Signature (8) + IHDR chunk (12 + 13) + `snCT` chunk (12 + 8).
+const HEAD_LEN: usize = 8 + 25 + 20;
 
+/// When the Annotations last changed, from a PNG's first bytes: the `snCT` chunk right after IHDR. None
+/// when it is not there (an image never changed, a file from an older version, any other PNG).
+pub fn changed_ms(head: &[u8]) -> Option<u64> {
+    let chunk = head.get(33..HEAD_LEN)?;
+    if chunk[..4] != 8u32.to_be_bytes() || &chunk[4..8] != CHANGED_CHUNK {
+        return None;
+    }
+    Some(u64::from_be_bytes(chunk[8..16].try_into().ok()?))
+}
+
+/// What a rescan needs from a file's first bytes: its pixel size and change time.
+type Head = (u32, u32, Option<u64>);
+
+/// Remembers what was read from files already seen, so a rescan only opens new or changed files.
+#[derive(Default)]
+pub struct SizeCache(HashMap<(PathBuf, u64, u64), Head>);
+
+/// Up to `HEAD_LEN` bytes from the start of the file (fewer for a tiny file).
 fn read_head(path: &Path) -> Option<Vec<u8>> {
     use std::io::Read;
-    let mut head = vec![0u8; 24];
-    std::fs::File::open(path).ok()?.read_exact(&mut head).ok()?;
+    let mut head = Vec::with_capacity(HEAD_LEN);
+    std::fs::File::open(path).ok()?.take(HEAD_LEN as u64).read_to_end(&mut head).ok()?;
     Some(head)
+}
+
+fn read_listing(path: &Path) -> Option<Head> {
+    let head = read_head(path)?;
+    let (width, height) = png_size(&head)?;
+    Some((width, height, changed_ms(&head)))
 }
 
 /// The Library as a list. Files that are not PNGs (a damaged file, or another format named `.png`)
@@ -120,12 +148,13 @@ pub fn list_library(root: &Path, cache: &mut SizeCache) -> Vec<Listed> {
         .into_iter()
         .filter_map(|file| {
             let key = (file.path.clone(), file.modified_ms, file.bytes);
-            let (width, height) = match cache.0.get(&key) {
-                Some(size) => *size,
-                None => png_size(&read_head(&file.path)?)?,
+            let head = match cache.0.get(&key) {
+                Some(head) => *head,
+                None => read_listing(&file.path)?,
             };
-            cache.0.insert(key, (width, height));
-            Some(Listed { file, width, height })
+            cache.0.insert(key, head);
+            let (width, height, changed_ms) = head;
+            Some(Listed { file, width, height, changed_ms })
         })
         .collect();
     // Forget files that are gone, so the cache never outgrows the Library.
@@ -267,6 +296,43 @@ mod tests {
             .map(|f| f.path.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/"))
             .collect();
         assert_eq!(names, ["2026-10/a.PNG", "2026-11/2026-11-15 134501.png", "dropped.png"]);
+    }
+
+    /// `png_head` with a `snCT` chunk of `ms` after a full 13-byte IHDR (CRCs are not checked by the reader).
+    fn png_head_changed(width: u32, height: u32, ms: u64) -> Vec<u8> {
+        let mut out = png_head(width, height);
+        out.extend_from_slice(&[0, 0, 0, 0]); // IHDR CRC
+        out.extend_from_slice(&8u32.to_be_bytes());
+        out.extend_from_slice(CHANGED_CHUNK);
+        out.extend_from_slice(&ms.to_be_bytes());
+        out.extend_from_slice(&[0, 0, 0, 0]);
+        out
+    }
+
+    #[test]
+    fn the_change_time_is_read_from_the_chunk_after_ihdr_only() {
+        assert_eq!(changed_ms(&png_head_changed(4, 3, 1_764_754_200_000)), Some(1_764_754_200_000));
+        let mut plain = png_head(4, 3);
+        plain.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 8]);
+        plain.extend_from_slice(b"IDATxxxxxxxxxxxxxxxx");
+        assert_eq!(changed_ms(&plain), None);
+        assert_eq!(changed_ms(&png_head(4, 3)), None, "a head too short to hold it");
+    }
+
+    #[test]
+    fn the_change_chunk_name_matches_the_frontend() {
+        let ts = include_str!("../../src/core/annotatedImage.ts");
+        assert!(ts.contains(&format!("CHANGED_CHUNK = \"{}\"", std::str::from_utf8(CHANGED_CHUNK).unwrap())));
+    }
+
+    #[test]
+    fn the_list_carries_the_change_time_when_the_file_has_one() {
+        let root = scratch("changed");
+        put(&root, "2026-12/a.png", &png_head_changed(4, 3, 42));
+        put(&root, "2026-12/b.png", &png_head(4, 3));
+        let listed = list_library(&root, &mut SizeCache::default());
+        let times: Vec<Option<u64>> = listed.iter().map(|l| l.changed_ms).collect();
+        assert_eq!(times, [Some(42), None]);
     }
 
     #[test]

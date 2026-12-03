@@ -5,6 +5,7 @@ import { createThumbnailLoader, thumbnailKey } from "./thumbnails";
 const image = (path: string, modifiedMs = 1): LibraryImage => ({
   path,
   capturedAt: new Date(2026, 10, 15),
+  changedAt: new Date(2026, 10, 15),
   width: 4,
   height: 3,
   modifiedMs,

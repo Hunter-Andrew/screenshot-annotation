@@ -98,6 +98,7 @@ describe("a Library thumbnail's right-click menu", () => {
     await annotateAndSave(kit);
     await act(async () => bridge.simulateCapture({ width: 2, height: 2, rgba: PIXELS, capturedAt: new Date(2026, 10, 16) }));
     await waitFor(() => expect(thumbs()).toHaveLength(2));
+    // The annotated image changed after the second Capture's time, so it comes first; the open second Capture is next.
     return { bridge, kit };
   }
 
@@ -112,32 +113,34 @@ describe("a Library thumbnail's right-click menu", () => {
 
   it("Duplicate adds the copy as the newest entry without switching away from the open image", async () => {
     const { bridge } = await twoImages();
-    rightClickThumb(1); // the older, annotated image
+    rightClickThumb(0); // the older, annotated image (most recently changed)
     await userEvent.click(item("Duplicate$"));
     await waitFor(() => expect(thumbs()).toHaveLength(3));
     const copy = fileModels(bridge)[2]!;
     expect(copy.model.annotations.map((a) => a.id)).toEqual(["r1"]);
-    // The open image (the second capture) stays open; the copy is first in the strip.
-    expect(within(thumbs()[1]!).getByRole("button", { name: /Open image/ })).toHaveAttribute("aria-current", "true");
+    // The copy is first in the strip, then its source; the open image (the second capture) stays open.
+    expect(within(thumbs()[0]!).getByRole("button", { name: /Open image/ })).not.toHaveAttribute("aria-current", "true");
+    expect(within(thumbs()[2]!).getByRole("button", { name: /Open image/ })).toHaveAttribute("aria-current", "true");
     expect(screen.getByRole("status")).toHaveTextContent(/^Duplicated\. Saved to/);
   });
 
   it("Duplicate Original Image adds the bare Capture; Copy Original Image copies it; Open opens the image", async () => {
     const { bridge } = await twoImages();
-    rightClickThumb(1);
+    rightClickThumb(0);
     await userEvent.click(item("Duplicate Original Image"));
     await waitFor(() => expect(bridge.libraryFiles).toHaveLength(3));
     expect(fileModels(bridge)[2]!.model.annotations).toEqual([]);
+    await waitFor(() => expect(thumbs()).toHaveLength(3));
 
-    rightClickThumb(2);
+    rightClickThumb(1); // the annotated source, behind the new copy
     await waitFor(() => expect(item("Copy Original Image")).toBeEnabled());
     await userEvent.click(item("Copy Original Image"));
     await waitFor(() => expect(bridge.copiedImages).toHaveLength(1));
     expect(Array.from(bridge.copiedImages[0]!)).toEqual(Array.from(fileModels(bridge)[0]!.capture));
 
-    rightClickThumb(2);
+    rightClickThumb(1);
     await userEvent.click(item("Open"));
-    await waitFor(() => expect(within(thumbs()[2]!).getByRole("button", { name: /Open image/ })).toHaveAttribute("aria-current", "true"));
+    await waitFor(() => expect(within(thumbs()[1]!).getByRole("button", { name: /Open image/ })).toHaveAttribute("aria-current", "true"));
   });
 
   it("Delete deletes the image, with Undo", async () => {

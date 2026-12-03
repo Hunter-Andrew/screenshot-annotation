@@ -41,6 +41,8 @@ export interface LibraryItem {
   modifiedMs: number;
   /** When the file was created, ms since the epoch, if the file system says. */
   createdMs: number | null;
+  /** When its Annotations, Crop or Background last changed (the `snCT` chunk), ms since the epoch; null when the file does not say. */
+  changedMs: number | null;
   bytes: number;
   width: number;
   height: number;

@@ -83,6 +83,13 @@ export interface AnnotationModel {
    */
   areaBase?: Crop;
   grownBy?: GrowCause[];
+  /**
+   * When the Annotations, Crop or Background last changed (ms since the epoch): what the Library is ordered by.
+   * Set by the edit session (an Undo of a change made since the image was opened puts the earlier value back).
+   * Absent until the first change, and in files from before Dec 2026: the capture time stands in for it.
+   * Additive: no format bump (an older app ignores it). Copied to the `snCT` chunk for the Library list (ADR 0012).
+   */
+  changedAt?: number;
 }
 
 /** An Annotation that holds the visible area open past its base: its id and what it covers, in whole Capture pixels. */
