@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createFromCapture, decodeLibraryPng, encodeLibraryPng, exportPng } from "./annotatedImage";
 import type { Annotation, RectAnnotation } from "./annotation";
-import { AREA_LIMIT_MESSAGE, followAreaEdit, growsArea, limitArea, limitPoint, MAX_AREA_SIDE, setAreaEdit, shiftIntoLimit, visibleAreaOf } from "./area";
+import { AREA_LIMIT_MESSAGE, followAreaEdit, growsArea, limitArea, limitPoint, MAX_AREA_SIDE, setAreaEdit, shiftIntoLimit, typingArea, visibleAreaOf } from "./area";
 import { createEditSession } from "./editSession";
 import { parseHistory, serializeHistory } from "./historyFile";
 import { encodeRgbaPng } from "./png";
@@ -318,5 +318,24 @@ describe("Export of an expanded image", () => {
 
     const library = decodeLibraryPng(await encodeLibraryPng(session.image, render));
     expect(Array.from(library.capture)).toEqual(Array.from(original));
+  });
+});
+
+describe("the area shown while a box is typed in", () => {
+  const area = { x: 0, y: 0, width: W, height: H };
+
+  it("is the visible area when nothing is typed in, or the box is inside it", () => {
+    expect(typingArea(area, null)).toBe(area);
+    expect(typingArea(area, { x: 10, y: 10, width: 30, height: 20 })).toBe(area);
+  });
+
+  it("grows to include the box, in whole pixels, on whichever side it reaches past", () => {
+    expect(typingArea(area, { x: 60, y: 70.4, width: 55.2, height: 20 })).toEqual({ x: 0, y: 0, width: 116, height: 91 });
+    expect(typingArea(area, { x: -5.5, y: 10, width: 20, height: 10 })).toEqual({ x: -6, y: 0, width: 106, height: H });
+  });
+
+  it("stops at the 8192 px limit", () => {
+    const grown = typingArea(area, { x: 50, y: 10, width: MAX_AREA_SIDE + 100, height: 10 });
+    expect(grown).toEqual({ x: 0, y: 0, width: MAX_AREA_SIDE, height: H });
   });
 });

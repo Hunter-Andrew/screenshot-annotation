@@ -83,6 +83,11 @@ export interface CanvasEvents {
    * when there is no selection any more (a caret only, or the edit ended). The Style panel's Font group follows it.
    */
   onTextSelection?(selection: TextSelection | null): void;
+  /**
+   * A Text, Text box or Callout is being typed in: what it covers so far, in Capture pixels, each time that changes
+   * (so the editor can show the area grown to include it while it is typed in); null once the edit has ended.
+   */
+  onTyping?(bounds: Crop | null): void;
 }
 
 export interface AnnotationCanvas {

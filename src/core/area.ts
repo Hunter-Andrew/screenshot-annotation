@@ -184,3 +184,18 @@ export function followAreaEdit(
   if (edits.length === 0) return { edit, limited };
   return { edit: { kind: "batch", edits: [edit, ...edits] }, limited };
 }
+
+/**
+ * The area shown while a Text, Text box or Callout is typed in: the visible area `area` grown to include what the box
+ * covers so far (`typing`, Capture pixels; null when nothing is typed in), within the 8192 px limit. A preview only: the
+ * model's area changes when the edit ends, through `followAreaEdit`, as one undo step with the typing. It never
+ * shrinks the area, so text that gets shorter while typed in leaves it as it is until then.
+ */
+export function typingArea(area: Crop, typing: Crop | null): Crop {
+  if (!typing) return area;
+  const x1 = Math.floor(typing.x);
+  const y1 = Math.floor(typing.y);
+  const whole = { x: x1, y: y1, width: Math.ceil(typing.x + typing.width) - x1, height: Math.ceil(typing.y + typing.height) - y1 };
+  if (containedIn(whole, area)) return area;
+  return limitArea(unionOf(area, [{ id: "typing", bounds: whole }]), area).area;
+}
