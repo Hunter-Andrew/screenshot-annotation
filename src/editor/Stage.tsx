@@ -79,6 +79,7 @@ export function Stage({ kit, imageUrl, size, area, background, darkBackground, d
           onLimit: () => latest.current.events.onLimit?.(),
           onMovePointer: (x, y) => latest.current.events.onMovePointer?.(x, y),
           onTextSelection: (selection) => latest.current.events.onTextSelection?.(selection),
+          onTyping: (bounds) => latest.current.events.onTyping?.(bounds),
         },
       })
       .then((mounted) => {

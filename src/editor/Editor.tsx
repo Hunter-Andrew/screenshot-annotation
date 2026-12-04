@@ -18,7 +18,7 @@ import {
 import { type Annotation, type Background, type Crop, emptyModel, newAnnotationId } from "../core/annotation";
 import { eraseEdit } from "../core/annotations/erase";
 import { changedRunKeys, resetRunKeys } from "../core/annotations/runs";
-import { AREA_LIMIT_MESSAGE, followAreaEdit, setAreaEdit } from "../core/area";
+import { AREA_LIMIT_MESSAGE, followAreaEdit, setAreaEdit, typingArea } from "../core/area";
 import type { Edit } from "../core/editSession";
 import { type FollowedEdit, followAreaEdits } from "../core/multiEdit";
 import { DEFAULT_IMAGE_SETTINGS, type ImageSettings } from "../shared/imageSettings";
@@ -151,6 +151,8 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   const [canvas, setCanvas] = useState<AnnotationCanvas | null>(null);
   /** What the characters selected in the Text or Callout being typed in look like (null: none selected, or not typing). */
   const [textSelection, setTextSelection] = useState<TextSelection | null>(null);
+  /** What the Text, Text box or Callout being typed in covers so far (Capture pixels); null when none is typed in. */
+  const [typingBounds, setTypingBounds] = useState<Crop | null>(null);
   // The user's own "return to Select after drawing" choice per tool (sticky too); a tool not in here uses its default.
   const [behavior, setBehavior] = useState<Record<string, boolean>>({});
   const stickyStyles = useStickyStyles(bridge, setToolStyles, setBehavior);
@@ -402,10 +404,14 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   const size = useMemo(() => (captureBytes ? readSize(captureBytes) : null), [captureBytes]);
   // The visible area: the whole Capture, a Crop of it, or (ticket 37) an area reaching past its edges.
   const crop = image?.model.crop ?? null;
-  const area = useMemo<Crop | null>(
-    () => (crop ? crop : size ? { x: 0, y: 0, ...size } : null),
-    [crop?.x, crop?.y, crop?.width, crop?.height, size], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  // While a box is typed in past the edge, the area shown grows to include it (a preview: the model's area follows
+  // when the edit ends, as one undo step with the typing), so what is typed never disappears off the canvas.
+  const area = useMemo<Crop | null>(() => {
+    const committed = crop ? crop : size ? { x: 0, y: 0, ...size } : null;
+    return committed && typingArea(committed, typingBounds);
+  }, [crop?.x, crop?.y, crop?.width, crop?.height, size, typingBounds]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Another image: nothing of this one is being typed in any more.
+  useEffect(() => setTypingBounds(null), [current?.id]);
   // While the Crop tool is active the view keeps the Crop margin around the canvas (room to drag the handles out), and
   // a view in Fit re-fits to it, gliding, when the tool is entered or left (a zoom the user chose stays as chosen).
   const cropping = tool === CROP_TOOL.id;
@@ -496,6 +502,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     onLimit: () => report(AREA_LIMIT_MESSAGE),
     onMovePointer: (x, y) => void bridge.movePointer(x, y).catch(() => {}),
     onTextSelection: setTextSelection,
+    onTyping: setTypingBounds,
     onSelect: (ids) => {
       setSelectedIds([...ids]);
       if (ids.length > 0) setSelection(NO_SELECTION); // working on an Annotation: Delete means it, not the picked thumbnails

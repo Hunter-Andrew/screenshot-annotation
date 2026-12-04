@@ -110,6 +110,36 @@ describe("an Annotation that reaches past the edge", () => {
   });
 });
 
+describe("a box typed in past the edge", () => {
+  const TEXT_BOUNDS = { x: 20, y: 10, width: 35.5, height: 12 }; // past the Capture's right edge (40)
+
+  it("shows the area grown to include it while it is typed in, without changing the image until the edit ends", async () => {
+    const { kit } = await openWithCapture();
+    await act(async () => kit.latest.events.onTyping!(TEXT_BOUNDS));
+    expect(kit.latest.layout.area).toEqual({ x: 0, y: 0, width: 56, height: 30 });
+    expect(kit.latest.model!.crop).toBeNull();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+    // Typing more widens it further; the edit ending (the box is added) makes the area the image's own.
+    await act(async () => kit.latest.events.onTyping!({ ...TEXT_BOUNDS, width: 50 }));
+    expect(kit.latest.layout.area).toEqual({ x: 0, y: 0, width: 70, height: 30 });
+    await act(async () => {
+      kit.latest.draw({ ...RECT, id: "t1" }, { ...TEXT_BOUNDS, width: 50 });
+      kit.latest.events.onTyping!(null);
+    });
+    expect(kit.latest.model!.crop).toEqual({ x: 0, y: 0, width: 70, height: 30 });
+    expect(kit.latest.layout.area).toEqual({ x: 0, y: 0, width: 70, height: 30 });
+  });
+
+  it("goes back to the image's area when the edit ends with nothing added", async () => {
+    const { kit } = await openWithCapture();
+    await act(async () => kit.latest.events.onTyping!(TEXT_BOUNDS));
+    await act(async () => kit.latest.events.onTyping!(null));
+    expect(kit.latest.layout.area).toEqual({ x: 0, y: 0, width: 40, height: 30 });
+    expect(kit.latest.model!.crop).toBeNull();
+  });
+});
+
 describe("the Crop tool's handles", () => {
   it("dragging one outward expands the image, is one step, and leaves the Crop tool on", async () => {
     const { kit } = await openWithCapture();
