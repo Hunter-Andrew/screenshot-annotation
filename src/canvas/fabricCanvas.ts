@@ -9,7 +9,7 @@ import { kindOf } from "../core/annotations";
 import { erasePieces } from "../core/annotations/erase";
 import { highlightKind } from "../core/annotations/highlight";
 import type { DrawOptions, Point } from "../core/annotations";
-import { cropFromDrag, MIN_CROP } from "../core/crop";
+import { cropFromDrag, MIN_CROP, sameCrop } from "../core/crop";
 import { newAnnotationId, type Annotation, type AnnotationType, type AnnotationModel, type Crop } from "../core/annotation";
 import { DEFAULT_ERASER_SIZE, mouseSpeedFactor, type Style } from "../core/propertyGroups";
 import { Backdrop } from "./backdrop";
@@ -184,6 +184,25 @@ export function createFabricCanvas(host: HTMLElement, { events, imageUrl, layout
   /** Ends the box being typed in without a trace (see `cancelTyping`); null when none is. */
   let cancelPending: (() => void) | null = null;
   const textStyling = watchTextSelection(canvas, (selection) => events.onTextSelection?.(selection));
+  /**
+   * While a box is typed in, the editor shows the area grown to include it (so the text being typed never runs off the
+   * canvas out of sight): after each render, what the box covers is reported when it changed, and null once no box is
+   * typed in. Each render, not each key, so a widened box, a bigger run or a restyle are caught as well as typing.
+   */
+  let typingReported: Crop | null = null;
+  const reportTyping = () => {
+    const active = pending ?? canvas.getActiveObject();
+    const editing = active && (active as unknown as { isEditing?: boolean }).isEditing ? active : null;
+    // Only a Text, Text box or Callout is ever typed in, and each of them grows the area.
+    const bounds = editing ? boundsOf(editing) : null;
+    if (sameCrop(bounds, typingReported)) return;
+    typingReported = bounds;
+    events.onTyping?.(bounds);
+  };
+  canvas.on("after:render", ({ ctx }) => {
+    if (ctx === canvas.getContext()) reportTyping();
+  });
+  canvas.on("text:editing:exited", () => queueMicrotask(reportTyping));
 
   // --- the Pen's Eraser mode ---------------------------------------------------------------------
   /** Eraser mode is on: the Pen tool is active and its Mode group says Eraser. */
