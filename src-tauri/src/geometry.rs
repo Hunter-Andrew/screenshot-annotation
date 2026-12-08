@@ -91,11 +91,39 @@ pub struct WindowFacts {
     pub cloaked: bool,
     /// The desktop / wallpaper host (Progman, WorkerW): not something to capture as a window.
     pub shell_background: bool,
+    /// For a Chrome window: the web page on screen in it (the active tab's content, below the
+    /// toolbar and bookmarks bar), on the virtual screen. `None` for any other window.
+    pub page: Option<MonitorBounds>,
+}
+
+/// The browsers whose windows offer their page as a target of its own: Chrome, and the
+/// Chromium browsers that build their windows the same way. Matched on the executable's file
+/// name (the path's last part), any case. Other Chromium-based programs (Electron apps such as
+/// VS Code) are not browsers and are left out.
+pub fn is_page_browser(executable_path: &str) -> bool {
+    let name = executable_path.rsplit(['\\', '/']).next().unwrap_or("");
+    ["chrome.exe", "msedge.exe", "brave.exe"].iter().any(|b| name.eq_ignore_ascii_case(b))
+}
+
+/// The overlap of two rectangles on the virtual screen; `None` when they do not overlap.
+fn intersect(a: MonitorBounds, b: MonitorBounds) -> Option<MonitorBounds> {
+    let left = (a.x as i64).max(b.x as i64);
+    let top = (a.y as i64).max(b.y as i64);
+    let right = (a.x as i64 + a.width as i64).min(b.x as i64 + b.width as i64);
+    let bottom = (a.y as i64 + a.height as i64).min(b.y as i64 + b.height as i64);
+    if right <= left || bottom <= top {
+        return None;
+    }
+    Some(MonitorBounds { x: left as i32, y: top as i32, width: (right - left) as u32, height: (bottom - top) as u32 })
 }
 
 /// The rectangles of the windows that can be picked, in the order given (the OS enumerates
 /// top-level windows from the top of the z-order down, and that order is kept). `excluded` are
 /// handles that must never appear: the capture overlays themselves.
+///
+/// A window with a `page` (Chrome) gives two: its page first, kept inside the window's frame,
+/// then the whole window. The overlay hit-tests top first, so the pointer over the page picks
+/// the page, and over the tab strip, address bar or bookmarks bar picks the whole window.
 pub fn pickable_rects(windows: &[WindowFacts], excluded: &[isize]) -> Vec<MonitorBounds> {
     windows
         .iter()
@@ -108,7 +136,10 @@ pub fn pickable_rects(windows: &[WindowFacts], excluded: &[isize]) -> Vec<Monito
                 && w.rect.height > 0
                 && !excluded.contains(&w.handle)
         })
-        .map(|w| w.rect)
+        .flat_map(|w| {
+            let page = w.page.and_then(|p| intersect(p, w.rect)).filter(|p| *p != w.rect);
+            page.into_iter().chain(std::iter::once(w.rect))
+        })
         .collect()
 }
 
@@ -251,7 +282,44 @@ mod tests {
     }
 
     fn facts(handle: isize, r: MonitorBounds) -> WindowFacts {
-        WindowFacts { handle, rect: r, visible: true, minimized: false, cloaked: false, shell_background: false }
+        WindowFacts { handle, rect: r, visible: true, minimized: false, cloaked: false, shell_background: false, page: None }
+    }
+
+    #[test]
+    fn a_chrome_window_offers_its_page_above_the_whole_window() {
+        let list = [
+            facts(1, rect(500, 500, 100, 100)),
+            WindowFacts { page: Some(rect(0, 120, 1920, 920)), ..facts(2, rect(0, 0, 1920, 1040)) },
+            facts(3, rect(0, 0, 1920, 1080)),
+        ];
+        assert_eq!(
+            pickable_rects(&list, &[]),
+            vec![rect(500, 500, 100, 100), rect(0, 120, 1920, 920), rect(0, 0, 1920, 1040), rect(0, 0, 1920, 1080)]
+        );
+    }
+
+    #[test]
+    fn a_page_is_kept_inside_its_window_and_dropped_when_it_adds_nothing() {
+        // Spills past the frame (e.g. a maximized window's page under the hidden border): clipped.
+        let spill = WindowFacts { page: Some(rect(-8, 100, 1936, 988)), ..facts(1, rect(0, 0, 1920, 1080)) };
+        assert_eq!(pickable_rects(&[spill], &[]), vec![rect(0, 100, 1920, 980), rect(0, 0, 1920, 1080)]);
+        // Fills the window (full screen, F11) or misses it: the window alone.
+        let full = WindowFacts { page: Some(rect(0, 0, 1920, 1080)), ..facts(2, rect(0, 0, 1920, 1080)) };
+        let elsewhere = WindowFacts { page: Some(rect(3000, 0, 10, 10)), ..facts(3, rect(0, 0, 50, 50)) };
+        assert_eq!(pickable_rects(&[full, elsewhere], &[]), vec![rect(0, 0, 1920, 1080), rect(0, 0, 50, 50)]);
+        // A hidden window's page goes with it.
+        let hidden = WindowFacts { visible: false, page: Some(rect(0, 10, 10, 10)), ..facts(4, rect(0, 0, 50, 50)) };
+        assert_eq!(pickable_rects(&[hidden], &[]), vec![]);
+    }
+
+    #[test]
+    fn only_browsers_offer_a_page() {
+        assert!(is_page_browser(r"C:\Program Files\Google\Chrome\Application\chrome.exe"));
+        assert!(is_page_browser(r"C:\Program Files (x86)\Microsoft\Edge\Application\MSEDGE.EXE"));
+        assert!(is_page_browser("brave.exe"));
+        assert!(!is_page_browser(r"C:\Users\a\AppData\Local\Programs\Microsoft VS Code\Code.exe"));
+        assert!(!is_page_browser(r"C:\tools\notchrome.exe"));
+        assert!(!is_page_browser(""));
     }
 
     #[test]

@@ -65,7 +65,8 @@ export function Overlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: 
  * the magnifier always shows with the hex code of the pixel in its middle, a click picks that pixel and
  * Esc picks nothing. No region, window or monitor is chosen then.
  * Drag to select (the region stops at this monitor's edge) and release to capture at once;
- * hover highlights the window under the pointer and a click captures its visible rectangle;
+ * hover highlights the window under the pointer and a click captures its visible rectangle (over a
+ * Chrome window's page, the page alone: the platform lists it above its window, see geometry.rs);
  * the monitor key (Space) takes the whole monitor under the mouse pointer, Esc cancels, the magnifier
  * key (M) toggles the magnifier; the keys come from the shortcut registry and may be remapped.
  * Mouse-pointer-free by construction: the frame was read with the pointer not drawn.
