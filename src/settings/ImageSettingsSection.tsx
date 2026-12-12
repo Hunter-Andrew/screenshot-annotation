@@ -260,7 +260,7 @@ export function ImageSettingsSection({ bridge }: { bridge: PlatformBridge }) {
       />
       <NumberSetting
         label="Text minimum width (px)"
-        hint="Text you place with the Text tool is at least this wide: a narrower drag, or a click, widens it to this. It applies only when placing; resizing by hand is never overridden. 0 means no minimum. The default is the width of a placed Callout. Range:"
+        hint="Text you place with the Text tool by a click, or by a drag narrower than this, fits its words: it grows to the right as you type and only wraps onto the next line once it is this wide. A wider drag wraps at the width you dragged. Resizing a box's width by hand fixes it at that width. 0 turns this off (a click then makes a 240 px box). The default is the width of a placed Callout. Range:"
         range={TEXT_MIN_WIDTH}
         value={settings?.textMinWidth}
         onCommit={(value) => save({ textMinWidth: value }, () => bridge.setTextMinWidth(value), "setTextMinWidth")}

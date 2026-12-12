@@ -14,7 +14,7 @@ export interface Size {
 
 /** Settings that shape a drawn Annotation as it is placed (never applied to one that already exists). */
 export interface DrawOptions {
-  /** The least width of a Text when it is placed, in Capture pixels (0 or absent: none). */
+  /** How wide a Text placed by a click or a narrower drag grows before it wraps, in Capture pixels (0 or absent: off). */
   textMinWidth?: number;
 }
 

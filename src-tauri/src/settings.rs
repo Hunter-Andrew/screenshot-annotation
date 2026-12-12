@@ -54,8 +54,8 @@
 //! - `textAutoWiden` (true by default): whether a Text box or Callout widens itself while it is typed in, when its
 //!   lines would be taller than `textMaxHeightRatio` times its width.
 //! - `textMaxHeightRatio` (0.5 to 20, to a tenth, default 2): that ratio; a number outside the range is brought into it.
-//! - `textMinWidth` (0 to 2000 pixels, default 240): the least width a Text gets when it is placed (a narrower
-//!   drag, or a click, widens to it). It applies only while placing; 0 means no minimum.
+//! - `textMinWidth` (0 to 2000 pixels, default 240): how wide a Text placed by a click, or by a narrower drag, may
+//!   grow as it is typed in before its lines wrap (the box fits its text up to that). 0 turns it off.
 //! - `blankWidth` / `blankHeight` (1 to 8192 pixels, default 1920 x 1080): the size of a new blank canvas.
 //! - `libraryStripCollapsed` (false by default): whether the Library Strip along the bottom of the editor is
 //!   collapsed to one slim row. The panel icon in the strip's header changes it; it is kept between launches.

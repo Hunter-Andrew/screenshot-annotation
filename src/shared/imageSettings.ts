@@ -36,7 +36,7 @@ export interface ImageSettings {
   textAutoWiden: boolean;
   /** How many times taller than wide the lines of a Text box may be before it widens itself while typing (0.5 to 20, to a tenth). */
   textMaxHeightRatio: number;
-  /** The least width (Capture pixels) a Text gets when it is placed: a narrower drag, or a click, widens to it. Placing only; 0 is no minimum. */
+  /** How wide (Capture pixels) a Text placed by a click, or by a narrower drag, grows as it is typed in before its lines wrap. 0 is off. */
   textMinWidth: number;
   /** The size a new blank canvas starts with, in pixels (each 1 to 8192, the most an image may be on a side). */
   blankWidth: number;
@@ -59,7 +59,7 @@ export const CANVAS_MARGIN: NumberRange = { min: 0, max: 200, default: 16 };
 export const CROP_MARGIN: NumberRange = { min: 0, max: 400, default: 150 };
 /** The tallest a Text box's lines may be, as a multiple of its width, before "Widen narrow text boxes" widens it. */
 export const TEXT_MAX_HEIGHT_RATIO: NumberRange = { min: 0.5, max: 20, default: 2, decimals: 1 };
-/** The least width of a Text when it is placed (the width of a placed Callout until changed). */
+/** Where a Text that fits its text starts to wrap (the width of a placed Callout until changed). */
 export const TEXT_MIN_WIDTH: NumberRange = { min: 0, max: 2000, default: 240 };
 /** The width and height of a new blank canvas; 8192 is `MAX_AREA_SIDE`. */
 export const BLANK_WIDTH: NumberRange = { min: 1, max: 8192, default: 1920 };

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// The Text minimum width and the Text box tool, Ctrl+Z on a box just placed, moving a Callout without or with its tail,
+// The Text minimum width (where a Text starts to wrap) and the Text box tool, Ctrl+Z on a box just placed, moving a Callout without or with its tail,
 // and the right-click menu: in real Chromium with the real Fabric canvas and the fake bridge.
 
 interface Saved {
@@ -11,6 +11,7 @@ interface Saved {
   width: number;
   text: string;
   tip?: { x: number; y: number };
+  fit?: { min: number; wrap: number } | null;
 }
 interface Bridge {
   simulateCapture(shot: { width: number; height: number; rgba: Uint8Array; capturedAt?: Date }): void;
@@ -47,33 +48,74 @@ async function saved(page: Page): Promise<Saved[]> {
 const expectSaved = (page: Page, check: (all: Saved[]) => boolean, message: string) =>
   expect.poll(async () => check(await saved(page)), { message, timeout: 6000, intervals: [200] }).toBe(true);
 
-test("a narrow drag with the Text tool widens to the minimum width, only at placement; the Text box tool is not affected", async ({ page }) => {
+test("a Text grows rightwards as it is typed in and only wraps at the minimum width; a hand resize fixes its width", async ({ page }) => {
   const at = await open(page);
+  const textOf = async () => (await saved(page)).find((a) => a.type === "text")!;
 
-  // Text (T): a 60 px drag becomes the 240 px default minimum.
+  // Text (T): a click makes a box that fits its words, its left edge at the click.
   await page.keyboard.press("t");
-  const from = at(100, 100);
-  const to = at(160, 180);
+  const click = at(100, 100);
+  await page.mouse.click(click.x, click.y);
+  await expect(page.locator("textarea")).toBeFocused();
+  await page.keyboard.type("Hi");
+  await page.keyboard.press("Escape");
+  await expectSaved(page, ([t]) => t?.text === "Hi", "the text is saved");
+  const short = await textOf();
+  expect(short.x).toBe(100);
+  expect(short.width).toBeGreaterThan(10);
+  expect(short.width).toBeLessThan(120); // far narrower than the 240 px minimum
+
+  // Typing on grows it to the right, up to the minimum width, then the lines wrap there.
+  await page.mouse.dblclick(at(short.x + 5, short.y + 20).x, at(short.x + 5, short.y + 20).y);
+  await expect(page.locator("textarea")).toBeFocused();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("Hi there, this line is long enough to wrap");
+  await page.keyboard.press("Escape");
+  await expectSaved(page, ([t]) => t?.text.endsWith("wrap") ?? false, "the longer text is saved");
+  // Wrapped at 240 px: the box is as wide as its longest wrapped line, so no wider than that.
+  const long = await textOf();
+  expect(long.x).toBe(100);
+  expect(long.width).toBeGreaterThan(180);
+  expect(long.width).toBeLessThanOrEqual(240);
+
+  // Deleting words shrinks it back to the shorter line.
+  await page.keyboard.press("Escape");
+  await page.mouse.dblclick(at(110, 120).x, at(110, 120).y);
+  await expect(page.locator("textarea")).toBeFocused();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("Ok");
+  await page.keyboard.press("Escape");
+  await expectSaved(page, ([t]) => t?.text === "Ok", "the shorter text is saved");
+  const shrunk = await textOf();
+  expect(shrunk.x).toBe(100);
+  expect(shrunk.width).toBeLessThan(120);
+
+  // Resizing by hand fixes the width: drag the right-middle handle out, then typing more wraps at that width.
+  await page.keyboard.press("Escape");
+  await page.mouse.click(at(105, 120).x, at(105, 120).y);
+  const handle = at(100 + shrunk.width + 10, 100 + 20);
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 200, handle.y, { steps: 5 });
+  await page.mouse.up();
+  await expectSaved(page, ([t]) => (t?.width ?? 0) > 200, "a hand-widened text is saved");
+  const widened = await textOf();
+  expect(widened).toMatchObject({ fit: null });
+
+  // A narrow drag starts at its own width and never gets narrower than it.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("t");
+  const from = at(100, 250);
+  const to = at(180, 320);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 5 });
   await page.mouse.up();
   await expect(page.locator("textarea")).toBeFocused();
-  await page.keyboard.type("Note");
+  await page.keyboard.type("A");
   await page.keyboard.press("Escape");
-  await expectSaved(page, ([t]) => t?.text === "Note", "the text is saved");
-  const [text] = await saved(page);
-  expect(text).toMatchObject({ type: "text", width: 240 });
-
-  // Resizing by hand below the minimum is never overridden: drag the right-middle handle in.
-  await page.keyboard.press("Escape");
-  const handle = at(100 + 240 + 10, 100 + 40);
-  await page.mouse.click(at(120, 140).x, at(120, 140).y);
-  await page.mouse.move(handle.x, handle.y);
-  await page.mouse.down();
-  await page.mouse.move(handle.x - 150, handle.y, { steps: 5 });
-  await page.mouse.up();
-  await expectSaved(page, ([t]) => (t?.width ?? 999) < 240, "a hand-narrowed text stays narrow");
+  await expectSaved(page, (all) => all.some((a) => a.text === "A"), "the dragged text is saved");
+  expect((await saved(page)).find((a) => a.text === "A")).toMatchObject({ x: 100, width: 80 });
 
   // Text box (X): no tail, same four style groups, and the narrow drag stays narrow.
   await page.keyboard.press("x");
