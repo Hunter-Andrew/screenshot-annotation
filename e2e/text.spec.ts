@@ -25,11 +25,12 @@ type InPage = { __fakeBridge: Bridge };
 
 test.use({ viewport: { width: 1100, height: 760 } });
 
-// These specs measure the area a drag draws, so they run with no minimum width (that setting is tested in textBoxAndMove.spec.ts).
+// These specs measure the area a drag draws, so they run with no minimum width (that setting is tested in textBoxAndMove.spec.ts)
+// and with the text box height limit at 2, where the boxes they draw are wide enough not to widen themselves.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const stored = JSON.parse(localStorage.getItem("fake.imageSettings") ?? "{}");
-    localStorage.setItem("fake.imageSettings", JSON.stringify({ ...stored, textMinWidth: 0 }));
+    localStorage.setItem("fake.imageSettings", JSON.stringify({ ...stored, textMinWidth: 0, textMaxHeightRatio: 2 }));
   });
 });
 

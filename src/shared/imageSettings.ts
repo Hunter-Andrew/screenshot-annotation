@@ -58,7 +58,7 @@ export const CANVAS_MARGIN: NumberRange = { min: 0, max: 200, default: 16 };
 /** The Canvas margin while the Crop tool is active (room to drag the handles outwards). */
 export const CROP_MARGIN: NumberRange = { min: 0, max: 400, default: 150 };
 /** The tallest a Text box's lines may be, as a multiple of its width, before "Widen narrow text boxes" widens it. */
-export const TEXT_MAX_HEIGHT_RATIO: NumberRange = { min: 0.5, max: 20, default: 2, decimals: 1 };
+export const TEXT_MAX_HEIGHT_RATIO: NumberRange = { min: 0.5, max: 20, default: 0.7, decimals: 1 };
 /** Where a Text that fits its text starts to wrap (the width of a placed Callout until changed). */
 export const TEXT_MIN_WIDTH: NumberRange = { min: 0, max: 2000, default: 240 };
 /** The width and height of a new blank canvas; 8192 is `MAX_AREA_SIDE`. */

@@ -53,7 +53,7 @@
 //!   largest zoom); off shows such an image at 100%.
 //! - `textAutoWiden` (true by default): whether a Text box or Callout widens itself while it is typed in, when its
 //!   lines would be taller than `textMaxHeightRatio` times its width.
-//! - `textMaxHeightRatio` (0.5 to 20, to a tenth, default 2): that ratio; a number outside the range is brought into it.
+//! - `textMaxHeightRatio` (0.5 to 20, to a tenth, default 0.7): that ratio; a number outside the range is brought into it.
 //! - `textMinWidth` (0 to 2000 pixels, default 240): how wide a Text placed by a click, or by a narrower drag, may
 //!   grow as it is typed in before its lines wrap (the box fits its text up to that). 0 turns it off.
 //! - `blankWidth` / `blankHeight` (1 to 8192 pixels, default 1920 x 1080): the size of a new blank canvas.
@@ -243,7 +243,7 @@ pub const TEXT_MIN_WIDTH: Range = Range { min: 0, max: 2000, default: 240 };
 /// The size of a new blank canvas; `BLANK_WIDTH` / `BLANK_HEIGHT` in src/shared/imageSettings.ts must match.
 pub const BLANK_WIDTH: Range = Range { min: 1, max: 8192, default: 1920 };
 pub const BLANK_HEIGHT: Range = Range { min: 1, max: 8192, default: 1080 };
-pub const TEXT_MAX_HEIGHT_RATIO: DecimalRange = DecimalRange { min: 0.5, max: 20.0, default: 2.0 };
+pub const TEXT_MAX_HEIGHT_RATIO: DecimalRange = DecimalRange { min: 0.5, max: 20.0, default: 0.7 };
 pub const DEFAULT_DARK_BACKGROUND: &str = "#191919";
 
 /// True for `#` followed by exactly six hex digits (either case).
@@ -1173,14 +1173,14 @@ mod tests {
     }
 
     #[test]
-    fn text_box_widening_is_on_at_2_times_by_default_and_the_ratio_stays_in_its_range() {
+    fn text_box_widening_is_on_at_0_7_times_by_default_and_the_ratio_stays_in_its_range() {
         let dir = temp_dir("text-widen");
         let mut s = load(&dir);
-        assert_eq!((s.text_auto_widen, s.text_max_height_ratio), (true, 2.0));
+        assert_eq!((s.text_auto_widen, s.text_max_height_ratio), (true, 0.7));
         assert!(set_text_max_height_ratio(&dir, &mut s, 0.4).is_err());
         assert!(set_text_max_height_ratio(&dir, &mut s, 21.0).is_err());
         assert!(set_text_max_height_ratio(&dir, &mut s, 1.25).is_err());
-        assert_eq!(s.text_max_height_ratio, 2.0);
+        assert_eq!(s.text_max_height_ratio, 0.7);
         set_text_max_height_ratio(&dir, &mut s, 0.5).unwrap();
         assert_eq!(load(&dir).text_max_height_ratio, 0.5);
         set_text_max_height_ratio(&dir, &mut s, 20.0).unwrap();
@@ -1191,7 +1191,7 @@ mod tests {
         let back = load(&dir);
         assert_eq!((back.text_auto_widen, back.text_max_height_ratio), (true, 20.0));
         fs::write(dir.join(FILE_NAME), br#"{"textMaxHeightRatio":"x"}"#).unwrap();
-        assert_eq!(load(&dir).text_max_height_ratio, 2.0);
+        assert_eq!(load(&dir).text_max_height_ratio, 0.7);
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1244,7 +1244,7 @@ mod tests {
                 tool_column_collapsed: false,
                 app_theme: "system".into(),
                 text_auto_widen: true,
-                text_max_height_ratio: 2.0,
+                text_max_height_ratio: 0.7,
                 text_min_width: 240,
                 blank_width: 1920,
                 blank_height: 1080,

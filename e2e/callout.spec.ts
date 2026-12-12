@@ -165,6 +165,11 @@ test("dragging a callout with the tail on: the press is the tip, the release is 
 });
 
 test("a callout dragged up and to the left puts its box above and left of the release, and a long text grows it", async ({ page }) => {
+  // The box keeps its 240 px width (grows downward) only with the text box height limit at 2: lower widens it.
+  await page.addInitScript(() => {
+    const stored = JSON.parse(localStorage.getItem("fake.imageSettings") ?? "{}");
+    localStorage.setItem("fake.imageSettings", JSON.stringify({ ...stored, textMaxHeightRatio: 2 }));
+  });
   await page.goto("/");
   await capture(page, 600, 400);
   await page.getByRole("button", { name: "100%" }).click();
