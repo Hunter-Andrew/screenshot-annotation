@@ -17,7 +17,7 @@ mod win {
     use super::MonitorFrame;
     use crate::capture_image::bgra_to_opaque_rgba;
     use crate::geometry::MonitorBounds;
-    use crate::geometry::WindowFacts;
+    use crate::geometry::{is_page_browser, WindowFacts};
     use windows::core::BOOL;
     use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
@@ -26,9 +26,68 @@ mod win {
         GetDC, GetDIBits, GetMonitorInfoW, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
         CAPTUREBLT, DIB_RGB_COLORS, HDC, HMONITOR, MONITORINFO, SRCCOPY,
     };
-    use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetClassNameW, GetCursorPos, GetWindowRect, IsIconic, IsWindowVisible,
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumChildWindows, EnumWindows, GetClassNameW, GetCursorPos, GetWindowRect, GetWindowThreadProcessId,
+        IsIconic, IsWindowVisible,
+    };
+
+    unsafe fn class_name(hwnd: HWND) -> String {
+        let mut class = [0u16; 64];
+        let len = GetClassNameW(hwnd, &mut class).max(0) as usize;
+        String::from_utf16_lossy(&class[..len])
+    }
+
+    /// The full path of the program that owns a window; `None` when it cannot be read (e.g. an
+    /// elevated process).
+    unsafe fn executable_of(hwnd: HWND) -> Option<String> {
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == 0 {
+            return None;
+        }
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut path = [0u16; 1024];
+        let mut len = path.len() as u32;
+        let read = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &mut len);
+        let _ = CloseHandle(process);
+        read.ok()?;
+        Some(String::from_utf16_lossy(&path[..len as usize]))
+    }
+
+    unsafe extern "system" fn collect_page(hwnd: HWND, data: LPARAM) -> BOOL {
+        let best = &mut *(data.0 as *mut Option<MonitorBounds>);
+        // Chrome sizes this child window to the web contents of the tab on show; a background
+        // tab's (and a hidden DevTools') is hidden.
+        if !IsWindowVisible(hwnd).as_bool() || class_name(hwnd) != "Chrome_RenderWidgetHostHWND" {
+            return BOOL(1);
+        }
+        let mut r = RECT::default();
+        if GetWindowRect(hwnd, &mut r).is_err() || r.right <= r.left || r.bottom <= r.top {
+            return BOOL(1);
+        }
+        let rect = MonitorBounds { x: r.left, y: r.top, width: (r.right - r.left) as u32, height: (r.bottom - r.top) as u32 };
+        // The page, not docked DevTools beside it: the larger one.
+        let area = |b: &MonitorBounds| b.width as u64 * b.height as u64;
+        if best.as_ref().is_none_or(|b| area(&rect) > area(b)) {
+            *best = Some(rect);
+        }
+        BOOL(1)
+    }
+
+    /// The page shown in a Chrome window: the area below its toolbar and bookmarks bar.
+    unsafe fn page_of(hwnd: HWND, class: &str) -> Option<MonitorBounds> {
+        if class != "Chrome_WidgetWin_1" || !executable_of(hwnd).is_some_and(|p| is_page_browser(&p)) {
+            return None;
+        }
+        let mut best: Option<MonitorBounds> = None;
+        let _ = EnumChildWindows(Some(hwnd), Some(collect_page), LPARAM(&mut best as *mut _ as isize));
+        best
+    }
 
     unsafe extern "system" fn collect(monitor: HMONITOR, _dc: HDC, _rect: *mut RECT, data: LPARAM) -> BOOL {
         let monitors = &mut *(data.0 as *mut Vec<HMONITOR>);
@@ -65,9 +124,10 @@ mod win {
             (&mut cloaked as *mut u32).cast(),
             std::mem::size_of::<u32>() as u32,
         );
-        let mut class = [0u16; 64];
-        let len = GetClassNameW(hwnd, &mut class).max(0) as usize;
-        let class = String::from_utf16_lossy(&class[..len]);
+        let class = class_name(hwnd);
+        let visible = IsWindowVisible(hwnd).as_bool();
+        let minimized = IsIconic(hwnd).as_bool();
+        let page = if visible && !minimized && cloaked == 0 { page_of(hwnd, &class) } else { None };
         facts.push(WindowFacts {
             handle: hwnd.0 as isize,
             rect: MonitorBounds {
@@ -76,11 +136,12 @@ mod win {
                 width: (frame.right - frame.left).max(0) as u32,
                 height: (frame.bottom - frame.top).max(0) as u32,
             },
-            visible: IsWindowVisible(hwnd).as_bool(),
-            minimized: IsIconic(hwnd).as_bool(),
+            visible,
+            minimized,
             cloaked: cloaked != 0,
             // The desktop and its wallpaper host cover whole monitors; they are not windows to capture.
             shell_background: class == "Progman" || class == "WorkerW",
+            page,
         });
         BOOL(1)
     }

@@ -58,6 +58,10 @@ For v1.2.1 (the Pen's Stroke assist: Smoothing and the experimental Mouse speed)
 - [ ] **Mouse speed survives leaving the window.** At -100, start a stroke near the editor's edge and move the mouse well past the window: the stroke keeps drawing, and on release the pointer comes back to the ink's end inside the editor.
 - [ ] **Normal and Drawing mode are untouched.** At Normal (double-click the slider) the pointer stays visible and is never moved. In Drawing mode (Alt+D) the pen is neither smoothed nor sped up.
 
+For the Chrome page pick (capture overlay), on top of the lists above (Windows only; the Linux tests cannot see Chrome's windows):
+
+- [ ] **Hovering a Chrome page outlines only the page.** Open Chrome with the bookmarks bar showing and press Print Screen. Hover the web page: the outline and pixel size cover only the page, from just below the bookmarks bar to the bottom of the window (no tab strip, address bar, bookmarks bar or window border). Hover the tab strip or the address bar: the outline jumps to the whole window, as before. Click on the page: the Capture is exactly the page as it was on screen (not the full scrolled page), at native resolution. Repeat with the bookmarks bar hidden, with Chrome maximized and not, with DevTools docked to the right (the page alone is picked, not DevTools), on a monitor at 125% or 150%, and with a second Chrome window in front of the first (the front one wins). Then the same in Edge. VS Code (an Electron app) still picks only as a whole window.
+
 Already checked on earlier releases and only worth repeating if the installer or capture code changed: no-admin install, uninstall leaves `Pictures\Sigil (Screenshot Annotation)` alone, capture on all monitors, Teams and Outlook paste, Discard to the Recycle Bin.
 
 ## Full checklist (reference)
