@@ -33,7 +33,7 @@ export interface CanvasLayout {
   showOutside: boolean;
   /** Text boxes and Callouts widen when their lines are taller than this many times their width (Settings); null or absent: they do not. */
   textWidenRatio?: number | null;
-  /** The least width (Capture pixels) a Text gets when it is placed (Settings); 0 or absent: none. Placing only. */
+  /** How wide (Capture pixels) a Text placed by a click or a narrower drag grows before it wraps (Settings); 0 or absent: off. */
   textMinWidth?: number;
 }
 

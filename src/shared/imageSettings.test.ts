@@ -15,7 +15,7 @@ describe("sanitizeImageSettings", () => {
       toolColumnCollapsed: false,
       appTheme: "system",
       textAutoWiden: true,
-      textMaxHeightRatio: 2,
+      textMaxHeightRatio: 0.7,
       textMinWidth: 240,
       blankWidth: 1920,
       blankHeight: 1080,
@@ -25,7 +25,7 @@ describe("sanitizeImageSettings", () => {
 
   it("keeps valid values, clamps numbers into their range, and defaults anything that is not a whole number", () => {
     const value = sanitizeImageSettings({ background: "white", checkerboard: "dark", canvasMargin: 3, outsideDarkness: "x", showOutsideDefault: false });
-    expect(value).toEqual({ background: "white", checkerboard: "dark", canvasMargin: 3, cropMargin: 150, fitEnlarges: true, darkBackground: "#191919", outsideDarkness: 95, libraryStripCollapsed: false, toolColumnCollapsed: false, appTheme: "system", textAutoWiden: true, textMaxHeightRatio: 2, textMinWidth: 240, blankWidth: 1920, blankHeight: 1080 });
+    expect(value).toEqual({ background: "white", checkerboard: "dark", canvasMargin: 3, cropMargin: 150, fitEnlarges: true, darkBackground: "#191919", outsideDarkness: 95, libraryStripCollapsed: false, toolColumnCollapsed: false, appTheme: "system", textAutoWiden: true, textMaxHeightRatio: 0.7, textMinWidth: 240, blankWidth: 1920, blankHeight: 1080 });
     expect(sanitizeImageSettings({ canvasMargin: 1.5, outsideDarkness: 100 })).toMatchObject({ canvasMargin: 16, outsideDarkness: 99.9 });
     expect(sanitizeImageSettings({ appTheme: "light" }).appTheme).toBe("light");
     expect(sanitizeImageSettings({ appTheme: "pink" }).appTheme).toBe("system");
@@ -69,13 +69,13 @@ describe("the text box widening settings", () => {
     expect(sanitizeImageSettings({ textAutoWiden: "no" }).textAutoWiden).toBe(true);
   });
 
-  it("the ratio runs from 0.5 to 20 in tenths, 2 by default", () => {
+  it("the ratio runs from 0.5 to 20 in tenths, 0.7 by default", () => {
     expect(sanitizeImageSettings({ textMaxHeightRatio: 7 }).textMaxHeightRatio).toBe(7);
     expect(sanitizeImageSettings({ textMaxHeightRatio: 0.5 }).textMaxHeightRatio).toBe(0.5);
     expect(sanitizeImageSettings({ textMaxHeightRatio: 1.26 }).textMaxHeightRatio).toBe(1.3);
     expect(sanitizeImageSettings({ textMaxHeightRatio: 0.1 }).textMaxHeightRatio).toBe(0.5);
     expect(sanitizeImageSettings({ textMaxHeightRatio: 99 }).textMaxHeightRatio).toBe(20);
-    for (const bad of ["x", null, Number.NaN]) expect(sanitizeImageSettings({ textMaxHeightRatio: bad }).textMaxHeightRatio).toBe(2);
+    for (const bad of ["x", null, Number.NaN]) expect(sanitizeImageSettings({ textMaxHeightRatio: bad }).textMaxHeightRatio).toBe(0.7);
     expect(inRange(TEXT_MAX_HEIGHT_RATIO, 1.5)).toBe(true);
     expect(inRange(TEXT_MAX_HEIGHT_RATIO, 1.55)).toBe(false);
     expect(inRange(TEXT_MAX_HEIGHT_RATIO, 0.4)).toBe(false);

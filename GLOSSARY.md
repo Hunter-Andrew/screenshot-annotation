@@ -51,6 +51,10 @@ _Avoid_: Speech bubble, note
 An Annotation of boxed text with no tail: the Callout's box (Stroke, Fill, Font, Text outline) as a tool of its own, drawn like Text by a click or a dragged-out area. It may have no text, like a Callout. (A Callout saved with its tail switched off, from before the two were split, opens as a Text box.)
 _Avoid_: Callout without a tail, label
 
+**Fitting text**:
+A Text whose box fits its words: as wide as its longest line, growing to the right as it is typed in and shrinking when words are deleted, and wrapping only once it reaches its wrap width, the "Text minimum width" Setting (240 px by default) at the time it was placed. A Text placed by a click, or by a drag narrower than that, fits its text (never narrower than the dragged width); a wider drag is a box of the dragged width, fixed. Resizing its width by hand ends the fit: the box keeps the width given. Text, Text boxes and Callouts made before this (Dec 2026) keep their fixed width. The Text box and Callout tools never fit.
+_Avoid_: Auto width, minimum width (it is no longer the least width of the box)
+
 **Styled text** (run):
 Part of the text of a Text or Callout that has its own size, Bold, Italic, Underline or color, chosen while editing the box with the characters selected. Each such range of characters is a run (stored in the Annotation's `runs`, the text itself stays plain) and overrides only the properties it names; the rest follows the box's Font. Characters are selected with the keyboard or the mouse (a drag, a double-click on a word) and the Font controls then change only them; with a caret only they change the whole box. Alignment and the Text outline always belong to the whole box. A change of the whole box's size, Bold, Italic, Underline or color clears that property on every run, so "make everything 24 px" does what it says. A bigger run makes its line taller.
 _Avoid_: Rich text (in code and docs), span, formatting, mixed font

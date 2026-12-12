@@ -12,7 +12,7 @@
 // switched off), and leaving the box (a click elsewhere, Esc, another control) ends the edit.
 import { SELECTION_COLOR } from "../selectionColor";
 import { controlsUtils, Textbox } from "fabric";
-import { FONT_FAMILY, type TextAnnotation } from "../../core/annotations/text";
+import { FONT_FAMILY, fitWidth, type TextAnnotation, type TextFit } from "../../core/annotations/text";
 import { dragTextBox, HANDLES, type HandleName, widthForRatio } from "../../core/annotations/textBox";
 import { changedRunKeys, normalizeRuns, type Run, type RunFont, type RunKey, type SelectionFont, selectionFont, splitChars } from "../../core/annotations/runs";
 import { type Font, isUnderlined, type VerticalAlign, valignOf } from "../../core/propertyGroups";
@@ -46,6 +46,11 @@ export class TextShape extends Textbox {
    * times its width. Null: off. Set by the canvas from the Settings.
    */
   widenRatio: number | null = null;
+  /**
+   * The box fits its text (see `TextAnnotation.fit`): its width follows the longest line between `min` and `wrap`.
+   * Undefined for a box that never had one; null once a hand resize gave it a fixed width.
+   */
+  private fit: TextFit | null | undefined = undefined;
   /** True for a Callout: an edit that leaves no words leaves it empty instead of restoring the old words. */
   protected keepsEmptyText = false;
   /** The box's or a selection's look was changed in this edit by something other than typing (Ctrl+U, B or I, the Style panel). */
@@ -97,8 +102,12 @@ export class TextShape extends Textbox {
     this.on("mousedown", ({ e }) => {
       if (this.isEditing) e.preventDefault();
     });
-    // Typing into a narrow box widens it as the lines grow tall; the width is saved with the rest of the edit.
-    this.on("changed", () => this.widenToRatio());
+    // Typing into a box that fits its text sizes it to the lines, and into a narrow box widens it as the lines grow
+    // tall; the width is saved with the rest of the edit.
+    this.on("changed", () => {
+      this.widenToRatio();
+      this.fitToText();
+    });
     this.on("editing:exited", () => {
       // A change of look alone (Ctrl+U, or the Style panel's Font on a selection) changes no words, so Fabric reports nothing: tell the canvas the Annotation was modified.
       if (this.underlineToggled) {
@@ -117,6 +126,8 @@ export class TextShape extends Textbox {
   setModel(annotation: TextAnnotation): void {
     const previous = this.annotation as TextAnnotation | undefined;
     this.annotation = annotation;
+    // While typing, the fit may have been widened (see `widenToRatio`) and is saved when the edit ends.
+    if (!this.isEditing || this.fit === undefined) this.fit = annotation.fit;
     const { font, textOutline } = annotation;
     const outlined = textOutline.enabled && textOutline.width > 0;
     this.areaMinHeight = annotation.minHeight ?? 0;
@@ -145,8 +156,28 @@ export class TextShape extends Textbox {
       if (changed.length > 0) this.styles = withoutKeys(this.styles as FabricStyles, changed) as never;
     }
     this.initDimensions(); // the minimum height may have changed
+    this.fitToText(); // a bigger font or new words change the longest line
     this.setCoords();
     this.dirty = true;
+  }
+
+  /**
+   * A box that fits its text: lay the lines out at the wrap width, then make the box as wide as the longest of them
+   * (kept between the fit's `min` and `wrap`). The left edge stays put. Returns whether the width changed.
+   */
+  fitToText(): boolean {
+    const fit = this.fit;
+    if (!fit) return false;
+    const before = this.width;
+    this.set({ width: fit.wrap });
+    this.initDimensions();
+    let longest = 0;
+    for (let i = 0; i < this._textLines.length; i++) longest = Math.max(longest, this.getLineWidth(i));
+    this.set({ width: fitWidth(longest, fit) });
+    this.initDimensions();
+    this.setCoords();
+    this.dirty = true;
+    return this.width !== before;
   }
 
   /** The box is as tall as its lines, but never shorter than the area it was dragged out as. */
@@ -322,11 +353,12 @@ export class TextShape extends Textbox {
     // Absent when there never was a minimum; an explicit 0 when there was one and the box was resized without it
     // (a saved patch or an undo can then put the box back).
     const keep = minHeight > 0 ? { minHeight } : _previous !== undefined ? { minHeight: 0 } : {};
+    const fit = this.fit !== undefined ? { fit: this.fit } : {};
     // Bold, italic and underline can change on the canvas (Ctrl+B, Ctrl+I, Ctrl+U while typing).
     const font = this.liveFont();
     const { runs: _old, ...plain } = rest;
     const runs = stylesToRuns(this.styles as FabricStyles, this.text, font);
-    return { ...plain, x: this.left, y: this.top, width: this.width, text: this.text, font, ...(runs.length > 0 ? { runs } : {}), ...keep };
+    return { ...plain, x: this.left, y: this.top, width: this.width, text: this.text, font, ...(runs.length > 0 ? { runs } : {}), ...keep, ...fit };
   }
 
   /**
@@ -347,6 +379,8 @@ export class TextShape extends Textbox {
     const before = { left: this.left, top: this.top, width: this.width, height: this.height };
     const drag = dragTextBox(before, pad, HANDLES[name], { x, y });
     if (drag.minHeight !== undefined) this.areaMinHeight = drag.minHeight;
+    // Setting the width by hand makes it fixed: the box no longer fits its text.
+    if (this.fit && (drag.width !== before.width || drag.left !== before.left)) this.fit = null;
     this.set({ left: drag.left, width: drag.width });
     this.initDimensions(); // re-wrap at the new width; the height follows from the lines and the minimum
     // Dragging the top edge keeps the bottom edge where it was, whatever height the lines now need.
@@ -363,13 +397,21 @@ export class TextShape extends Textbox {
   widenToRatio(): boolean {
     const ratio = this.widenRatio;
     if (!ratio) return false;
-    const before = this.width;
+    // A box that fits its text widens where its lines wrap instead; `fitToText` then sizes the box.
+    const fit = this.fit;
+    const before = fit ? fit.wrap : this.width;
     const linesHeightAt = (width: number) => {
       this.set({ width });
       this.initDimensions();
       return super.calcTextHeight();
     };
     const wanted = widthForRatio(before, ratio, linesHeightAt);
+    if (fit) {
+      this.fit = { ...fit, wrap: wanted };
+      this.set({ width: wanted });
+      this.initDimensions();
+      return wanted !== before;
+    }
     this.set({ width: wanted });
     this.initDimensions();
     this.setCoords();

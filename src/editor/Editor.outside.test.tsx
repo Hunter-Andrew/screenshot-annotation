@@ -83,10 +83,10 @@ describe("the canvas margin and the outside darkness settings", () => {
 });
 
 describe("the text box widening settings", () => {
-  it("tell the canvas to widen boxes taller than 2 times their width by default, follow a change, and turn it off", async () => {
+  it("tell the canvas to widen boxes taller than 0.7 times their width by default, follow a change, and turn it off", async () => {
     const bridge = createFakeBridge();
     const { kit } = await openWithCapture(bridge);
-    expect(kit.latest.layout.textWidenRatio).toBe(2);
+    expect(kit.latest.layout.textWidenRatio).toBe(0.7);
     await act(async () => bridge.setTextMaxHeightRatio(10));
     expect(kit.latest.layout.textWidenRatio).toBe(10);
     await act(async () => bridge.setTextAutoWiden(false));
