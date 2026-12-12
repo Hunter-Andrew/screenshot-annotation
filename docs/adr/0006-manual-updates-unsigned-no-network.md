@@ -27,3 +27,7 @@ A paid certificate or service is not wanted, and a self-signed certificate would
 ## Update 2026-11-17: Smart App Control blocked some unsigned builds; resolved for now
 
 Andrew's PC (a personal machine, not a managed laptop) has Smart App Control on. It allowed unsigned CI installers up to run #61 and blocked the unsigned installers of runs #65 to #67, though nothing about signing, the runner image or the Rust code had changed between them (only web UI code and the icon source). The cause was never found. Andrew has worked around it ("fixed for now"). Smart App Control can judge an unsigned file differently from one build to the next, so unsigned releases are best-effort: the checksum and provenance steps above are the only assurance, and Azure Trusted Signing stays the upgrade path if blocks come back.
+
+## Update 2026-12-12: superseded for Store builds
+
+[ADR 0013](0013-microsoft-store-msix-subscription.md): the app will be sold through the Microsoft Store as an MSIX package. The Store signs and updates it, and Windows checks the subscription with the Store, so "no network" no longer holds as written. This ADR still describes the NSIS build until that build is retired.

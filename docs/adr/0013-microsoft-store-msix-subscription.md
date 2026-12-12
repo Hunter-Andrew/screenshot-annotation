@@ -1,0 +1,35 @@
+---
+status: accepted
+---
+
+# Sell through the Microsoft Store as an MSIX package, paid by a Store subscription
+
+## Context
+
+Andrew decided (2026-12-12) to sell Sigil on a subscription through the Microsoft Store, for Windows 10 and Windows 11, with a one-month free trial, and to make the GitHub repository private later. Until now the app was free, MIT-licensed, shipped as an unsigned per-user NSIS installer from public GitHub Releases (ADR 0001, ADR 0006) and made no network calls.
+
+The Store's own commerce (subscription add-ons, trials, billing, tax, refunds, cancelling) is only available to a **packaged** app: one with package identity, which means MSIX. An `.exe`/`.msi` listing must bring its own commerce and a certificate-authority-signed installer, which ADR 0006 already rejected as a cost.
+
+## Decision
+
+- **Distribution: the Microsoft Store, as an MSIX package.** The Store signs the package it publishes, so no code-signing certificate is needed for Store builds. The Store delivers updates. Tauri builds the exe (`tauri build --no-bundle`); CI packs it with an `AppxManifest.xml` and `makeappx` into an `.msixupload`.
+- **Payment: a Store subscription add-on with a one-month free trial**, checked from Rust through `Windows.Services.Store.StoreContext` (the `windows` crate). The purchase dialog is parented to the app's window (`IInitializeWithWindow`), as a desktop app must. What an unsubscribed or lapsed user can do, the price and the billing period are still open (spec, ticket 08).
+- **Windows 10 and 11, both device-family `Windows.Desktop`, minimum version 10.0.17763.0 (Windows 10 1809).** Windows 10 gets a test pass of its own in the release checklist.
+- **The app behaves the same packaged or not, and finds out at run time** (`GetCurrentPackageFullName`). Packaged: launch at sign-in is a manifest `StartupTask`, and there is no "Check for updates" (the Store updates it). Unpackaged (the NSIS build, kept while it is still needed): as today. This keeps the NSIS build working while MSIX is proven, and keeps an install route for a machine with no Store (see Consequences).
+- **The NSIS build and the GitHub Releases job stay in CI until the first Store release has passed on the test PCs** (ticket 14). The MSIX job is added beside them, not in their place.
+- **Licence: proprietary.** The repository's MIT `LICENSE` is replaced before it goes private; the Store listing uses Microsoft's Standard Application License Terms unless Andrew supplies his own. Third-party notices ship in the app.
+
+## Considered options
+
+- **Keep the NSIS installer in the Store (an `.exe` listing) with our own billing** (Stripe, Paddle, licence keys): no Microsoft fee, but it needs a CA-signed installer (paid, ADR 0006), a licence server, our own trial, tax and refund handling. Rejected.
+- **A paid-up-front app with the Store's app trial** instead of a subscription: rejected; Andrew wants a subscription.
+- **Bundle a fixed-version WebView2 runtime** in the package so Windows 10 machines without it still work: rejected for now (well over 100 MB per package and per update, and we must ship its security updates ourselves). The app detects a missing runtime and says how to get it (ticket 03).
+
+## Consequences
+
+- Supersedes ADR 0006 for Store builds (no GitHub Releases, no SHA256SUMS or attestation, no "Check for updates", updates from the Store). Amends ADR 0001: the installer is MSIX, not per-user NSIS, once ticket 14 is done.
+- **"The app never connects to the internet" no longer holds as written:** Windows contacts the Store to check the subscription. The app itself still opens no connection (the webview's CSP is unchanged).
+- **MSIX redirects the app's writes** to `HKCU\Software` and to `%APPDATA%`/`%LOCALAPPDATA%` into a private per-package location. The HKCU Run key from `autostart.rs` is therefore invisible to Windows when packaged (hence `StartupTask`), and settings, tool styles, history and thumbnails of an NSIS install are not carried over automatically. The Library under `Pictures` is not redirected and is shared by both.
+- **The NSIS and MSIX builds must not run side by side**: both claim Print Screen, the tray and the global hotkeys. The user uninstalls the NSIS build first.
+- **A machine whose Store is blocked (common on managed work laptops) cannot install the Store build.** Sideloading an MSIX needs its signing certificate trusted machine-wide, which needs admin. Whether Andrew's work laptop can reach the Store decides when the NSIS build can be retired (ticket 14).
+- The repository going private costs GitHub Actions minutes (Windows runners are billed at a higher rate) and ends the free build provenance attestations.
