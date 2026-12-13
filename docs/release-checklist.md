@@ -102,6 +102,8 @@ Already checked on earlier releases and only worth repeating if the installer or
 
 - [ ] **Windows 10** Missing WebView2 runtime (Microsoft Store ticket 03): on a Windows 10 VM, uninstall "Microsoft Edge WebView2 Runtime" (Settings > Apps), then start Sigil. A message box says Sigil needs the Microsoft Edge WebView2 Runtime. **Yes** opens Microsoft's WebView2 download page in the browser, **No** just closes it. Either way no tray icon appears and Task Manager shows no Sigil process left behind. Install the runtime and start Sigil: it starts normally, and `capture.log`'s startup line ends with `WebView2 runtime <version>`.
 
+- [ ] Third-party notices (Microsoft Store ticket 10): Settings > About > **Third-party notices** opens a screen listing the open-source packages (react, fabric, tauri and the Rust crates) with their licence texts, with no network needed (try it with Wi-Fi off). The text can be selected and copied; **← Back to Settings** returns.
+
 ## Copy and paste
 
 - [x] **M1** Copy, then paste into Teams: a plain image arrives.

@@ -20,6 +20,19 @@ describe("Settings > About", () => {
       "https://github.com/Hunter-Andrew/screenshot-annotation/releases",
     ]);
   });
+
+  it("Third-party notices shows the bundled licences in the app, and Back returns", async () => {
+    const bridge = createFakeBridge({ version: "1.2.3" });
+    render(<Settings bridge={bridge} />);
+    await userEvent.click(screen.getByRole("button", { name: "Third-party notices" }));
+    const notices = await screen.findByLabelText("Third-party notices");
+    expect(notices).toHaveTextContent(/THIRD-PARTY NOTICES/);
+    expect(notices).toHaveTextContent(/react \d+\.\d+\.\d+ \(MIT\)/);
+    expect(notices).toHaveTextContent(/tauri \d+\.\d+\.\d+/);
+    expect(bridge.openedUrls).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "← Back to Settings" }));
+    expect(await screen.findByText("Version 1.2.3")).toBeVisible();
+  });
 });
 
 describe("Settings > Capture hotkey", () => {

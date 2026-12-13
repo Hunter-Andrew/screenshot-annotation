@@ -117,6 +117,11 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
+      # Third-party notices shipped in the app (Microsoft Store ticket 10): fails on a dependency whose licence
+      # is not allowed, or when the committed notices no longer match the lockfiles (`npm run notices`).
+      - name: Third-party notices
+        run: node scripts/third-party-notices.mjs --check
+
       # Per-user NSIS installer (installMode "currentUser" in src-tauri/tauri.conf.json, ADR 0001).
       # Signed with Azure Trusted Signing when the AZURE_* secrets and TRUSTED_SIGNING_* variables
       # exist (ADR 0006); otherwise the build is unsigned, as before.

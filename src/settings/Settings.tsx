@@ -11,6 +11,7 @@ import { MagnifierSetting } from "./MagnifierSetting";
 import { ResetColors } from "./ResetColors";
 import { ResetToolStyles } from "./ResetToolStyles";
 import { PrintScreenNotice } from "./PrintScreenNotice";
+import { ThirdPartyNotices } from "./ThirdPartyNotices";
 
 export function Settings({ bridge }: { bridge: PlatformBridge }) {
   const [version, setVersion] = useState<string | null>(null);
@@ -18,7 +19,7 @@ export function Settings({ bridge }: { bridge: PlatformBridge }) {
     void bridge.getVersion().then(setVersion);
   }, [bridge]);
 
-  const [screen, setScreen] = useState<"main" | "shortcuts">(() => (window.location.hash === SHORTCUTS_HASH ? "shortcuts" : "main"));
+  const [screen, setScreen] = useState<"main" | "shortcuts" | "notices">(() => (window.location.hash === SHORTCUTS_HASH ? "shortcuts" : "main"));
 
   // Every hotkey setting lives on its own screen, opened from the main one.
   if (screen === "shortcuts") {
@@ -30,6 +31,18 @@ export function Settings({ bridge }: { bridge: PlatformBridge }) {
         <h1 style={{ fontSize: 18 }}>Keyboard shortcuts</h1>
         <ShortcutsSection bridge={bridge} extra={<DemoHotkeys bridge={bridge} />} />
         <PrintScreenNotice bridge={bridge} />
+      </main>
+    );
+  }
+
+  if (screen === "notices") {
+    return (
+      <main className="settings" style={MAIN_STYLE}>
+        <button type="button" onClick={() => setScreen("main")}>
+          ← Back to Settings
+        </button>
+        <h1 style={{ fontSize: 18 }}>Third-party notices</h1>
+        <ThirdPartyNotices />
       </main>
     );
   }
@@ -60,6 +73,9 @@ export function Settings({ bridge }: { bridge: PlatformBridge }) {
         <p>{version === null ? "Version …" : `Version ${version}`}</p>
         <button type="button" onClick={() => void bridge.openUrl(RELEASES_URL)}>
           Check for updates
+        </button>{" "}
+        <button type="button" onClick={() => setScreen("notices")}>
+          Third-party notices
         </button>
       </section>
     </main>
