@@ -43,6 +43,13 @@ test("the Print Screen notice appears once, and [Open Windows setting] uses the 
   await expect(page.getByText(/Print Screen opens Snipping Tool/)).toHaveCount(0);
 });
 
+test("on Windows 10 the notice names Ease of Access > Keyboard and its PrtScn toggle", async ({ page }) => {
+  await page.goto("/?windows=10#settings/shortcuts");
+  await expect(page.getByText(/Print Screen opens Snipping Tool/)).toBeVisible();
+  await expect(page.getByText(/Ease of Access > Keyboard > Use the PrtScn button to open screen snipping/)).toBeVisible();
+  await expect(page.getByText(/Bluetooth & devices/)).toHaveCount(0);
+});
+
 test("[Keep Ctrl+Shift+S] dismisses the notice without opening Windows Settings", async ({ page }) => {
   await page.goto("/#settings/shortcuts");
   await page.getByRole("button", { name: "Keep Ctrl+Shift+S" }).click();

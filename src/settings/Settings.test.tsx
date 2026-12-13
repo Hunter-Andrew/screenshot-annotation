@@ -248,6 +248,28 @@ describe("Settings > one-time notice wording", () => {
   });
 });
 
+describe("Settings > Print Screen on Windows 10", () => {
+  it("names Windows 10's toggle and page, not Windows 11's", async () => {
+    renderShortcuts(createFakeBridge({ windows10: true }));
+    const notice = (await screen.findByText(/Print Screen opens Snipping Tool/)).closest("section")!;
+    expect(notice).toHaveTextContent("Ease of Access > Keyboard > Use the PrtScn button to open screen snipping");
+    expect(notice).toHaveTextContent(/opens Windows Settings at Ease of Access > Keyboard/);
+    expect(notice).not.toHaveTextContent(/Bluetooth/);
+    expect(notice).not.toHaveTextContent(/some Windows builds/);
+  });
+
+  it("the hotkey warning uses Windows 10's wording too", async () => {
+    const bridge = createFakeBridge({ windows10: true });
+    renderShortcuts(bridge);
+    await userEvent.click(await screen.findByRole("button", { name: "Keep Ctrl+Shift+S" }));
+    await bridge.setHotkey("PrintScreen");
+    renderShortcuts(bridge);
+    const warnings = await screen.findAllByText(/Windows will keep sending Print Screen to Snipping Tool/);
+    expect(warnings.at(-1)).toHaveTextContent(/Use the PrtScn button to open screen snipping/);
+    expect(warnings.at(-1)).not.toHaveTextContent(/Bluetooth/);
+  });
+});
+
 describe("Settings > recorder diagnostics", () => {
   it("logs what the recorder received and the outcome of saving", async () => {
     const bridge = createFakeBridge();

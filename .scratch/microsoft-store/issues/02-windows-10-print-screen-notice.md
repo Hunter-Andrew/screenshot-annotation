@@ -4,9 +4,13 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 - [ ] Missing value: on for build >= 22000, off below; explicit 0 and 1 are unchanged (unit tests for both builds)
 - [ ] "Open Windows setting" opens the Keyboard accessibility page on Windows 10 and the current page on Windows 11
 - [ ] Release checklist has a Windows 10 step for the notice
+
+## Comments
+
+- 2026-12-13 (agent): built on `ms-store`. The Windows build is read from `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\CurrentBuildNumber` rather than `RtlGetVersion`: it is not shimmed either, and the code already reads the registry. Unit, component and e2e tests cover both versions (`?windows=10` mimics Windows 10 in the browser build). The release checklist has a Windows 10 step. Still to do: run that step on a Windows 10 PC (ticket 07).

@@ -130,7 +130,7 @@ export function createTauriBridge(): PlatformBridge {
     onLaserPointerView: (handler) => listen<LaserPointerView>("laser-pointer-view", (event) => handler(event.payload)),
     onLaserPointerRipple: (handler) => listen("laser-pointer-ripple", () => handler()),
     getPrintScreenNotice: () =>
-      invoke<{ snippingEnabled: boolean; dismissed: boolean }>("get_print_screen_notice"),
+      invoke<{ snippingEnabled: boolean; dismissed: boolean; windows10: boolean }>("get_print_screen_notice"),
     dismissPrintScreenNotice: () => invoke<void>("dismiss_print_screen_notice"),
     logSettings: async (message) => {
       try {

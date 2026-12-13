@@ -27,6 +27,7 @@ mod watchdog;
 mod thumbnail;
 mod tray_menu;
 mod warm;
+mod webview_runtime;
 mod window_open;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -211,6 +212,8 @@ struct DemoHotkeys {
 struct PrintScreenNotice {
     snipping_enabled: bool,
     dismissed: bool,
+    /// Windows 10 (build below 22000): the toggle is on a different Settings page with other wording.
+    windows10: bool,
 }
 
 /// A Capture waiting for the editor to pick it up, in the wire format of `take_capture`.
@@ -429,7 +432,7 @@ fn get_print_screen_notice(state: tauri::State<'_, AppSettings>) -> PrintScreenN
     let reading = print_screen::read();
     let dismissed = state.data.lock().unwrap().print_screen_notice_dismissed;
     diag::log(&format!("Settings read: {}; one-time notice answered: {dismissed}", reading.describe()));
-    PrintScreenNotice { snipping_enabled: reading.enabled(), dismissed }
+    PrintScreenNotice { snipping_enabled: reading.enabled(), dismissed, windows10: !reading.windows_11() }
 }
 
 /// The Settings page writes a line to `capture.log` (what the hotkey recorder received).
@@ -824,11 +827,13 @@ fn reset_tool_styles(app: AppHandle, state: tauri::State<'_, AppSettings>) {
     let _ = app.emit(TOOL_STYLES_RESET_EVENT, ());
 }
 
-/// Opens Windows Settings > Bluetooth & devices (the user then clicks Keyboard). A fixed target, deliberately not routed
+/// Opens the Windows Settings page that holds the Print Screen toggle: Bluetooth & devices on Windows 11 (the
+/// user then clicks Keyboard), Ease of Access > Keyboard on Windows 10. A fixed target, deliberately not routed
 /// through `open_url`, whose allowlist stays limited to the Releases page (ADR 0006).
 #[tauri::command]
 fn open_keyboard_settings() -> Result<(), String> {
-    tauri_plugin_opener::open_url(print_screen::SETTINGS_URI, None::<&str>).map_err(|e| e.to_string())
+    let uri = print_screen::settings_uri(print_screen::is_windows_11(print_screen::read_build()));
+    tauri_plugin_opener::open_url(uri, None::<&str>).map_err(|e| e.to_string())
 }
 
 /// Capture the monitor under the cursor (what the hotkey does) and hand it to the editor.
@@ -1473,6 +1478,10 @@ fn deliver_capture(app: &AppHandle, width: u32, height: u32, captured_at_ms: f64
 }
 
 pub fn run() {
+    // Windows 10 may lack the WebView2 runtime every window needs (Microsoft Store ticket 03).
+    if !webview_runtime::ensure_installed() {
+        return;
+    }
     tauri::Builder::default()
         .manage(PendingCapture::default())
         .manage(LibraryState::default())
@@ -1646,10 +1655,11 @@ pub fn run() {
             let _ = hotkey::ShortcutRegistry::register(&registry(app.handle()), &loaded.editor_hotkey);
             let reading = print_screen::read();
             diag::log(&format!(
-                "startup: hotkey {}, one-time notice answered: {}; {}",
+                "startup: hotkey {}, one-time notice answered: {}; {}; {}",
                 loaded.hotkey,
                 loaded.print_screen_notice_dismissed,
-                reading.describe()
+                reading.describe(),
+                webview_runtime::version_for_log()
             ));
             let notice_pending = !loaded.print_screen_notice_dismissed && reading.enabled();
             let launch_at_sign_in = loaded.launch_at_sign_in;

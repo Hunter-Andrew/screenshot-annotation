@@ -4,9 +4,13 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 - [ ] On a Windows 10 VM with WebView2 uninstalled, starting the app shows the message, and no crash dialog or invisible tray process is left behind
 - [ ] With WebView2 present, start-up time is unchanged (measured as in the release checklist's Speed section)
 - [ ] Release checklist step added
+
+## Comments
+
+- 2026-12-13 (agent): built on `ms-store` (`src-tauri/src/webview_runtime.rs`). The check runs before Tauri starts, through the WebView2 loader (`GetAvailableCoreWebView2BrowserVersionString`). The `webview2-com` crate is added as a direct dependency at the version wry already uses, so nothing new is downloaded or linked. A missing runtime cannot be written to `capture.log`, which is only set up once Tauri starts, so the message box is the only record. The startup log line now names the runtime version. The release checklist has a Windows 10 step. Still to do: run that step on a Windows 10 VM, and check start-up time (ticket 07).

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { PlatformBridge } from "../platform/bridge";
 import { comboFromKeyEvent, formatCombo, isBarePrintScreen } from "./hotkey";
 import { shouldWarnPrintScreenTaken } from "./noticeRule";
+import { printScreenSetting } from "./printScreenSetting";
 
 type Problem =
   | { accelerator: string; reason: "conflict" | "failed" | "raw-input" | "demo-hotkey" }
@@ -18,11 +19,15 @@ export function HotkeyRecorder({ bridge }: { bridge: PlatformBridge }) {
   // Whether Windows still gives Print Screen to Snipping Tool. Re-read live (never cached across
   // focus changes) because the user flips it in Windows Settings while this window stays open.
   const [snippingEnabled, setSnippingEnabled] = useState(false);
+  const [windows10, setWindows10] = useState(false);
 
   const refreshSnipping = useCallback(() => {
     void bridge
       .getPrintScreenNotice()
-      .then((notice) => setSnippingEnabled(notice.snippingEnabled))
+      .then((notice) => {
+        setSnippingEnabled(notice.snippingEnabled);
+        setWindows10(notice.windows10);
+      })
       .catch(() => {
         // Unreadable: show nothing rather than a warning we cannot back up.
       });
@@ -120,7 +125,7 @@ export function HotkeyRecorder({ bridge }: { bridge: PlatformBridge }) {
       </button>
       {problem !== null && (
         <p role="alert" className="error">
-          {describe(problem)}
+          {describe(problem, windows10)}
         </p>
       )}
       {current !== null && isBarePrintScreen(current) && (
@@ -133,9 +138,9 @@ export function HotkeyRecorder({ bridge }: { bridge: PlatformBridge }) {
         <div role="status" className="notice">
           <p style={{ margin: "0 0 8px" }}>
             Windows will keep sending Print Screen to Snipping Tool, so Snipping Tool opens as well as the capture
-            overlay, until you turn off &ldquo;Use the Print screen button to open screen capturing&rdquo; in
-            Windows Settings (Bluetooth &amp; devices &gt; Keyboard; on some Windows builds, Accessibility &gt;
-            Keyboard). &ldquo;Open Windows setting&rdquo; opens Bluetooth &amp; devices: click Keyboard. This warning goes away by itself once that is off.
+            overlay, until you turn off &ldquo;{printScreenSetting(windows10).toggle}&rdquo; in Windows Settings
+            (Settings &gt; {printScreenSetting(windows10).path}). {printScreenSetting(windows10).openHint} This
+            warning goes away by itself once that is off.
           </p>
           <button type="button" onClick={() => void bridge.openKeyboardSettings()}>
             Open Windows setting
@@ -150,14 +155,16 @@ function unregisteredProblem(state: { accelerator: string; rawInputFailed?: bool
   return { accelerator: state.accelerator, reason: state.rawInputFailed ? "raw-input" : "conflict" };
 }
 
-function describe(problem: NonNullable<Problem>): string {
+function describe(problem: NonNullable<Problem>, windows10: boolean): string {
   if (problem === "needs-modifier") return "Hold Ctrl, Alt, Shift or Win together with the key.";
   if (problem === "unsupported-key") return "That key cannot be used as a hotkey.";
   if (problem === "lost-focus")
     return (
       "This window lost focus while waiting for a key. If you pressed Print Screen, Windows probably sent it to " +
-      "Snipping Tool: turn off \u201cUse the Print screen button to open screen capturing\u201d in Windows Settings > " +
-      "Bluetooth & devices > Keyboard (on some Windows builds, Accessibility > Keyboard) first, then try again."
+      `Snipping Tool: turn off \u201c${printScreenSetting(windows10).toggle}\u201d in Windows Settings > ` +
+      printScreenSetting(windows10).path +
+      (windows10 ? "" : " (on some Windows builds, Accessibility > Keyboard)") +
+      " first, then try again."
     );
   const name = formatCombo(problem.accelerator);
   if (problem.reason === "raw-input")

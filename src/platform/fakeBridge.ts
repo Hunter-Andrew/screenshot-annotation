@@ -143,7 +143,7 @@ export interface FakeBridge extends PlatformBridge {
   readonly editorHotkey: string;
   /** Combinations "another app" owns; `setHotkey` reports a conflict for these. Mutable by tests. */
   readonly takenHotkeys: Set<string>;
-  /** How many times the Bluetooth & devices settings deep link was opened. */
+  /** How many times the Windows Settings deep link to the Print Screen toggle was opened. */
   readonly keyboardSettingsOpened: number;
   /** Lines the Settings page wrote to the diagnostics log. */
   readonly settingsLogs: string[];
@@ -192,6 +192,8 @@ export function createFakeBridge(
     version?: string;
     /** Windows' PrintScreenKeyForSnippingEnabled reads as on (the default) or explicitly 0. */
     printScreenSnippingEnabled?: boolean;
+    /** Pretend to be Windows 10 (default Windows 11): the Print Screen toggle's page and wording differ. */
+    windows10?: boolean;
     /** The Raw Input listener for bare Print Screen cannot start (the backend then reports it as not registered). */
     rawInputFails?: boolean;
     storage?: FakeStorage;
@@ -543,6 +545,7 @@ export function createFakeBridge(
     getPrintScreenNotice: async () => ({
       snippingEnabled,
       dismissed: store.getItem("fake.printScreenNoticeDismissed") === "1",
+      windows10: options.windows10 ?? false,
     }),
     dismissPrintScreenNotice: async () => store.setItem("fake.printScreenNoticeDismissed", "1"),
     logSettings: async (message) => {

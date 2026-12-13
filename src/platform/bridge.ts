@@ -428,9 +428,10 @@ export interface PlatformBridge {
    * Whether the Windows setting PrintScreenKeyForSnippingEnabled leaves Print Screen with Snipping
    * Tool (anything but an explicit 0; read-only, the app never writes it), and whether the user
    * already answered the one-time notice. `snippingEnabled` is re-read from the registry on every
-   * call, so callers can poll it (e.g. when the Settings window regains focus).
+   * call, so callers can poll it (e.g. when the Settings window regains focus). A missing value means
+   * on in Windows 11 and off in Windows 10; `windows10` says which Settings page and wording apply.
    */
-  getPrintScreenNotice(): Promise<{ snippingEnabled: boolean; dismissed: boolean }>;
+  getPrintScreenNotice(): Promise<{ snippingEnabled: boolean; dismissed: boolean; windows10: boolean }>;
   /** Record that the notice was answered so it is never shown again. */
   dismissPrintScreenNotice(): Promise<void>;
   /**
@@ -439,8 +440,9 @@ export interface PlatformBridge {
    */
   logSettings(message: string): Promise<void>;
   /**
-   * Open Windows Settings at Bluetooth & devices (`ms-settings:bluetooth`, the closest documented page);
-   * the user clicks on to Keyboard. Not the Accessibility > Keyboard page.
+   * Open the Windows Settings page holding the Print Screen toggle: Bluetooth & devices on Windows 11
+   * (`ms-settings:bluetooth`, the closest documented page; the user clicks on to Keyboard), Ease of
+   * Access > Keyboard on Windows 10 (`ms-settings:easeofaccess-keyboard`).
    */
   openKeyboardSettings(): Promise<void>;
 
