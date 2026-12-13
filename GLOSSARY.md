@@ -104,8 +104,8 @@ A global hotkey (default Alt+E, changed in Settings > Shortcuts) that opens the 
 _Avoid_: Show-editor key, window hotkey
 
 **Subscription**:
-What a customer pays the Microsoft Store for to use the Store build of the app: Monthly or Yearly, each starting with a one-month free trial run by the Store (ADR 0013). The app is **Active** while the user holds a trial or paid Subscription, and **Lapsed** otherwise, when it shows only the subscribe screen. The NSIS build has no Subscription and is always Active.
-_Avoid_: License (in UI text), plan (except for Monthly/Yearly), membership
+What a customer pays the Microsoft Store for to use the Store build of the app: Monthly or Yearly, each starting with a one-month free trial run by the Store (ADR 0013). The app is **Active** while the user holds a trial or paid Subscription. Otherwise it is **Expired**: never subscribed, trial over, or cancelled with the paid period ended. An Expired app shows only the subscribe screen. The NSIS build has no Subscription and is always Active.
+_Avoid_: License (in UI text), plan (except for Monthly/Yearly), membership, lapsed, inactive
 
 **Export**:
 The flattened image produced from an Annotated Image for use outside the app (clipboard or Save as). It is a plain image that never carries the editable data or the original Capture.

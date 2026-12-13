@@ -2,7 +2,7 @@
 
 **What to build:** spec "Licensing" items 4 and 7.
 
-- **Subscribe screen:** one small window, the only one a Lapsed app opens. It contains:
+- **Subscribe screen:** one small window, the only one a Expired app opens. It contains:
   - **Two plans:** Monthly $2.99 and Yearly $24.99. Show the prices the Store returns (`GetAssociatedStoreProductsAsync`), so other currencies are right, and say "1 month free" on each.
   - **Buying:** each plan's button calls `RequestPurchaseAsync` with the dialog parented to this window through `IInitializeWithWindow`. A desktop app's purchase fails without it. On success, ticket 08 re-checks and the app becomes Active.
   - **Message:** the user's pictures are still theirs. Every image is an ordinary PNG in `Pictures\Sigil (Screenshot Annotation)` that opens in any image viewer.
