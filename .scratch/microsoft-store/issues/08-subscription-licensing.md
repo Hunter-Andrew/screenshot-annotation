@@ -1,6 +1,6 @@
 # 08: Subscription licence check and what an unsubscribed user can do
 
-**What to build:** a Rust `licensing` module (only for packaged builds; unpackaged builds count as licensed, for development and the NSIS build). It uses `Windows.Services.Store.StoreContext` (`windows` crate, `Services_Store` feature):
+**What to build:** a Rust `licensing` module (only for packaged builds; unpackaged builds always count as licensed, because the NSIS build is Andrew's own unlocked copy for good, ADR 0013). It uses `Windows.Services.Store.StoreContext` (`windows` crate, `Services_Store` feature):
 
 - Read the subscription add-on's licence (`GetAppLicenseAsync().AddOnLicenses`, keyed by the add-on's Store ID) at start-up and on `OfflineLicensesChanged`.
 - Report one state through the Platform bridge: trial, subscribed (with expiry), not subscribed, or unknown/offline. The fake bridge can simulate each.

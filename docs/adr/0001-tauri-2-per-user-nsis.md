@@ -21,4 +21,4 @@ The app must install and run on a locked-down Windows 11 work laptop with no adm
 
 ## Update 2026-12-12: MSIX for the Microsoft Store
 
-The app is to be sold through the Microsoft Store as an MSIX package ([ADR 0013](0013-microsoft-store-msix-subscription.md)). The per-user NSIS installer stays in CI until the first Store release has passed on the test PCs, then is retired (`.scratch/microsoft-store/issues/14-retire-nsis-and-github-releases.md`). Windows 10 (1809 and later) is now supported too, so the WebView2 runtime can no longer be assumed present.
+The app is to be sold through the Microsoft Store as an MSIX package ([ADR 0013](0013-microsoft-store-msix-subscription.md)). The per-user NSIS installer is kept for Andrew's own use only (unlicensed, never published); the Store build is MSIX. Windows 10 (1809 and later) is now supported too, so the WebView2 runtime can no longer be assumed present.

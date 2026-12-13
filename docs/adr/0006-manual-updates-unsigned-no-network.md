@@ -30,4 +30,4 @@ Andrew's PC (a personal machine, not a managed laptop) has Smart App Control on.
 
 ## Update 2026-12-12: superseded for Store builds
 
-[ADR 0013](0013-microsoft-store-msix-subscription.md): the app will be sold through the Microsoft Store as an MSIX package. The Store signs and updates it, and Windows checks the subscription with the Store, so "no network" no longer holds as written. This ADR still describes the NSIS build until that build is retired.
+[ADR 0013](0013-microsoft-store-msix-subscription.md): the app will be sold through the Microsoft Store as an MSIX package. The Store signs and updates it, and Windows checks the subscription with the Store, so "no network" no longer holds as written. This ADR still describes the NSIS build, which is kept for Andrew's own use only (not published once the repository is private).

@@ -15,11 +15,11 @@ Sigil is free, MIT-licensed and shipped as an unsigned NSIS installer from publi
 3. **Packaged vs unpackaged behaviour:** the app behaves the same packaged or not and checks at run time (ADR 0013). Packaged, it uses a `StartupTask` for launch at sign-in and has no "Check for updates".
 4. **Windows 10 and 11:** minimum Windows 10 1809 (10.0.17763.0). The known Windows 10 gaps (tickets 02, 03) are fixed.
 5. **Licence and website:** the licence becomes proprietary, third-party notices ship in the app, and a public website hosts the privacy policy and support contact.
-6. **CI:** the MSIX job is added beside the existing NSIS build. The NSIS build and the GitHub Releases job are retired only after the first Store release passes (ticket 14).
+6. **CI:** the MSIX job is added beside the existing NSIS build. The NSIS build stays for good for Andrew's own use; only its public parts (public Releases, checksums, attestation) are retired after the first Store release (ticket 14).
 
 ### How CI relates to branches
 
-GitHub Actions runs the `.github/workflows/ci.yml` **of the commit that was pushed**. A branch that does not contain the MSIX change keeps running the workflow it has, NSIS build and all, so it is unaffected. The MSIX job only exists on branches that contain ticket 04's change (and on `main` once that is merged). Because ticket 04 adds the MSIX job without removing the NSIS job, even branches that merge `main` keep the NSIS build until ticket 14.
+GitHub Actions runs the `.github/workflows/ci.yml` **of the commit that was pushed**. A branch that does not contain the MSIX change keeps running the workflow it has, NSIS build and all, so it is unaffected. The MSIX job only exists on branches that contain ticket 04's change (and on `main` once that is merged). Because ticket 04 adds the MSIX job without removing the NSIS job, every branch, including ones that merge `main`, keeps the NSIS build.
 
 What *is* shared by every branch: repository secrets and variables, and (once private) the Actions minutes allowance.
 
@@ -31,13 +31,12 @@ What *is* shared by every branch: repository secrets and variables, and (once pr
 - **Price and billing periods:** for example monthly only, or monthly and yearly.
 - **Where the subscription is shown:** Settings > About (state, renewal date, "Manage subscription" opening the Store's subscription page).
 
-## Open: other questions for Andrew
+## Answered by Andrew (2026-12-13)
 
-- **Work laptop:** does the Microsoft Store open and install apps on the work laptop? If not, the Store build cannot be installed there without admin (ADR 0013), and the NSIS build must stay for it (ticket 14).
-- **Existing settings:** may the Store build start with fresh settings, tool styles, saved colors and shortcuts? The Library in Pictures carries over either way. Otherwise ticket 06 adds a one-time import from the NSIS install.
-- **Website:** where should the privacy policy and support page live? One option is a small separate public repository on GitHub Pages, which stays public when this one goes private.
-- **Old releases:** delete the public GitHub Releases (v1.2.2 and earlier) when the repository goes private, or leave them? They stay MIT-licensed for anyone who downloaded them.
-- **Name:** the Store name to reserve. "Sigil" may be taken; the product name is also the Library folder name, so changing it moves where new captures go.
+- **NSIS build:** kept for Andrew's own use: no Store, no licensing, no subscription, never published (ADR 0013). This replaces the work laptop question.
+- **Existing settings:** the Store build starts fresh; no import.
+- **Website, old Releases, Store name:** on Andrew's to-do list ([andrew-todo.md](andrew-todo.md)). Releases of a private repository become private too, so the to-do is to check that, and delete them only if they are still reachable.
+- **Launch at sign-in turned off in Task Manager:** fine for Settings to point the user to Windows to turn it back on.
 
 ## Out of scope
 
