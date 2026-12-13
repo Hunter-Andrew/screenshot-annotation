@@ -1,19 +1,26 @@
-# 08: Subscription licence check and what an unsubscribed user can do
+# 08: Subscription licence check: Active, Lapsed and offline
 
-**What to build:** a Rust `licensing` module (only for packaged builds; unpackaged builds always count as licensed, because the NSIS build is Andrew's own unlocked copy for good, ADR 0013). It uses `Windows.Services.Store.StoreContext` (`windows` crate, `Services_Store` feature):
+**What to build:** a Rust `licensing` module. It runs only for packaged builds; unpackaged builds are always Active (ADR 0013). It uses `Windows.Services.Store.StoreContext` (`windows` crate, `Services_Store` feature) and follows spec "Licensing" items 1, 3, 5, 6 and 8:
 
-- Read the subscription add-on's licence (`GetAppLicenseAsync().AddOnLicenses`, keyed by the add-on's Store ID) at start-up and on `OfflineLicensesChanged`.
-- Report one state through the Platform bridge: trial, subscribed (with expiry), not subscribed, or unknown/offline. The fake bridge can simulate each.
-- Enforce the gating rules agreed with Andrew (spec: "Open: to settle with Andrew before ticket 08 starts").
+- **What counts as Active:** a valid licence on either subscription add-on (Monthly or Yearly, identified by their Store IDs from Partner Center, kept in one constant) makes the app Active. The licence carries `IsActive`, the expiry date and whether it is a trial.
+- **When to check:** at start-up, on `OfflineLicensesChanged`, after a purchase (ticket 09), and when a known expiry time passes while the app runs.
+- **Offline:** if `StoreContext` fails, use the last confirmed state, saved with its confirmation time and expiry in the app data folder. It stays valid for 30 days after confirmation and never past its own expiry. After that the app is Lapsed.
+- **What the bridge reports:** `{ state: active | lapsed, plan?: monthly | yearly, trial: bool, endsAt?, lastConfirmedAt, offline: bool }`, with an event when it changes. The fake bridge can simulate each state, offline included.
+- **Lapsed gating, in Rust and not only in the UI:**
+  - the capture overlay, editor, Library window, Settings, laser pointer and drawing mode do not open
+  - every global hotkey and the tray icon open the subscribe screen (ticket 09) instead
+  - the tray menu shows only "Subscribe…" and "Quit"
+  - launch at sign-in keeps running
+  - becoming Active restores everything at once, with no restart
 
-The add-on itself is created in Partner Center by Andrew: a subscription with a one-month free trial and the agreed price and periods. Test with a hidden listing or a package flight before release.
+Andrew creates the two add-ons in Partner Center (ticket 01's account): Subscription type; Monthly $2.99 and Yearly $24.99, each with a 1-month free trial. Test with a hidden listing or a package flight before release.
 
-**Blocked by:** 01, 04, and the licensing conversation
+**Blocked by:** 04 (packaged build); the Store IDs come from 01
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 ## Acceptance criteria
-- [ ] Spec's licensing questions answered and copied here
-- [ ] Each licence state behaves as agreed, with unit tests on the state logic and e2e tests through the fake bridge
-- [ ] Offline with a cached licence behaves as agreed
-- [ ] A real trial and purchase work end to end with a test account on the hidden listing
+- [ ] Unit tests on the state logic: active trial, active paid, expired, offline within 30 days, offline after 30 days, offline past expiry
+- [ ] e2e through the fake bridge: Lapsed opens only the subscribe screen from every hotkey and the tray; becoming Active restores the app without a restart
+- [ ] Unpackaged builds are always Active (test)
+- [ ] On the test PC with the hidden listing: a test account's trial sign-up makes the app Active; a cancelled and expired subscription makes it Lapsed

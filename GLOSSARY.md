@@ -103,6 +103,10 @@ _Avoid_: Screen annotation, whiteboard, markup mode
 A global hotkey (default Alt+E, changed in Settings > Shortcuts) that opens the editor window, or closes it to the tray when it is open. The editor never opens by itself when the app starts: at startup the app is only in the tray, and the editor opens only on an action of the user (the tray icon, the tray menu, this hotkey, a finished Capture, or starting the app again once it has been running for a few seconds).
 _Avoid_: Show-editor key, window hotkey
 
+**Subscription**:
+What a customer pays the Microsoft Store for to use the Store build of the app: Monthly or Yearly, each starting with a one-month free trial run by the Store (ADR 0013). The app is **Active** while the user holds a trial or paid Subscription, and **Lapsed** otherwise, when it shows only the subscribe screen. The NSIS build has no Subscription and is always Active.
+_Avoid_: License (in UI text), plan (except for Monthly/Yearly), membership
+
 **Export**:
 The flattened image produced from an Annotated Image for use outside the app (clipboard or Save as). It is a plain image that never carries the editable data or the original Capture.
 _Avoid_: Render, output

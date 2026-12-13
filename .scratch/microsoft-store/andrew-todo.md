@@ -6,10 +6,10 @@ Things only Andrew can do. Tick them off here; details are in the linked tickets
 - [ ] **Partner Center:** register a developer account and complete the tax and payout profiles. Record the package identity in the ticket. ([01](issues/01-partner-center-account-and-name.md))
 - [ ] **Store name:** check whether "Sigil" is free in the Store (reserve it in Partner Center) and not an existing software trademark. If it has to change, decide the new name before the first Store release. The product name is also the Library folder name, so a rename moves where new captures go. ([01](issues/01-partner-center-account-and-name.md))
 - [ ] **Website:** choose where the privacy policy and support page live. It must stay public after this repo goes private. Suggestion: a small separate public repo on GitHub Pages. ([11](issues/11-privacy-policy-and-support-site.md))
-- [ ] **Trial:** in Partner Center, check how a subscription's free trial works. Does it require a payment method, and does it auto-charge when the month ends? Bring this to the licensing conversation. ([08](issues/08-subscription-licensing.md))
+- [ ] **Subscription add-ons:** in Partner Center create two Subscription add-ons: Monthly $2.99 and Yearly $24.99, each with a 1-month free trial. Billing period and trial can't be changed after publishing. Confirm the trial asks for a payment method and bills when it ends, and record both Store IDs in ticket 08. ([08](issues/08-subscription-licensing.md))
 
 ## Later
-- [ ] **Licensing conversation with Claude:** settle what an unsubscribed user can do, offline behaviour, price and billing periods. ([08](issues/08-subscription-licensing.md))
+- [ ] **Subscribe screen wording:** approve the draft text and the prototype. ([09](issues/09-buy-and-subscription-ui.md))
 - [ ] **Windows 10:** set up a Windows 10 22H2 machine or VM and run the Windows 10 checklist section. ([07](issues/07-windows-10-test-pass.md))
 - [ ] **Store listing:** write and submit, hidden first. ([12](issues/12-store-listing-and-first-submission.md))
 - [ ] **Make the repo private,** once the website is live and `LICENSE` is replaced. ([13](issues/13-proprietary-licence-and-private-repo.md))

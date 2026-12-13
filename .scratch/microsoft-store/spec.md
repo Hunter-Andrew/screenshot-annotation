@@ -23,13 +23,20 @@ GitHub Actions runs the `.github/workflows/ci.yml` **of the commit that was push
 
 What *is* shared by every branch: repository secrets and variables, and (once private) the Actions minutes allowance.
 
-## Open: to settle with Andrew before ticket 08 starts
+## Licensing (decided with Andrew, 2026-12-13)
 
-- **Trial mechanics:** a Store subscription trial (1 week or 1 month) asks for a payment method at sign-up and starts charging automatically when it ends, unless cancelled. Is that acceptable, or should the trial need no card? (verify in Partner Center)
-- **Unsubscribed users:** what can someone do before subscribing, after the trial, or after cancelling? For example: nothing but a buy screen; open and Copy existing Library images but not capture; capture but not annotate. Library PNGs stay ordinary images in any case.
-- **Offline:** if the licence cannot be checked (offline, Store service down), does the app keep working on the cached licence, and for how long?
-- **Price and billing periods:** for example monthly only, or monthly and yearly.
-- **Where the subscription is shown:** Settings > About (state, renewal date, "Manage subscription" opening the Store's subscription page).
+1. **Two Store subscription add-ons:** Monthly at $2.99 and Yearly at $24.99 (USD; Partner Center converts to other markets). **Both have a 1-month free trial.** Billing periods and trials cannot be changed once published; prices can.
+2. **The trial is the Store's own:** the user enters a payment method, isn't charged for the month, and is billed automatically when it ends unless they cancel. The app builds no trial of its own. Per [Microsoft's docs](https://learn.microsoft.com/en-us/windows/uwp/monetize/enable-subscription-add-ons-for-your-app); confirm in Partner Center when the add-ons are created. A user could take one trial per add-on (two free months); accepted.
+3. **Active vs Lapsed:** with an active subscription (trial or paid, either add-on) the app works fully. With none (never subscribed, trial over, or cancelled and the paid period ended) it is **Lapsed**: the app shows only the **subscribe screen**. No capture, editor, Library window, Settings, laser pointer or drawing mode.
+4. **The subscribe screen:**
+   - offers both plans, each saying "1 month free"
+   - says the user's pictures are still theirs: every image is an ordinary PNG in `Pictures\Sigil (Screenshot Annotation)` that opens in any image viewer
+   - has an **"Open my pictures folder"** button that opens that folder in File Explorer
+   - shows nothing of the pictures in the app itself
+5. **Lapsed, the app stays in the tray** and still launches at sign-in. Print Screen, the other global hotkeys and the tray icon open the subscribe screen. The tray menu offers only "Subscribe…" and "Quit". As soon as a purchase completes the app works, with no restart.
+6. **Offline: trust the last known state.** Use Windows' cached licence. If the Store cannot be asked at all, keep the last state the app confirmed for up to **30 days** from that confirmation, then count as Lapsed. A paid period's own end date still counts while offline: past it, the app is Lapsed until it can check again.
+7. **Settings > About shows the subscription:** plan, Trial or Paid, the renewal or end date, and a **"Manage subscription"** link to the Microsoft account subscriptions page where users cancel or switch plans. No trial countdown elsewhere in the app; the Store emails users before a trial converts.
+8. **The NSIS build is always Active** (unpackaged; ADR 0013).
 
 ## Answered by Andrew (2026-12-13)
 

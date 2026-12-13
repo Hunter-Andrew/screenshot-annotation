@@ -11,7 +11,6 @@ Update the docs:
 - **ADR 0001:** its status.
 - **Release checklist:** an MSIX section beside the NSIS one.
 - **Network wording:** change "never connects to the internet" to say that Windows checks the subscription with the Store (Store build only).
-- **`GLOSSARY.md`:** add Subscription and Trial once ticket 08 has settled the terms.
 
 **Blocked by:** 12, 13
 
