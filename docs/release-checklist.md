@@ -82,6 +82,27 @@ Already checked on earlier releases and only worth repeating if the installer or
 - [x] **M0** Uninstall without the option: Settings > Apps > Uninstall, leave "Delete the application data" unticked. `Pictures\Sigil (Screenshot Annotation)` is untouched and both app data folders above remain.
 - [x] **M0** Uninstall with the option: reinstall, then uninstall with "Delete the application data" ticked. Both app data folders are gone; `Pictures\Sigil (Screenshot Annotation)` is still untouched.
 
+## MSIX (Microsoft Store build)
+
+Microsoft Store ticket 04 and ADR 0013. Each CI run's **Sigil-MSIX** artifact holds an unsigned `.msix`, a `.msixupload` for Partner Center and, when the test certificate is configured, a `_test-signed.msix` to install by hand. Until `src-tauri/windows/msix/identity.json` holds the real Partner Center identity, CI warns that the identity is a placeholder.
+
+**One-time setup of the test certificate** (personal PC, PowerShell; the subject must equal `publisher` in `identity.json` exactly, so make a new certificate when the real identity arrives):
+
+```powershell
+$cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Sigil Placeholder Publisher" -KeyUsage DigitalSignature -FriendlyName "Sigil MSIX test" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+$password = Read-Host -AsSecureString "Password for the .pfx"
+Export-PfxCertificate -Cert $cert -FilePath sigil-msix-test.pfx -Password $password
+Export-Certificate -Cert $cert -FilePath sigil-msix-test.cer
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("sigil-msix-test.pfx")) | Set-Clipboard
+```
+
+Then in GitHub, Settings > Secrets and variables > Actions, add the secret `MSIX_TEST_CERT_PFX` (paste the clipboard) and `MSIX_TEST_CERT_PASSWORD`. On each test PC, in an administrator PowerShell, trust the certificate once: `Import-Certificate -FilePath sigil-msix-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople`. Keep the `.pfx` private and out of the repository.
+
+- [ ] **MSIX installs and runs.** Uninstall the NSIS build first: both claim Print Screen and the tray. Double-click the `_test-signed.msix` and choose Install. Sigil is in the Start menu with a sharp icon (also on the taskbar, at 100% and a scaled monitor), it starts to the tray, and a capture, an annotation, Copy and the Library all work. New captures go to the same `Pictures\Sigil (Screenshot Annotation)` folder. Settings start fresh (decided: no import from the NSIS build); note in ticket 06 whether they do, and where `capture.log` now lives (tray menu: Open log folder).
+- [ ] **MSIX update keeps data.** Install the next build's `_test-signed.msix` over it: the Library and settings are kept.
+- [ ] **MSIX uninstall.** Settings > Apps > Sigil > Uninstall removes it and its settings; the Library in Pictures stays.
+- [ ] **Partner Center accepts the upload** (needs the real identity, ticket 01): upload the `.msixupload` to a draft submission; package validation reports no errors.
+
 ## Capture
 
 - [x] **M1** The hotkey opens the overlay on each of the 3 monitors, including monitors left of or above the primary (negative virtual-screen coordinates) and monitors with different scaling. Each overlay covers exactly its monitor and shows that monitor's frozen picture, aligned with the real screen (no shift or stretch).

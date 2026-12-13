@@ -15,10 +15,19 @@
 
 **Blocked by:** None (identity values can be filled in from ticket 01 later)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 ## Acceptance criteria
 - [ ] Every push builds the NSIS installer exactly as before **and** an `.msixupload`
 - [ ] Partner Center accepts the `.msixupload` upload without package validation errors (needs ticket 01)
 - [ ] With the test certificate secrets set, the signed `.msix` installs on the test PC by double-click, starts, captures and annotates
 - [ ] `docs/release-checklist.md` describes installing the MSIX build
+
+## Comments
+
+- 2026-12-13 (agent): built on `ms-store`.
+  - **CI:** the `build` job is unchanged apart from also uploading the plain exe (`Sigil-exe`). A new `msix` job (`needs: build`) packs that exe with `scripts/msix.mjs`. The script fills `src-tauri/windows/msix/AppxManifest.template.xml` from `identity.json`, which holds **placeholders** until ticket 01, and from the `tauri.conf.json` version. It then runs makepri (for the scale and target-size images) and makeappx, zips the result into the `.msixupload`, and test-signs a copy when the `MSIX_TEST_CERT_*` secrets exist. `release` does not depend on `msix`.
+  - **Images:** `npm run icons` now also writes the 16 package images to `src-tauri/windows/msix/Assets`.
+  - **Version:** the manifest version always comes from `tauri.conf.json`, so the two cannot disagree. `scripts/msix.test.ts` covers the manifest.
+  - **Not done here:** I couldn't run makepri, makeappx or signtool in this Linux container; the first CI run on `ms-store` is their test. The status is ready-for-human for the remaining checks: install on the test PC (needs the test certificate, see the release checklist > MSIX) and the Partner Center upload (needs ticket 01).
+

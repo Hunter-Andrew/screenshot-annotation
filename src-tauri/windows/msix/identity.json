@@ -1,0 +1,9 @@
+{
+  "comment": "MSIX package identity (Microsoft Store ticket 04). PLACEHOLDERS until Andrew's Partner Center account exists: then copy Package/Identity/Name, Package/Identity/Publisher and Package/Properties/PublisherDisplayName from Partner Center > the app > Product identity (ticket 01), and set displayName to the reserved Store name. A test certificate's subject must equal publisher exactly.",
+  "placeholder": true,
+  "name": "Sigil.ScreenshotAnnotation.Placeholder",
+  "publisher": "CN=Sigil Placeholder Publisher",
+  "publisherDisplayName": "Sigil (placeholder publisher)",
+  "displayName": "Sigil (Screenshot Annotation)",
+  "description": "Capture and annotate screenshots."
+}

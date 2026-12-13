@@ -15,7 +15,8 @@ concurrency:
 # below therefore only run on pull_request for PRs from forks.
 #
 # The work is split so it runs side by side: the JS checks and end-to-end tests are spread over
-# two shards, and the Rust tests and installer build run in a third job.
+# two shards, and the Rust tests and installer build run in a third job. A fourth job packs that
+# build's exe for the Microsoft Store (MSIX) once it is done.
 
 jobs:
   test-js:
@@ -153,6 +154,50 @@ jobs:
         with:
           name: ${{ steps.signing.outputs.artifact }}
           path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+      # The plain exe, for the msix job below to pack (it needs no Rust toolchain or rebuild).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sigil-exe
+          path: src-tauri/target/release/screenshot-annotation.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  # Microsoft Store build (ADR 0013, Microsoft Store ticket 04): packs the exe the build job made into an MSIX
+  # package and the .msixupload that Partner Center takes. A separate job that `release` does not need, so a
+  # packaging problem never stops the NSIS installer or a GitHub Release. Branches without this job (made before
+  # it existed) keep building NSIS exactly as before: each push runs the workflow file of its own commit.
+  msix:
+    needs: build
+    runs-on: windows-latest
+    env:
+      # Optional (both or neither): a test certificate whose subject equals the publisher in
+      # src-tauri/windows/msix/identity.json, to sideload the package on the test PC. See the release checklist.
+      MSIX_TEST_CERT_PFX: ${{ secrets.MSIX_TEST_CERT_PFX }}
+      MSIX_TEST_CERT_PASSWORD: ${{ secrets.MSIX_TEST_CERT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sigil-exe
+          path: exe
+
+      # makepri, makeappx and signtool come from the Windows SDK on the runner; the script needs no npm packages.
+      - name: Pack MSIX
+        run: node scripts/msix.mjs --exe exe/screenshot-annotation.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sigil-MSIX
+          path: |
+            src-tauri/target/msix/*.msix
+            src-tauri/target/msix/*.msixupload
           if-no-files-found: error
 
   # Pushing a vX.Y.Z tag publishes a GitHub Release with the installer attached (ADR 0006).

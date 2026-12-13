@@ -8,6 +8,9 @@ Things only Andrew can do. Tick them off here; details are in the linked tickets
 - [ ] **Website:** choose where the privacy policy and support page live. It must stay public after this repo goes private. Suggestion: a small separate public repo on GitHub Pages. ([11](issues/11-privacy-policy-and-support-site.md))
 - [ ] **Subscription add-ons:** in Partner Center create two Subscription add-ons: Monthly $2.99 and Yearly $24.99, each with a 1-month free trial. Billing period and trial can't be changed after publishing. Confirm the trial asks for a payment method and bills when it ends, and record both Store IDs in ticket 08. ([08](issues/08-subscription-licensing.md))
 
+- [ ] **Optional, to install CI's MSIX builds before the Store does:** make the test certificate, add the two GitHub secrets, and trust the certificate on the test PCs. Steps are in `docs/release-checklist.md` > MSIX. ([04](issues/04-msix-package-in-ci.md))
+- [ ] **When ticket 01 is done:** paste the real identity into `src-tauri/windows/msix/identity.json`, or ask Claude to (and make a new test certificate with the real publisher). ([04](issues/04-msix-package-in-ci.md))
+
 ## Later
 - [ ] **Subscribe screen wording:** approve the draft text and the prototype. ([09](issues/09-buy-and-subscription-ui.md))
 - [ ] **Windows 10:** set up a Windows 10 22H2 machine or VM and run the Windows 10 checklist section. ([07](issues/07-windows-10-test-pass.md))
