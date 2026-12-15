@@ -140,13 +140,13 @@ describe("selectionFont", () => {
     { from: 6, to: 8, font: { color: "#00ff00" } },
   ];
   it("is the box's own value where nothing is overridden", () => {
-    expect(selectionFont(runs, base, "abcdefgh", 4, 6)).toEqual({ size: 24, bold: false, italic: false, underline: false, color: "#e02424" });
+    expect(selectionFont(runs, base, "abcdefgh", 4, 6)).toEqual({ size: 24, bold: false, italic: false, underline: false, strikethrough: false, color: "#e02424" });
   });
   it("is the characters' value where they all agree", () => {
     expect(selectionFont(runs, base, "abcdefgh", 0, 3)).toMatchObject({ size: 40, bold: true, italic: false, color: "#e02424" });
   });
   it("is mixed for a property whose value differs inside the selection, and only that property", () => {
-    expect(selectionFont(runs, base, "abcdefgh", 2, 7)).toEqual({ size: "mixed", bold: "mixed", italic: false, underline: false, color: "mixed" });
+    expect(selectionFont(runs, base, "abcdefgh", 2, 7)).toEqual({ size: "mixed", bold: "mixed", italic: false, underline: false, strikethrough: false, color: "mixed" });
     expect(selectionFont(runs, base, "abcdefgh", 4, 8)).toMatchObject({ size: 24, bold: false, color: "mixed" });
   });
   it("ignores the newline characters", () => {

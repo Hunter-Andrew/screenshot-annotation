@@ -23,6 +23,7 @@ describe("runs to Fabric's per-line, per-character styles", () => {
       fill: "#00ff00",
     });
     expect(toCharStyle({ bold: false, italic: false })).toEqual({ fontWeight: "normal", fontStyle: "normal" });
+    expect(toCharStyle({ strikethrough: true })).toEqual({ linethrough: true });
   });
 
   it("is empty for no runs", () => {
@@ -38,6 +39,8 @@ describe("Fabric's styles back to runs", () => {
       { from: 6, to: 7, font: { color: "#00ff00" } },
     ];
     expect(stylesToRuns(runsToStyles(runs, "ab\ncd\nef"), "ab\ncd\nef", base)).toEqual(runs);
+    const struck = [{ from: 1, to: 3, font: { strikethrough: true } }];
+    expect(stylesToRuns(runsToStyles(struck, "abcd"), "abcd", base)).toEqual(struck);
   });
 
   it("drops what equals the box's own look and what is past the text (Fabric keeps styles of deleted letters for a moment)", () => {

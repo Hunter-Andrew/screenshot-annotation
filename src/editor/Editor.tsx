@@ -529,7 +529,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     // A tool-only group (the Pen's Mode) is never part of a stroke.
     if (selected && !readOnly && !styledKind.toolGroups?.includes(group)) {
       const patch: Record<string, unknown> = { [group]: value };
-      // A change of the whole box's size, Bold, Italic, Underline or color means all of the text, so no character keeps
+      // A change of the whole box's size, Bold, Italic, Underline, Strikethrough or color means all of the text, so no character keeps
       // its own value of what changed. It is one edit, so one undo step restores both.
       if (group === "font" && (selected.type === "text" || selected.type === "textbox" || selected.type === "callout") && selected.runs?.length) {
         const kept = resetRunKeys(selected.runs, changedRunKeys(selected.font, value as Font));

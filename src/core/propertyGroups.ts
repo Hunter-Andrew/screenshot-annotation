@@ -44,6 +44,8 @@ export interface Font {
   valign?: VerticalAlign;
   /** The whole text underlined. Absent in images and settings saved before it existed, which means off. */
   underline?: boolean;
+  /** The whole text struck through (a line through the middle). Absent in images and settings saved before it existed, which means off. */
+  strikethrough?: boolean;
 }
 
 /** The vertical alignment of a font: a missing one is "top", because that is how older texts were drawn. */
@@ -51,6 +53,9 @@ export const valignOf = (font: Font): VerticalAlign => font.valign ?? "top";
 
 /** Whether a font is underlined: a missing value is off. */
 export const isUnderlined = (font: Font): boolean => font.underline === true;
+
+/** Whether a font is struck through: a missing value is off. */
+export const isStruckThrough = (font: Font): boolean => font.strikethrough === true;
 
 export interface TextOutline {
   /** Text is red with a white outline by default; the outline can be switched off. */
@@ -224,6 +229,7 @@ const GROUP_READERS: { [K in GroupId]: (raw: unknown) => PropertyGroups[K] | und
     const align = (TEXT_ALIGNS as readonly unknown[]).includes(stored.align) ? (stored.align as TextAlign) : undefined;
     const valign = (VERTICAL_ALIGNS as readonly unknown[]).includes(stored.valign) ? (stored.valign as VerticalAlign) : undefined;
     const underline = typeof stored.underline === "boolean" ? stored.underline : undefined;
+    const strikethrough = typeof stored.strikethrough === "boolean" ? stored.strikethrough : undefined;
     return {
       size: whole,
       bold,
@@ -232,6 +238,7 @@ const GROUP_READERS: { [K in GroupId]: (raw: unknown) => PropertyGroups[K] | und
       ...(align ? { align } : {}),
       ...(valign ? { valign } : {}),
       ...(underline !== undefined ? { underline } : {}),
+      ...(strikethrough !== undefined ? { strikethrough } : {}),
     };
   },
   textOutline: (raw) => {
