@@ -71,6 +71,10 @@ _Avoid_: Current color, active color, custom color
 A picture pasted from the clipboard into an Annotated Image as an Annotation of its own, which can be moved, resized, given a border and made translucent. It is not part of the Capture.
 _Avoid_: Sticker, overlay image
 
+**Copy and paste of Annotations**:
+Ctrl+C with Annotations selected (or the right-click menu's "Copy Annotation") copies them inside the editor; Ctrl+V pastes them into the open Annotated Image as new Annotations, on top and selected, as one Undo step. In the image they came from each paste lands 20 px further down and right; in another image the first paste lands where they were. The system clipboard then holds only a marker, so a picture or text copied afterwards wins the next paste. With nothing selected Ctrl+C still copies the image as an Export.
+_Avoid_: Duplicate (makes a new Annotated Image), clone
+
 **Library**:
 The collection of every Annotated Image the user has made.
 _Avoid_: History, gallery
