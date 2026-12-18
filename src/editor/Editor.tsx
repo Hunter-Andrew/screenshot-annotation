@@ -27,6 +27,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { kindOf } from "../core/annotations";
 import { DEFAULT_IMAGE_STYLE } from "../core/annotations/image";
 import { checkPastedImage, placeImage } from "../core/pasteImage";
+import { copyAnnotations, type CopiedAnnotations, pasteOffset, planPaste } from "../core/annotationClipboard";
 import { createEditSession, type EditSession } from "../core/editSession";
 import { type HistoryState, withoutSavedColorSteps } from "../core/history";
 import { readSize } from "../core/png";
@@ -77,6 +78,13 @@ interface Entry {
 /** The status line when a read-only image (saved by a newer version) is opened, and when a paste is refused on it. */
 const READ_ONLY_NOTICE = "Opened read-only: it was saved by a newer version of Sigil";
 const NOTHING_OPEN_NOTICE = "Take or open a capture before pasting an image";
+/**
+ * What Ctrl+C with Annotations selected puts on the system clipboard, so a later Ctrl+V knows the clipboard still
+ * holds them (anything copied since, a picture or other text, wins). The Annotations themselves stay in the editor.
+ */
+const COPIED_ANNOTATIONS_MARKER = "Sigil annotations";
+/** Which image a paste goes into, for the offset of repeated pastes: its Library file, else the open entry. */
+const pasteTargetOf = (entry: Entry) => entry.persister.path ?? `open:${entry.id}`;
 /** --outside in theme.css as "r, g, b": what the cropped-out parts fade into while cropping. */
 const OUTSIDE_RGB = { dark: "7, 9, 13", light: "244, 243, 240" } as const;
 
@@ -529,7 +537,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     // A tool-only group (the Pen's Mode) is never part of a stroke.
     if (selected && !readOnly && !styledKind.toolGroups?.includes(group)) {
       const patch: Record<string, unknown> = { [group]: value };
-      // A change of the whole box's size, Bold, Italic, Underline or color means all of the text, so no character keeps
+      // A change of the whole box's size, Bold, Italic, Underline, Strikethrough or color means all of the text, so no character keeps
       // its own value of what changed. It is one edit, so one undo step restores both.
       if (group === "font" && (selected.type === "text" || selected.type === "textbox" || selected.type === "callout") && selected.runs?.length) {
         const kept = resetRunKeys(selected.runs, changedRunKeys(selected.font, value as Font));
@@ -871,31 +879,84 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       setStatus("The clipboard picture could not be read as an image");
     }
   };
-  /** The right-click menu's "Paste": what Ctrl+V does with a picture on the clipboard, read on request. */
+
+  // --- copy and paste of Annotations: Ctrl+C with Annotations selected, Ctrl+V in this image or another ----------
+
+  /** The Annotations last copied, and how many times they were pasted into each image (each paste lands further off). */
+  const copiedRef = useRef<{ copied: CopiedAnnotations; pastes: Map<string, number> } | null>(null);
+  const copySelectedAnnotations = () => {
+    const entry = currentRef.current;
+    if (!entry) return;
+    const copied = copyAnnotations(entry.session.image, selectedIds, pasteTargetOf(entry));
+    if (!copied) return;
+    copiedRef.current = { copied, pastes: new Map() };
+    // The system clipboard now holds "these Annotations" rather than whatever was there (a picture would win a paste).
+    void navigator.clipboard?.writeText(COPIED_ANNOTATIONS_MARKER).catch(() => {});
+    const count = copied.annotations.length;
+    setStatus(`Copied ${count} Annotation${count === 1 ? "" : "s"}`);
+  };
+  /** Paste the copied Annotations into the open image: moved copies, on top and selected, as one Undo step. */
+  const pasteAnnotations = () => {
+    const clip = copiedRef.current;
+    const entry = currentRef.current;
+    if (!clip) return;
+    if (!entry) return setStatus(NOTHING_OPEN_NOTICE);
+    if (entry.readOnly) return setStatus(READ_ONLY_NOTICE);
+    const target = pasteTargetOf(entry);
+    const n = clip.pastes.get(target) ?? 0;
+    const plan = planPaste(clip.copied, entry.session.image, pasteOffset(clip.copied, target, n), newAnnotationId);
+    if (!plan.ok) return setStatus(plan.message);
+    clip.pastes.set(target, n + 1);
+    for (const [imageId, bytes] of Object.entries(plan.images)) entry.session.registerImage(imageId, bytes);
+    limitNotice.current = null;
+    entry.session.apply(plan.edit);
+    // Selected, and a drawing tool that was active goes back to Select, as for a pasted picture.
+    setMode(returnToSelect);
+    setSelectedIds(plan.ids);
+  };
+  /** Whether a paste of `text` (the clipboard's text; null when it could not be read) means the copied Annotations. */
+  const meansCopiedAnnotations = (text: string | null) =>
+    copiedRef.current !== null && (text === null || text === "" || text === COPIED_ANNOTATIONS_MARKER);
+
+  /** The right-click menu's "Paste": what Ctrl+V does with the clipboard, read on request. */
   const pasteFromClipboard = async () => {
     if (!currentRef.current) return setStatus(NOTHING_OPEN_NOTICE);
     if (currentRef.current.readOnly) return setStatus(READ_ONLY_NOTICE);
+    let file: Blob | null = null;
+    let readable = true;
     try {
-      const file = await readClipboardImage();
-      if (file) await pasteImage(file);
-      else setStatus("The clipboard has no picture to paste");
+      file = await readClipboardImage();
     } catch {
-      setStatus("Could not read the clipboard: use Ctrl+V instead");
+      readable = false;
     }
+    if (file) return pasteImage(file);
+    if (copiedRef.current) {
+      const text = await (navigator.clipboard?.readText?.() ?? Promise.resolve(null)).catch(() => null);
+      if (meansCopiedAnnotations(text)) return pasteAnnotations();
+    }
+    setStatus(readable ? "The clipboard has no picture to paste" : "Could not read the clipboard: use Ctrl+V instead");
   };
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
-  const pasteRef = useRef(pasteImage);
-  pasteRef.current = pasteImage;
+  const pasteRef = useRef({ pasteImage, pasteAnnotations, meansCopiedAnnotations });
+  pasteRef.current = { pasteImage, pasteAnnotations, meansCopiedAnnotations };
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
       // The full-window grid is not an editor; typing in a field or in a text box is a text paste.
       if (screenRef.current === "grid") return;
       if (isTypingTarget(event.target as HTMLElement | null) || isTypingTarget(document.activeElement as HTMLElement | null)) return;
       const file = imageOnClipboard(event.clipboardData);
-      if (!file) return; // text (or nothing): not ours; the image wins only when there is one
+      if (file) {
+        // A picture on the clipboard was copied after the Annotations (copying them replaces it): the picture wins.
+        event.preventDefault();
+        void pasteRef.current.pasteImage(file);
+        return;
+      }
+      // The Annotations copied here, when the clipboard still holds them; other text is not ours.
+      const text = event.clipboardData ? event.clipboardData.getData("text/plain") : null;
+      if (!pasteRef.current.meansCopiedAnnotations(text)) return;
       event.preventDefault();
-      void pasteRef.current(file);
+      pasteRef.current.pasteAnnotations();
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
@@ -904,7 +965,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   // --- keyboard: every key goes through the one shortcut table ------------------------------------
 
   const selectionSize = selection.selected.size;
-  const keys = { laserPointerOn: mode.laserPointerOn, chooseTool, copy, newBlank, cancelTyping: (from: EventTarget | null) => canvas?.cancelTyping(from) ?? false, discard, view, selectedId, hasImage: image !== null, selectedCount: selectedIds.length, undo, redo, deleteSelected, moveSelected, selectionSize, deleteSelection, clearSelection };
+  const keys = { laserPointerOn: mode.laserPointerOn, chooseTool, copy, copySelectedAnnotations, newBlank, cancelTyping: (from: EventTarget | null) => canvas?.cancelTyping(from) ?? false, discard, view, selectedId, hasImage: image !== null, selectedCount: selectedIds.length, undo, redo, deleteSelected, moveSelected, selectionSize, deleteSelection, clearSelection };
   const latest = useRef(keys);
   latest.current = keys;
   useEffect(() => {
@@ -939,9 +1000,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           now.chooseTool(SELECT_TOOL.id);
           break;
         case "editor.copy":
-          // Ctrl+C copies the image only when nothing is selected (there is nothing else to copy yet).
-          if (now.selectedCount > 0 || !now.hasImage) return;
-          void now.copy();
+          // Ctrl+C copies the selected Annotations (for Ctrl+V); with nothing selected, the image.
+          if (now.selectedCount > 0) now.copySelectedAnnotations();
+          else if (now.hasImage) void now.copy();
+          else return;
           break;
         case "editor.newBlank":
           void now.newBlank();
@@ -1189,7 +1251,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           onClose={closeMenu}
           items={[
             { label: "Paste", hint: "Ctrl+V", disabled: readOnly, onPick: () => void pasteFromClipboard() },
-            { label: "Copy", hint: keyLabel("editor.copy", bindings), onPick: () => void copy() },
+            ...(selectedIds.length > 0
+              ? [{ label: selectedIds.length === 1 ? "Copy Annotation" : "Copy Annotations", hint: keyLabel("editor.copy", bindings), onPick: copySelectedAnnotations }]
+              : []),
+            { label: "Copy", hint: selectedIds.length > 0 ? undefined : keyLabel("editor.copy", bindings), onPick: () => void copy() },
             { label: "Copy Original Image", disabled: image.model.blank === true, onPick: () => void copyOriginal() },
             { label: "Duplicate", divided: true, disabled: readOnly, onPick: () => duplicateOpen(false) },
             { label: "Duplicate Original Image", disabled: image.model.blank === true, onPick: () => duplicateOpen(true) },

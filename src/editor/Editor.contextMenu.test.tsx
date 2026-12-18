@@ -58,7 +58,8 @@ describe("the canvas's right-click menu", () => {
     kit.latest.draw({ id: "r1", type: "rect", x: 0, y: 0, width: 1, height: 1, stroke: { color: "#ff0000", width: 2 }, fill: { mode: "none", color: "#ffffff", opacity: 1 } } as never);
     await act(async () => {});
     rightClickCanvas();
-    await userEvent.click(screen.getByRole("menuitem", { name: /^Copy(?! Original)/ }));
+    // The drawn rectangle is selected, so the menu also offers Copy Annotation; Copy is still the image.
+    await userEvent.click(screen.getByRole("menuitem", { name: /^Copy(?! Original| Annotation)/ }));
     await waitFor(() => expect(bridge.copiedImages).toHaveLength(1));
     expect(screen.queryByRole("menu")).toBeNull();
   });

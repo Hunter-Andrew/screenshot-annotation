@@ -8,7 +8,7 @@ import {
   MIN_FONT_SIZE,
   MIN_OUTLINE_WIDTH,
 } from "../../core/annotations/text";
-import { isUnderlined, TEXT_ALIGNS, type TextAlign, VERTICAL_ALIGNS, type VerticalAlign, valignOf } from "../../core/propertyGroups";
+import { isStruckThrough, isUnderlined, TEXT_ALIGNS, type TextAlign, VERTICAL_ALIGNS, type VerticalAlign, valignOf } from "../../core/propertyGroups";
 import { ColorField } from "./ColorField";
 import type { GroupEditorProps } from "./groups";
 
@@ -75,18 +75,25 @@ function VerticalAlignIcon({ valign }: { valign: VerticalAlign }) {
 }
 
 export function FontEditor({ value, onChange, selection }: GroupEditorProps<"font">) {
-  // With characters selected the size, B, I, U and color show and change the selection only; the alignments never do.
-  const look = selection?.font ?? { size: value.size, bold: value.bold, italic: value.italic, underline: isUnderlined(value), color: value.color };
+  // With characters selected the size, B, I, U, S and color show and change the selection only; the alignments never do.
+  const look = selection?.font ?? {
+    size: value.size,
+    bold: value.bold,
+    italic: value.italic,
+    underline: isUnderlined(value),
+    strikethrough: isStruckThrough(value),
+    color: value.color,
+  };
   const size = look.size;
   const preset = typeof size === "number" && (FONT_SIZE_PRESETS as readonly number[]).includes(size) ? String(size) : "";
   const setSize = (next: number) => (selection ? selection.onStyle({ size: clampFontSize(next) }) : onChange({ ...value, size: clampFontSize(next) }));
   /** A toggle: all on turns off; off, or mixed, turns on (Word's rule). */
-  const toggle = (property: "bold" | "italic" | "underline") => {
+  const toggle = (property: "bold" | "italic" | "underline" | "strikethrough") => {
     const on = look[property] !== true;
     if (selection) selection.onStyle({ [property]: on });
     else onChange({ ...value, [property]: on });
   };
-  const pressed = (property: "bold" | "italic" | "underline") => (look[property] === "mixed" ? "mixed" : look[property] === true);
+  const pressed = (property: "bold" | "italic" | "underline" | "strikethrough") => (look[property] === "mixed" ? "mixed" : look[property] === true);
   return (
     <>
       <label className="row">
@@ -111,6 +118,9 @@ export function FontEditor({ value, onChange, selection }: GroupEditorProps<"fon
         </button>
         <button type="button" aria-pressed={pressed("underline")} aria-label="Underline" title="Underline (Ctrl+U while typing)" style={{ textDecoration: "underline" }} onClick={() => toggle("underline")}>
           U
+        </button>
+        <button type="button" aria-pressed={pressed("strikethrough")} aria-label="Strikethrough" title="Strikethrough (Ctrl+Shift+X while typing)" style={{ textDecoration: "line-through" }} onClick={() => toggle("strikethrough")}>
+          S
         </button>
       </div>
       <div className="presets" role="group" aria-label="Alignment">

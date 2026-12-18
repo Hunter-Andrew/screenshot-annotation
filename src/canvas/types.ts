@@ -108,7 +108,7 @@ export interface AnnotationCanvas {
   /** The visible area, its margin and the background changed (a Crop, an expansion, auto-grow, Undo...). */
   setLayout(layout: CanvasLayout): void;
   /**
-   * Style the characters selected in the Text or Callout being typed in (Bold, Italic, Underline, size, color): they
+   * Style the characters selected in the Text or Callout being typed in (Bold, Italic, Underline, Strikethrough, size, color): they
    * keep their own value over the box's. Nothing happens without a selection. The change is saved with the box when
    * the edit ends (one step together with the typing), and the selection is reported again.
    */

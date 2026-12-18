@@ -28,7 +28,7 @@ export interface SelectionEdit {
 export interface GroupEditorProps<K extends GroupId> {
   value: PropertyGroups[K];
   onChange(next: PropertyGroups[K]): void;
-  /** Only the Font editor reads it: set while characters are selected, so B, I, U, size and color change those characters only. */
+  /** Only the Font editor reads it: set while characters are selected, so B, I, U, S, size and color change those characters only. */
   selection?: SelectionEdit | null;
   /** Only the Stroke editor reads it: the tool's own thickness presets, when not the shared THICKNESS_PRESETS. */
   thicknessPresets?: readonly number[];

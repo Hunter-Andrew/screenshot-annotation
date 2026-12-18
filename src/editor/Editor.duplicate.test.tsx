@@ -48,7 +48,8 @@ describe("the canvas menu's Duplicate", () => {
     await annotateAndSave(kit);
     rightClickCanvas();
     const labels = within(screen.getByRole("menu", { name: "Canvas" })).getAllByRole("menuitem").map((b) => b.textContent);
-    expect(labels).toEqual(["PasteCtrl+V", "CopyCtrl+C", "Copy Original Image", "Duplicate", "Duplicate Original Image"]);
+    // The Annotation just drawn is selected: Ctrl+C means it, and the menu offers to copy it too.
+    expect(labels).toEqual(["PasteCtrl+V", "Copy AnnotationCtrl+C", "Copy", "Copy Original Image", "Duplicate", "Duplicate Original Image"]);
     expect(screen.getByRole("separator")).toBeInTheDocument();
 
     await userEvent.click(item("Duplicate$"));

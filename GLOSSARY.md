@@ -56,7 +56,7 @@ A Text whose box fits its words: as wide as its longest line, growing to the rig
 _Avoid_: Auto width, minimum width (it is no longer the least width of the box)
 
 **Styled text** (run):
-Part of the text of a Text or Callout that has its own size, Bold, Italic, Underline or color, chosen while editing the box with the characters selected. Each such range of characters is a run (stored in the Annotation's `runs`, the text itself stays plain) and overrides only the properties it names; the rest follows the box's Font. Characters are selected with the keyboard or the mouse (a drag, a double-click on a word) and the Font controls then change only them; with a caret only they change the whole box. Alignment and the Text outline always belong to the whole box. A change of the whole box's size, Bold, Italic, Underline or color clears that property on every run, so "make everything 24 px" does what it says. A bigger run makes its line taller.
+Part of the text of a Text or Callout that has its own size, Bold, Italic, Underline, Strikethrough or color, chosen while editing the box with the characters selected. Each such range of characters is a run (stored in the Annotation's `runs`, the text itself stays plain) and overrides only the properties it names; the rest follows the box's Font. Characters are selected with the keyboard or the mouse (a drag, a double-click on a word) and the Font controls then change only them; with a caret only they change the whole box. Alignment and the Text outline always belong to the whole box. A change of the whole box's size, Bold, Italic, Underline, Strikethrough or color clears that property on every run, so "make everything 24 px" does what it says. A bigger run makes its line taller.
 _Avoid_: Rich text (in code and docs), span, formatting, mixed font
 
 **Saved colors**:
@@ -70,6 +70,10 @@ _Avoid_: Current color, active color, custom color
 **Pasted image**:
 A picture pasted from the clipboard into an Annotated Image as an Annotation of its own, which can be moved, resized, given a border and made translucent. It is not part of the Capture.
 _Avoid_: Sticker, overlay image
+
+**Copy and paste of Annotations**:
+Ctrl+C with Annotations selected (or the right-click menu's "Copy Annotation") copies them inside the editor; Ctrl+V pastes them into the open Annotated Image as new Annotations, on top and selected, as one Undo step. In the image they came from each paste lands 20 px further down and right; in another image the first paste lands where they were. The system clipboard then holds only a marker, so a picture or text copied afterwards wins the next paste. With nothing selected Ctrl+C still copies the image as an Export.
+_Avoid_: Duplicate (makes a new Annotated Image), clone
 
 **Library**:
 The collection of every Annotated Image the user has made.
