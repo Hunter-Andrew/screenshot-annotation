@@ -31,7 +31,7 @@ This replaces the subscription-only plan of 2026-12-13: a card-required Store tr
 1. **Free:** a permanent free version, with no card needed to install or use it. Every tool, the laser pointer, drawing mode and grouping are included, within two limits:
    - **the Library cap:** only the **10** most recent images are in the Library (ticket 18)
    - **the daily limit:** 10 annotated images a day (ticket 20)
-2. **Premium:** no limits. Bought as a Store subscription: Monthly $2.99 or Yearly $24.99 (USD; Partner Center converts to other markets). The add-ons have **no Store trial**, so a card is asked for only when someone buys Premium. Billing periods cannot be changed once published; prices can.
+2. **Premium:** no limits. Bought as a Store subscription: Monthly $2.99 or Yearly $24.99 (USD; Partner Center converts to other markets). The add-ons have **no Store trial**, so a card is asked for only when someone buys Premium. Once an add-on is published, its billing period cannot change and **its price can never be raised**, only lowered ([Microsoft Learn](https://learn.microsoft.com/en-us/windows/uwp/monetize/enable-subscription-add-ons-for-your-app)). A higher price later means a new add-on for new customers. Customers cannot switch between Monthly and Yearly in their Microsoft account: they cancel one and buy the other in the app.
 3. **Premium trial:** **3 weeks of Premium run by the app**, from the first run of the Store build, with no card. Afterwards the app is Free; nothing is deleted or locked. Accepted weaknesses:
    - uninstalling and reinstalling restarts it, because MSIX removes the app's data on uninstall
    - moving the PC's clock back extends it
