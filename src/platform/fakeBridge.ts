@@ -612,8 +612,10 @@ export function createFakeBridge(
       const file = libraryFiles.find((f) => f.path === path);
       if (!file) throw new Error("not a file in the Library");
       // Like the real Library: the group record already in the file is kept (the editor never writes one).
-      file.bytes = withGroupChunk(png, groupChunkOf(file.bytes));
-      png = file.bytes;
+      // Like `keep_group` in Rust, the bytes are stored as sent when there is no record to keep.
+      const group = groupChunkOf(file.bytes);
+      if (group !== null) png = withGroupChunk(png, group);
+      file.bytes = png;
       writtenAt.set(path, nextWriteTime());
       libraryUpdates.push({ path, bytes: png });
       persistLibrary();

@@ -187,6 +187,8 @@ export function groupChunkOf(png: Uint8Array): string | null {
 
 /** `png` with its group record set to `json` (null removes it); everything else kept. */
 export function withGroupChunk(png: Uint8Array, json: string | null): Uint8Array {
+  // Nothing to take out: the bytes as they are (rebuilding the chunks would recompute every CRC).
+  if (json === null && groupChunkOf(png) === null) return png;
   const plain = removeChunks(png, GROUP_CHUNK);
   return json === null ? plain : insertChunkAfterHeader(plain, GROUP_CHUNK, new TextEncoder().encode(json));
 }
