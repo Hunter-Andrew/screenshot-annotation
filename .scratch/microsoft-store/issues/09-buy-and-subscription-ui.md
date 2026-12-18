@@ -14,9 +14,13 @@ The wording is drafted by the agent and approved by Andrew. A quick prototype of
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** needs-info
 
 ## Acceptance criteria
 - [ ] e2e (fake bridge): subscribe screen content, both plans, the folder button, the offline note and Retry; the About section in each state
 - [ ] On the test PC: the purchase dialog appears over the subscribe screen, and a completed trial sign-up closes it and the app works without a restart
 - [ ] "Open my pictures folder" opens the Library folder in Explorer
+
+## Comments
+
+- 2026-12-18: on hold. The model is changing to a free tier plus Premium with an app-run 3-week trial (spec: Licensing rework). Rewrite this ticket once the free/Premium split is settled.

@@ -17,10 +17,14 @@ Andrew creates the two add-ons in Partner Center (ticket 01's account): Subscrip
 
 **Blocked by:** 04 (packaged build); the Store IDs come from 01
 
-**Status:** ready-for-agent
+**Status:** needs-info
 
 ## Acceptance criteria
 - [ ] Unit tests on the state logic: active trial, active paid, expired, offline within 30 days, offline after 30 days, offline past expiry
 - [ ] e2e through the fake bridge: Expired opens only the subscribe screen from every hotkey and the tray; becoming Active restores the app without a restart
 - [ ] Unpackaged builds are always Active (test)
 - [ ] On the test PC with the hidden listing: a test account's trial sign-up makes the app Active; a cancelled and expired subscription makes it Expired
+
+## Comments
+
+- 2026-12-18: on hold. The model is changing to a free tier plus Premium with an app-run 3-week trial (spec: Licensing rework). Rewrite this ticket once the free/Premium split is settled.

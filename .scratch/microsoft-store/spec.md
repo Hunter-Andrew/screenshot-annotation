@@ -23,6 +23,23 @@ GitHub Actions runs the `.github/workflows/ci.yml` **of the commit that was push
 
 What *is* shared by every branch: repository secrets and variables, and (once private) the Actions minutes allowance.
 
+## Licensing rework (Andrew, 2026-12-18): free tier plus Premium
+
+This replaces parts of "Licensing (2026-12-13)" below. Items 3, 4 and 5 there (the app locked behind a subscribe screen) and item 2 (the Store's card-required trial) are **superseded**. The prices, the offline rule (item 6), the About section (item 7) and the NSIS build (item 8) still stand.
+
+**Decided:**
+- **Free tier:** a permanent free version, usable every day, and no card needed to install or use it.
+- **Premium:** the Store subscription (Monthly $2.99, Yearly $24.99) with **no Store trial**, so a card is asked for only when someone buys Premium.
+- **Premium trial:** a **3-week Premium trial run by the app**, starting at first install, with no card. Afterwards the app drops to the free tier; nothing is locked or lost. Accepted weakness: uninstalling and reinstalling restarts it, because MSIX removes the app's data on uninstall.
+- **Library cap:** the free tier keeps only the most recent images in the Library; older ones stay as ordinary PNGs in Pictures. Number to be decided.
+- **Grouping is Premium-only.** It is being built on another branch; see ticket 17.
+
+**Open:**
+- **Daily limits:** whether there are any, and on what (per tool, or per annotated image).
+- **Other Premium features:** for example the laser pointer and drawing mode.
+- **Library cap size.**
+- **Glossary:** what "Expired" means once Premium ends and the app falls back to Free.
+
 ## Licensing (decided with Andrew, 2026-12-13)
 
 1. **Two Store subscription add-ons:** Monthly at $2.99 and Yearly at $24.99 (USD; Partner Center converts to other markets). **Both have a 1-month free trial.** Billing periods and trials cannot be changed once published; prices can.
