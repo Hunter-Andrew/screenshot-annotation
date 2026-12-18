@@ -31,13 +31,12 @@ This replaces parts of "Licensing (2026-12-13)" below. Items 3, 4 and 5 there (t
 - **Free tier:** a permanent free version, usable every day, and no card needed to install or use it.
 - **Premium:** the Store subscription (Monthly $2.99, Yearly $24.99) with **no Store trial**, so a card is asked for only when someone buys Premium.
 - **Premium trial:** a **3-week Premium trial run by the app**, starting at first install, with no card. Afterwards the app drops to the free tier; nothing is locked or lost. Accepted weakness: uninstalling and reinstalling restarts it, because MSIX removes the app's data on uninstall.
-- **Library cap:** the free tier keeps only the most recent images in the Library; older ones stay as ordinary PNGs in Pictures. Number to be decided.
-- **Grouping is Premium-only.** It is being built on another branch; see ticket 17.
+- **Library cap:** the free tier keeps only the **10** most recent images in the Library (Andrew's working number); older ones stay as ordinary PNGs in Pictures.
+- **Grouping is in the free tier too** (2026-12-18, revised the same day). With only 10 images in the Library it can't do much, so it shows off the feature, and the Library cap is what pushes people to upgrade. It is being built on another branch; see ticket 17.
 
 **Open:**
 - **Daily limits:** whether there are any, and on what (per tool, or per annotated image).
 - **Other Premium features:** for example the laser pointer and drawing mode.
-- **Library cap size.**
 - **Glossary:** what "Expired" means once Premium ends and the app falls back to Free.
 
 ## Licensing (decided with Andrew, 2026-12-13)
