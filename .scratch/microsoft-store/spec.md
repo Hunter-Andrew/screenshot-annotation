@@ -34,13 +34,16 @@ This replaces parts of "Licensing (2026-12-13)" below. Items 3, 4 and 5 there (t
 - **Library cap:** the free tier keeps only the **10** most recent images in the Library (Andrew's working number); older ones stay as ordinary PNGs in Pictures.
 - **Grouping is in the free tier too** (2026-12-18, revised the same day). With only 10 images in the Library it can't do much, so it shows off the feature, and the Library cap is what pushes people to upgrade. It is being built on another branch; see ticket 17.
 
-**Proposed (2026-12-18), to confirm with Andrew:**
-- **The daily limit counts annotated images, not tools or captures.**
-  - **Unlimited in the free tier:** captures, Copy, Save and viewing.
-  - **Uncounted tools:** the Pen, and probably the Highlighter, Crop and the Pen Eraser. These roughly match what Windows' Snipping Tool offers, so Sigil's free tier is never worse.
-  - **Counted tools:** placing an object with any other tool (Arrow, Line, Rectangle, Ellipse, Text, Text box, Callout, Blur, pasted images) counts that image, once per day. After that the image is unlimited for the rest of the day, so the limit never stops someone partway through an image.
-  - **Counter:** shown only for the last few ("2 annotated images left today, resets at midnight").
-  - **Number per day:** to be decided (10 suggested).
+**Daily limit (decided with Andrew, 2026-12-18):**
+- **10 annotated images per day** in the free tier. Captures, Copy, Save and viewing are never limited.
+- **Unlimited tools:** the Pen, the Pen Eraser, the Highlighter and Crop never count. They roughly match Windows' Snipping Tool, so Sigil's free tier is never worse than it.
+- **Counted tools:** placing an object with any other tool (Arrow, Line, Rectangle, Ellipse, Text, Text box, Callout, Blur, a pasted image) counts that image, once per day. After that the image is unlimited for the rest of the day, so the limit never stops someone partway through an image. An image reopened on a later day counts again on that day.
+- **The counter:**
+  - hidden on a fresh day (10 of 10 left)
+  - shown from the first counted image onward ("9 of 10 annotated images left today")
+  - always visible after that until the reset at local midnight
+- **At the limit:** a counted tool on an 11th image places nothing and shows the upgrade prompt. The unlimited tools still work on it.
+- **Premium, the 3-week trial and the NSIS build** have no limit and no counter.
 - **Library upgrade card** in the free tier: ticket 18.
 - **Changing the Library folder** (all tiers): ticket 19.
 
