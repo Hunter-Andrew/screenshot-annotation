@@ -11,7 +11,7 @@ pub const FIRST_WINDOWS_11_BUILD: u32 = 22000;
 
 /// Whether `build` is Windows 11. An unreadable build counts as Windows 11, the app's original target.
 pub fn is_windows_11(build: Option<u32>) -> bool {
-    build.map_or(true, |b| b >= FIRST_WINDOWS_11_BUILD)
+    build.is_none_or(|b| b >= FIRST_WINDOWS_11_BUILD)
 }
 
 /// The Settings page that holds the toggle. Windows 11: Bluetooth & devices (the page holding

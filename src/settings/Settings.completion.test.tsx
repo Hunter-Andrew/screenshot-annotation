@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { createFakeBridge } from "../platform/fakeBridge";
@@ -44,6 +44,38 @@ describe("Settings > Launch at sign-in", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/Could not change launch at sign-in.*access denied/);
     expect(box).toBeChecked();
     expect(bridge.launchAtSignIn).toBe(true);
+  });
+
+  it("Store build, turned off in Windows' Startup apps: shows off, can't be ticked, and says where to turn it on", async () => {
+    const bridge = createFakeBridge();
+    bridge.setLaunchAtSignInBlock("user");
+    render(<Settings bridge={bridge} />);
+    const box = await screen.findByRole("checkbox", { name: "Launch at sign-in" });
+    await screen.findByText(/Windows Settings > Apps > Startup/);
+    expect(box).not.toBeChecked();
+    expect(box).toBeDisabled();
+  });
+
+  it("Store build, set by policy: can't be changed here", async () => {
+    const bridge = createFakeBridge();
+    bridge.setLaunchAtSignInBlock("policy");
+    render(<Settings bridge={bridge} />);
+    const box = await screen.findByRole("checkbox", { name: "Launch at sign-in" });
+    await screen.findByText(/organization's policy/);
+    expect(box).toBeDisabled();
+  });
+
+  it("re-reads Windows when the window regains focus", async () => {
+    const bridge = createFakeBridge();
+    bridge.setLaunchAtSignInBlock("user");
+    render(<Settings bridge={bridge} />);
+    const box = await screen.findByRole("checkbox", { name: "Launch at sign-in" });
+    await screen.findByText(/Windows Settings > Apps > Startup/);
+    bridge.setLaunchAtSignInBlock(null);
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(box).toBeEnabled());
+    expect(box).toBeChecked();
+    expect(screen.queryByText(/Windows Settings > Apps > Startup/)).toBeNull();
   });
 });
 

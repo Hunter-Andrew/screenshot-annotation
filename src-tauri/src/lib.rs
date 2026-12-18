@@ -16,11 +16,13 @@ mod laser_pointer_math;
 mod library;
 mod library_index;
 mod overlay;
+mod package;
 mod png_guard;
 mod print_screen;
 mod print_screen_key;
 mod raw_input;
 mod settings;
+mod startup_task;
 mod system_cursor;
 mod url_guard;
 mod watchdog;
@@ -763,19 +765,59 @@ fn set_shortcut_overrides(app: AppHandle, state: tauri::State<'_, AppSettings>, 
     let _ = app.emit(SHORTCUT_OVERRIDES_EVENT, now);
 }
 
-/// Whether the app starts when the user signs in to Windows (default on; stored in settings.json).
+/// Whether the app starts when the user signs in to Windows (default on; stored in settings.json). When
+/// packaged (Microsoft Store ticket 05) Windows' startup task is the truth: the user or a policy may have
+/// changed it outside the app.
 #[tauri::command]
 fn get_launch_at_sign_in(state: tauri::State<'_, AppSettings>) -> bool {
+    if let Some(task_state) = packaged_task_state() {
+        return task_state.starts_at_sign_in();
+    }
     state.data.lock().unwrap().launch_at_sign_in
 }
 
-/// Turns launch at sign-in on or off: the per-user Run key first, then the stored choice, so a
-/// refused registry write leaves both as they were and the error reaches the Settings page.
+/// When packaged: who other than the app decides launch at sign-in (the user in Windows' Startup apps,
+/// or a policy), so Settings can say where to change it. Always `None` when unpackaged.
+#[tauri::command]
+fn get_launch_at_sign_in_block() -> Option<startup_task::Block> {
+    packaged_task_state().and_then(startup_task::TaskState::block)
+}
+
+/// The packaged app's startup task state; `None` when unpackaged or unreadable.
+fn packaged_task_state() -> Option<startup_task::TaskState> {
+    if !package::is_packaged() {
+        return None;
+    }
+    #[cfg(windows)]
+    {
+        use startup_task::Task;
+        startup_task::WindowsTask
+            .state()
+            .inspect_err(|e| diag::log(&format!("launch at sign-in: {e}")))
+            .ok()
+    }
+    #[cfg(not(windows))]
+    None
+}
+
+/// Makes Windows match `enabled`: the startup task when packaged, the per-user Run key otherwise.
+fn apply_launch_at_sign_in(enabled: bool) -> Result<String, String> {
+    if package::is_packaged() {
+        #[cfg(windows)]
+        return startup_task::apply(&startup_task::WindowsTask, enabled).map(|state| format!("startup task {state:?}"));
+        #[cfg(not(windows))]
+        return Err("startup tasks need Windows".into());
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    autostart::apply(&autostart::HkcuRun, enabled, &exe).map(|change| format!("Run key {change:?}"))
+}
+
+/// Turns launch at sign-in on or off: Windows first (the Run key, or the startup task when packaged),
+/// then the stored choice, so a refused change leaves both as they were and the error reaches the
+/// Settings page.
 #[tauri::command]
 fn set_launch_at_sign_in(state: tauri::State<'_, AppSettings>, enabled: bool) -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    autostart::apply(&autostart::HkcuRun, enabled, &exe)
-        .inspect_err(|e| diag::log(&format!("launch at sign-in {enabled}: {e}")))?;
+    apply_launch_at_sign_in(enabled).inspect_err(|e| diag::log(&format!("launch at sign-in {enabled}: {e}")))?;
     let mut data = state.data.lock().unwrap();
     match settings::set_launch_at_sign_in(&state.dir, &mut data, enabled) {
         Ok(()) => diag::log(&format!("launch at sign-in set to {enabled} (saved)")),
@@ -784,19 +826,17 @@ fn set_launch_at_sign_in(state: tauri::State<'_, AppSettings>, enabled: bool) ->
     Ok(())
 }
 
-/// Makes the Run key match the stored choice, at every start: an install that moved is corrected and
-/// a fresh install (default on) registers itself. Skipped in debug builds, so running from a source
+/// Makes Windows match the stored choice, at every start: an install that moved is corrected and a fresh
+/// install (default on) registers itself (the Run key, or the startup task when packaged; a task the user
+/// turned off in Windows stays off and is only logged). Skipped in debug builds, so running from a source
 /// checkout never puts a development exe into the user's startup list.
 fn sync_launch_at_sign_in(enabled: bool) {
     if cfg!(debug_assertions) {
         return;
     }
-    let result = std::env::current_exe()
-        .map_err(|e| e.to_string())
-        .and_then(|exe| autostart::apply(&autostart::HkcuRun, enabled, &exe));
-    match result {
-        Ok(change) => diag::log(&format!("launch at sign-in ({enabled}): Run key {change:?}")),
-        Err(e) => diag::log(&format!("launch at sign-in ({enabled}): could not update the Run key: {e}")),
+    match apply_launch_at_sign_in(enabled) {
+        Ok(done) => diag::log(&format!("launch at sign-in ({enabled}): {done}")),
+        Err(e) => diag::log(&format!("launch at sign-in ({enabled}): not applied: {e}")),
     }
 }
 
@@ -1538,6 +1578,7 @@ pub fn run() {
             history_purge_before,
             open_settings,
             get_launch_at_sign_in,
+            get_launch_at_sign_in_block,
             set_launch_at_sign_in,
             library_folder,
             open_library_folder,

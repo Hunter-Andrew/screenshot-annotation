@@ -169,6 +169,7 @@ export function createTauriBridge(): PlatformBridge {
     openSettings: () => invoke<void>("open_settings"),
     getLaunchAtSignIn: () => invoke<boolean>("get_launch_at_sign_in"),
     setLaunchAtSignIn: (enabled) => invoke<void>("set_launch_at_sign_in", { enabled }),
+    getLaunchAtSignInBlock: () => invoke<"user" | "policy" | null>("get_launch_at_sign_in_block"),
     getLibraryFolder: () => invoke<string>("library_folder"),
     openLibraryFolder: () => invoke<void>("open_library_folder"),
     resetToolStyles: () => invoke<void>("reset_tool_styles"),

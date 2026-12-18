@@ -132,6 +132,9 @@ export interface LaserPointerView extends LaserPointerSettings {
 /** The delays the delay timer offers, in seconds (the tray menu lists the same; `src-tauri/src/delay.rs` must match, see rustParity.test.ts). */
 export const CAPTURE_DELAYS = [3] as const;
 
+/** Who decides launch at sign-in instead of the app (Store build). */
+export type LaunchAtSignInBlock = "user" | "policy";
+
 export interface PlatformBridge {
   /** The installed app version, e.g. "0.1.0". */
   getVersion(): Promise<string>;
@@ -229,6 +232,12 @@ export interface PlatformBridge {
   getLaunchAtSignIn(): Promise<boolean>;
   /** Turn launch at sign-in on or off. Rejects, leaving it as it was, if Windows refuses the change. */
   setLaunchAtSignIn(enabled: boolean): Promise<void>;
+  /**
+   * Store build only (Microsoft Store ticket 05): who other than the app decides launch at sign-in.
+   * `"user"`: turned off in Windows' Startup apps, which only the user can undo there; `"policy"`: set by
+   * the organization. Always null for the NSIS build.
+   */
+  getLaunchAtSignInBlock(): Promise<LaunchAtSignInBlock | null>;
   /** The Library folder (read-only here: it is where captures are saved, not a setting). */
   getLibraryFolder(): Promise<string>;
   /** Show the Library folder in Windows Explorer (made first if it does not exist yet). */

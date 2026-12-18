@@ -19,6 +19,7 @@ import {
   type PlatformBridge,
   type LaserPointerSettings,
   type LaserPointerView,
+  type LaunchAtSignInBlock,
 } from "./bridge";
 
 export interface SimulatedShot {
@@ -73,6 +74,8 @@ export interface FakeBridge extends PlatformBridge {
   readonly launchAtSignIn: boolean;
   /** The next `setLaunchAtSignIn` rejects with this message (Windows refused the registry write). */
   failNextLaunchAtSignIn(message: string): void;
+  /** Mimic the Store build's startup task being decided outside the app (null: the app decides). */
+  setLaunchAtSignInBlock(block: LaunchAtSignInBlock | null): void;
   /** The folder `getLibraryFolder` reports. */
   readonly libraryFolder: string;
   /** How many times "Open in Explorer" was used. */
@@ -266,6 +269,7 @@ export function createFakeBridge(
   let countdown: number | null = null;
   const countdownHandlers = new Set<(remaining: number | null) => void>();
   let launchFailure: string | null = null;
+  let launchBlock: LaunchAtSignInBlock | null = null;
   let libraryFolderOpened = 0;
   let toolStylesResets = 0;
   let drawingExits = 0;
@@ -723,7 +727,8 @@ export function createFakeBridge(
     get launchAtSignIn() {
       return store.getItem("fake.launchAtSignIn") !== "0";
     },
-    getLaunchAtSignIn: async () => store.getItem("fake.launchAtSignIn") !== "0",
+    // Like Windows' startup task: turned off by the user in Windows reads as off, whatever was stored.
+    getLaunchAtSignIn: async () => launchBlock !== "user" && store.getItem("fake.launchAtSignIn") !== "0",
     setLaunchAtSignIn: async (enabled) => {
       if (launchFailure !== null) {
         const message = launchFailure;
@@ -734,6 +739,10 @@ export function createFakeBridge(
     },
     failNextLaunchAtSignIn: (message) => {
       launchFailure = message;
+    },
+    getLaunchAtSignInBlock: async () => launchBlock,
+    setLaunchAtSignInBlock: (block) => {
+      launchBlock = block;
     },
     libraryFolder: "C:\\Users\\fake\\Pictures\\Sigil (Screenshot Annotation)",
     get libraryFolderOpened() {
