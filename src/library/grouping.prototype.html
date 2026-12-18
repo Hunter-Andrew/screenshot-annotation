@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE – Library groups (throwaway)</title>
+<!--
+  THROWAWAY PROTOTYPE. Not part of the app. Open by double-clicking.
+  Question: does grouping screenshots in the Library Strip and grid feel right? Mainly: how a group's
+  frame/name looks (expanded) and how a collapsed group looks (stack), plus the rules settled while grilling:
+  selection + buttons, moving to the front, Library undo/redo, delete and its own Undo, merging, dissolving.
+  The pure logic is the `LibraryGroups` module in the first <script>; the page around it is disposable.
+-->
+<style>
+:root{--bg:#15171d;--chrome:#1f222b;--fg:#e8eaf0;--muted:#9aa1b2;--line:#333847;--well:#0e1015;--outside:#07090d;
+  --accent:#6d32f5;--accent-text:#b39bff;--library:#25e8b7;--library-tint:#12392f;--danger:#f87171}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:13px/1.4 "Segoe UI",system-ui,sans-serif;background:#0b0c10;color:var(--fg);display:grid;
+  grid-template-columns:minmax(0,1fr) 390px;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+button{font:inherit;color:inherit}
+.btn{background:var(--chrome);border:1px solid var(--line);border-radius:6px;padding:3px 10px;cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--muted)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--danger)}
+header.top{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:8px 16px;border-bottom:1px solid var(--line);background:#11131a}
+header.top h1{font-size:15px;margin:0;white-space:nowrap}
+header.top p{margin:0;color:var(--muted);flex:1;font-size:12px}
+.tag{font-size:10px;font-weight:700;letter-spacing:.06em;background:#f5a524;color:#111;border-radius:4px;padding:1px 6px}
+.switcher{display:flex;align-items:center;gap:6px;background:#fff;color:#111;border-radius:999px;padding:3px 6px;box-shadow:0 2px 10px #0008;white-space:nowrap}
+.switcher button{border:none;background:#111;color:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer}
+.switcher span{font-weight:600;min-width:250px;text-align:center}
+
+/* ---------- the app window ---------- */
+.app{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);overflow:hidden;background:var(--outside);min-height:0;border-right:1px solid var(--line)}
+.canvas-area{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0}
+.canvas-area .big{width:min(62%,720px);aspect-ratio:16/9;border-radius:4px;overflow:hidden;box-shadow:0 4px 30px #000a}
+.canvas-area .big .thumb{width:100%;height:100%}
+.canvas-area .big .ttl{font-size:18px;left:14px;bottom:10px}
+.canvas-area .caption{color:var(--muted);font-size:12px}
+.canvas-area .caption b{color:var(--fg)}
+.selbar{position:absolute;left:16px;bottom:10px;display:flex;align-items:center;gap:6px;background:var(--chrome);border:1px solid var(--line);border-radius:8px;padding:5px 8px;box-shadow:0 4px 16px #0009}
+.selbar .count{color:var(--muted);margin-right:4px}
+.notice{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#1b1e27;border:1px solid var(--line);border-left:3px solid #a78bfa;border-radius:8px;padding:6px 8px 6px 12px;display:flex;gap:10px;align-items:center;z-index:20;box-shadow:0 4px 16px #000a}
+.notice button{background:none;border:none;color:#a78bfa;font-weight:700;cursor:pointer}
+
+.strip{display:flex;gap:8px;padding:2px 16px 6px;border-top:1px solid var(--line);background:var(--bg);align-items:flex-start}
+.strip-scroll{flex:1;min-width:0;display:flex;gap:10px;overflow-x:auto;padding:15px 2px 12px;align-items:flex-start}
+.strip-side{flex:none;display:flex;flex-direction:column;gap:6px;align-self:center}
+.strip-side .lbl{font-weight:600;color:var(--library);font-size:12px;padding-left:4px}
+
+.grid{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--chrome)}
+.grid-header{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.grid-header .spacer{flex:1}
+.grid-header .count{color:var(--muted)}
+.grid-body{overflow:auto;padding:4px 16px 60px}
+.grid-body h3{margin:16px 0 4px;font-size:13px;color:var(--library);border-bottom:1px solid var(--library);padding-bottom:3px}
+.grid-row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;padding-top:14px}
+
+/* ---------- a thumbnail ---------- */
+.card{position:relative;flex:none}
+.open{display:block;padding:0;border:2px solid transparent;border-radius:6px;background:var(--chrome);overflow:hidden;cursor:pointer;text-align:left;position:relative}
+.card.current>.open{border-color:var(--library)}
+.card.selected>.open{background:var(--library-tint);border-color:var(--library);outline:3px solid var(--library);outline-offset:-1px}
+.thumb{display:block;position:relative;width:168px;height:94px;background:hsl(var(--h) 28% 17%);overflow:hidden}
+.grid .thumb{width:230px;height:144px}
+.thumb .tb{position:absolute;left:0;right:0;top:0;height:11%;background:hsl(var(--h) 22% 28%)}
+.thumb .w1{position:absolute;left:10%;top:22%;width:52%;height:48%;border-radius:3px;background:hsl(var(--h) 42% 42%)}
+.thumb .w2{position:absolute;right:8%;top:36%;width:28%;height:40%;border-radius:3px;background:hsl(calc(var(--h) + 40) 30% 62%)}
+.thumb .ttl{position:absolute;left:6px;right:6px;bottom:3px;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.details{display:block;padding:3px 6px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+
+/* ---------- groups, shared ---------- */
+.gname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text}
+.gname.unnamed{font-weight:400;font-style:italic;opacity:.75}
+.gcount{opacity:.7;font-weight:400}
+.garrow{border:none;background:none;cursor:pointer;padding:0 2px;font-size:11px;color:inherit;line-height:1}
+.gtab input{font:inherit;width:120px;background:var(--well);border:1px solid var(--library);color:var(--fg);border-radius:3px;padding:0 3px}
+.gframe{flex:none}
+.gmembers{display:flex;gap:6px}
+.grid .gmembers{flex-wrap:wrap;gap:10px}
+.stacklabel{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;gap:6px;align-items:center;padding:3px 6px;background:rgba(0,0,0,.72);font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden}
+.stacklabel .dot{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.card.stack .ttl{display:none}
+
+/* Variant A: folder tab on the frame's edge; stack of cards */
+.vA .gframe{position:relative;display:flex;padding:7px 6px 6px;border:1.5px solid var(--c);border-radius:10px;background:color-mix(in srgb,var(--c) 13%,transparent)}
+.vA .gtab{position:absolute;top:-12px;left:10px;display:flex;align-items:center;gap:5px;height:21px;max-width:calc(100% - 20px);padding:0 8px 0 4px;border:1.5px solid var(--c);border-radius:7px;background:var(--bg);font-size:11px;font-weight:600}
+.vA .gtab .garrow{color:var(--c)}
+.grid.vA .gframe{flex-direction:column;padding:0 10px 10px}
+.grid.vA .gtab{position:static;border:none;background:none;height:auto;max-width:none;padding:7px 0;font-size:13px}
+.grid.vA .gframe .gtab{border-bottom:1px solid color-mix(in srgb,var(--c) 35%,transparent);margin-bottom:8px}
+.vA .card.stack{margin:0 9px 9px 0}
+.vA .card.stack::before,.vA .card.stack::after{content:"";position:absolute;inset:0;border:1.5px solid var(--c);border-radius:6px;background:var(--chrome)}
+.vA .card.stack::before{transform:translate(9px,9px);opacity:.45}
+.vA .card.stack::after{transform:translate(4.5px,4.5px);opacity:.8}
+.vA .card.stack>.open{z-index:1;border-color:var(--c)}
+.badge{position:absolute;top:5px;left:5px;z-index:3;background:var(--c);color:#0b0c10;font-weight:700;font-size:11px;border-radius:9px;padding:0 7px}
+
+/* Variant B: coloured side spine; 2x2 mosaic */
+.vB .gframe{display:flex;border-radius:8px;overflow:hidden;background:color-mix(in srgb,var(--c) 11%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
+.vB .gtab{flex:none;writing-mode:vertical-rl;transform:rotate(180deg);background:var(--c);color:#0b0c10;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;padding:6px 3px;white-space:nowrap;overflow:hidden}
+.vB .gtab input{writing-mode:horizontal-tb;transform:rotate(180deg)}
+.vB .gmembers{padding:6px}
+.grid.vB .gtab{font-size:12.5px;padding:8px 5px}
+.mosaic{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;width:168px;height:94px;background:var(--well)}
+.grid .mosaic{width:230px;height:144px}
+.mosaic .thumb{width:100%!important;height:100%!important}
+.mosaic .thumb .ttl{display:none}
+.vB .card.stack>.open{border-left:7px solid var(--c)}
+
+/* Variant C: bracket underneath; filmstrip peek */
+.vC .gframe{position:relative;display:flex;padding:0 0 19px}
+.vC .gframe::after{content:"";position:absolute;left:3px;right:3px;bottom:7px;height:8px;border:2px solid var(--c);border-top:none;border-radius:0 0 6px 6px;pointer-events:none}
+.vC .gtab{position:absolute;bottom:-1px;left:0;right:0;margin:0 auto;width:max-content;white-space:nowrap;z-index:1;background:var(--bg);padding:0 7px;font-size:11px;font-weight:600;display:flex;gap:4px;align-items:center;max-width:95%}
+.vC .gtab .garrow{color:var(--c)}
+.grid.vC .gtab{background:var(--chrome);font-size:12.5px}
+.film{position:absolute;left:0;right:0;bottom:0;height:26px;display:flex;gap:2px;padding:2px;background:rgba(0,0,0,.7);z-index:2}
+.grid .film{height:36px}
+.film .thumb{flex:1;width:auto!important;height:100%!important}
+.film .thumb .ttl{display:none}
+.vC .badge{left:auto;right:5px}
+
+/* ---------- menus ---------- */
+.menu,.popover{pointer-events:auto;position:fixed;z-index:50;background:#1b1e27;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 30px #000c;padding:4px;min-width:210px}
+.menu button{display:block;width:100%;text-align:left;background:none;border:none;padding:5px 10px;border-radius:5px;cursor:pointer}
+.menu button:hover:not(:disabled){background:var(--accent)}
+.menu button:disabled{opacity:.35;cursor:default}
+.menu hr{border:none;border-top:1px solid var(--line);margin:4px 2px}
+.popover{padding:12px;width:270px}
+.popover h4{margin:0 0 8px;font-size:13px}
+.popover label{display:block;color:var(--muted);font-size:11.5px;margin:8px 0 3px}
+.popover input[type=text]{width:100%;background:var(--well);border:1px solid var(--line);color:var(--fg);border-radius:5px;padding:4px 6px}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatches button{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.swatches button.on{border-color:#fff}
+.swatches button.none{background:repeating-linear-gradient(45deg,#555 0 3px,#333 3px 6px)}
+.popover .row{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+
+/* ---------- side panel ---------- */
+.side{display:flex;flex-direction:column;min-height:0;background:#11131a}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:none;border-bottom:2px solid transparent;padding:8px 4px;cursor:pointer;color:var(--muted)}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--accent)}
+.pane{overflow:auto;padding:12px 14px 30px;min-height:0;flex:1}
+.pane h2{font-size:13px;margin:14px 0 6px;color:var(--accent-text)}
+.pane h2:first-child{margin-top:0}
+.pane p{margin:4px 0 8px;color:var(--muted)}
+.freeplay{display:flex;flex-wrap:wrap;gap:6px}
+.order{list-style:none;margin:0;padding:0}
+.order>li{padding:5px 0;border-bottom:1px solid #22252f}
+.order .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+.order ul{margin:3px 0 0 14px;padding:0;list-style:none;color:var(--muted)}
+.order .k{color:var(--muted);font-size:11.5px}
+.changed{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:#2d2358}to{background:transparent}}
+.last{background:#1b1e27;border-left:3px solid var(--accent);padding:6px 8px;border-radius:4px;margin-bottom:8px}
+.log{font-size:12px;color:var(--muted);margin:0;padding-left:16px}
+.hist{list-style:none;padding:0;margin:0}
+.hist li{padding:3px 6px;border-radius:4px}
+.hist li.done{color:var(--fg)}
+.hist li.undone{color:var(--muted);text-decoration:line-through}
+.hist li.ptr{background:#2d2358}
+.scen-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+.scen-tabs button{background:var(--chrome);border:1px solid var(--line);border-radius:12px;padding:2px 9px;cursor:pointer;font-size:12px}
+.scen-tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.steps{list-style:none;padding:0;margin:8px 0}
+.steps li{margin:5px 0}
+.steps button{width:100%;text-align:left;background:var(--chrome);border:1px solid var(--line);border-radius:6px;padding:6px 9px;cursor:pointer}
+.steps button.next{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.steps button.done{opacity:.5}
+.watch{background:#1a2a24;border-left:3px solid var(--library);padding:6px 8px;border-radius:4px;color:var(--fg)}
+kbd{background:#2a2e3a;border:1px solid #444a5c;border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:11px}
+.decisions li{margin-bottom:3px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<script>
+// =====================================================================================================
+// LibraryGroups: the pure model. No DOM. This is the part worth lifting into src/library/ later.
+// State: { images: {id: {id,title,capturedAt,changedAt,groupId}}, groups: {id: {id,name,color,collapsed,touchedAt}}, nextId }
+// =====================================================================================================
+const LibraryGroups = (() => {
+  const clone = (s) => structuredClone(s);
+  const membersOf = (s, gid) => Object.values(s.images).filter((i) => i.groupId === gid);
+  const newestMember = (s, gid) => Math.max(...membersOf(s, gid).map((i) => i.changedAt));
+  /** Where a group sorts: its newest member, or the last time its membership changed, whichever is later. */
+  const groupKey = (s, g) => Math.max(g.touchedAt, newestMember(s, g.id));
+
+  /** The Library as shown: groups and loose images as blocks, most recent first; members by their own last change. */
+  function blocks(s) {
+    const out = [];
+    for (const g of Object.values(s.groups)) {
+      const members = membersOf(s, g.id).sort((a, b) => b.changedAt - a.changedAt);
+      out.push({ kind: "group", group: g, members, key: groupKey(s, g) });
+    }
+    for (const i of Object.values(s.images)) if (!i.groupId) out.push({ kind: "image", image: i, key: i.changedAt });
+    return out.sort((a, b) => b.key - a.key);
+  }
+
+  /** A group with fewer than two images left dissolves. */
+  function normalize(s) {
+    for (const g of Object.values(s.groups)) {
+      const m = membersOf(s, g.id);
+      if (m.length < 2) { m.forEach((i) => (i.groupId = null)); delete s.groups[g.id]; }
+    }
+    return s;
+  }
+
+  const label = (s, g) => (g.name ? `“${g.name}”` : "the group");
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+  /** Group: none grouped -> a new group; one group involved -> the rest join it; several -> merged into the
+   *  one with the most recently changed member, which keeps its name, colour and collapse state. */
+  function group(s0, ids, now) {
+    const s = clone(s0);
+    const imgs = ids.map((id) => s.images[id]).filter(Boolean);
+    const gids = [...new Set(imgs.map((i) => i.groupId).filter(Boolean))];
+    let target, text;
+    if (gids.length === 0) {
+      if (imgs.length < 2) return null;
+      target = { id: "g" + s.nextId++, name: "", color: null, collapsed: false, touchedAt: now };
+      s.groups[target.id] = target;
+      text = `Grouped ${imgs.length} images`;
+    } else {
+      gids.sort((a, b) => newestMember(s, b) - newestMember(s, a));
+      target = s.groups[gids[0]];
+      const loose = imgs.filter((i) => i.groupId !== target.id);
+      if (loose.length === 0) return null;
+      if (gids.length > 1) {
+        for (const g of gids.slice(1)) { membersOf(s, g).forEach((i) => (i.groupId = target.id)); delete s.groups[g]; }
+        text = `Merged ${gids.length} groups into ${label(s, target)}`;
+      } else text = `Added ${plural(loose.length, "image")} to ${label(s, target)}`;
+    }
+    imgs.forEach((i) => (i.groupId = target.id));
+    target.touchedAt = now;
+    return { state: normalize(s), text };
+  }
+
+  function addTo(s0, ids, gid, now) {
+    const s = clone(s0);
+    const g = s.groups[gid];
+    const imgs = ids.map((id) => s.images[id]).filter((i) => i && i.groupId !== gid);
+    if (!g || imgs.length === 0) return null;
+    imgs.forEach((i) => { if (i.groupId) s.groups[i.groupId].touchedAt = now; i.groupId = gid; });
+    g.touchedAt = now;
+    return { state: normalize(s), text: `Added ${plural(imgs.length, "image")} to ${label(s, g)}` };
+  }
+
+  function removeFromGroup(s0, ids, now) {
+    const s = clone(s0);
+    const imgs = ids.map((id) => s.images[id]).filter((i) => i && i.groupId);
+    if (imgs.length === 0) return null;
+    imgs.forEach((i) => { s.groups[i.groupId].touchedAt = now; i.groupId = null; });
+    return { state: normalize(s), text: `Removed ${plural(imgs.length, "image")} from their group` };
+  }
+
+  function ungroup(s0, ids) {
+    const s = clone(s0);
+    const gids = [...new Set(ids.map((id) => s.images[id]?.groupId).filter(Boolean))];
+    if (gids.length === 0) return null;
+    let n = 0;
+    for (const g of gids) { membersOf(s, g).forEach((i) => { i.groupId = null; n++; }); delete s.groups[g]; }
+    return { state: s, text: `Ungrouped ${plural(gids.length, "group")} (${n} images)` };
+  }
+
+  function rename(s0, gid, name) {
+    const s = clone(s0);
+    if (!s.groups[gid] || s.groups[gid].name === name) return null;
+    s.groups[gid].name = name;
+    return { state: s, text: name ? `Renamed group to “${name}”` : "Cleared group name" };
+  }
+
+  function recolor(s0, gid, color) {
+    const s = clone(s0);
+    if (!s.groups[gid] || s.groups[gid].color === color) return null;
+    s.groups[gid].color = color;
+    return { state: s, text: "Changed group colour" };
+  }
+
+  /** Collapse/expand: a view change, never in the Library history, never moves the group. */
+  function setCollapsed(s0, gid, collapsed) {
+    const s = clone(s0);
+    if (s.groups[gid]) s.groups[gid].collapsed = collapsed;
+    return s;
+  }
+
+  // ----- Library history: each step is the difference in membership and group records (collapse ignored) -----
+  const strip = (g) => (g ? { ...g, collapsed: undefined } : null);
+  function diff(a, b) {
+    const mem = [], grp = [];
+    for (const id of Object.keys(b.images)) if (a.images[id] && a.images[id].groupId !== b.images[id].groupId) mem.push([id, a.images[id].groupId, b.images[id].groupId]);
+    for (const gid of new Set([...Object.keys(a.groups), ...Object.keys(b.groups)])) {
+      if (JSON.stringify(strip(a.groups[gid])) !== JSON.stringify(strip(b.groups[gid]))) grp.push([gid, a.groups[gid] || null, b.groups[gid] || null]);
+    }
+    return { mem, grp };
+  }
+  function apply(s0, d, dir) {
+    const s = clone(s0);
+    for (const [gid, before, after] of d.grp) {
+      const rec = dir === "undo" ? before : after;
+      if (rec) s.groups[gid] = { ...rec, collapsed: s.groups[gid]?.collapsed ?? rec.collapsed };
+      else delete s.groups[gid];
+    }
+    for (const [id, before, after] of d.mem) if (s.images[id]) s.images[id].groupId = dir === "undo" ? before : after;
+    // An image deleted since keeps its slot out; a group left with one image dissolves.
+    for (const i of Object.values(s.images)) if (i.groupId && !s.groups[i.groupId]) i.groupId = null;
+    return normalize(s);
+  }
+
+  // ----- images arriving and leaving (not in the Library history) -----
+  function capture(s0, title, now) {
+    const s = clone(s0);
+    const id = "i" + s.nextId++;
+    s.images[id] = { id, title, capturedAt: now, changedAt: now, groupId: null };
+    return { state: s, id };
+  }
+  function duplicate(s0, srcId, now) {
+    const s = clone(s0);
+    const src = s.images[srcId];
+    const id = "i" + s.nextId++;
+    s.images[id] = { id, title: src.title + " (copy)", capturedAt: now, changedAt: now, groupId: src.groupId };
+    return { state: s, id };
+  }
+  function edit(s0, id, now) {
+    const s = clone(s0);
+    if (s.images[id]) s.images[id].changedAt = now;
+    return s;
+  }
+  /** Delete: returns what its own Undo needs to put the images back in their groups. */
+  function remove(s0, ids) {
+    const s = clone(s0);
+    const gone = ids.map((id) => s.images[id]).filter(Boolean);
+    const gids = new Set(gone.map((i) => i.groupId).filter(Boolean));
+    const keep = { images: clone(gone), groups: [...gids].map((g) => ({ group: clone(s.groups[g]), members: membersOf(s, g).map((i) => i.id) })) };
+    gone.forEach((i) => delete s.images[i.id]);
+    return { state: normalize(s), keep };
+  }
+  function restore(s0, keep) {
+    const s = clone(s0);
+    for (const i of keep.images) s.images[i.id] = clone(i);
+    for (const { group: g, members } of keep.groups) {
+      if (!s.groups[g.id]) s.groups[g.id] = clone(g);
+      members.forEach((id) => { if (s.images[id] && !s.images[id].groupId) s.images[id].groupId = g.id; });
+    }
+    return normalize(s);
+  }
+
+  return { blocks, membersOf, groupKey, group, addTo, removeFromGroup, ungroup, rename, recolor, setCollapsed, diff, apply, capture, duplicate, edit, remove, restore };
+})();
+</script>
+
+<header class="top">
+  <span class="tag">PROTOTYPE</span>
+  <h1>Library groups</h1>
+  <p>Does grouping feel right in the Strip and the grid? Try the walkthroughs on the right, or just play: Ctrl+click / Shift+click thumbnails, then use the selection bar or right-click.</p>
+  <div class="switcher" title="← / → also switch">
+    <button id="prevV" aria-label="Previous variant">‹</button><span id="vLabel"></span><button id="nextV" aria-label="Next variant">›</button>
+  </div>
+</header>
+<main class="app" id="app"></main>
+<aside class="side" id="side"></aside>
+<div id="overlay" style="position:fixed;inset:0;pointer-events:none;z-index:40"></div>
+
+<script>
+// =====================================================================================================
+// The throwaway page.
+// =====================================================================================================
+const G = LibraryGroups;
+const VARIANTS = [
+  { key: "A", name: "Folder tab · stacked cards" },
+  { key: "B", name: "Side spine · 2×2 mosaic" },
+  { key: "C", name: "Bracket underneath · filmstrip peek" },
+];
+const COLORS = ["#25e8b7", "#b39bff", "#f5a524", "#f87171", "#60a5fa", "#f472b6", "#a3e635", "#e8eaf0"];
+const DEFAULT_GROUP_COLOR = "#8b93a7";
+const NOW0 = new Date(2026, 11, 18, 15, 0).getTime();
+const MIN = 60000, DAY = 86400000;
+const at = (daysAgo, h, m) => { const d = new Date(NOW0 - daysAgo * DAY); d.setHours(h, m, 0, 0); return d.getTime(); };
+const CAPTURE_TITLES = ["Error toast", "Error details", "Repro step 3", "Login form", "Pricing table", "Tooltip glitch", "Email draft", "Calendar invite"];
+
+function seed() {
+  const imgs = [
+    ["i1", "Checkout error dialog", at(0, 14, 20), "g1"], ["i2", "Checkout – console", at(0, 14, 22), "g1"], ["i3", "Checkout – network tab", at(0, 14, 25), "g1"],
+    ["i4", "Slack thread", at(0, 11, 5), null], ["i5", "Figma frame v2", at(1, 16, 40), null], ["i6", "Figma frame v1", at(1, 16, 10), null],
+    ["i7", "Build failure", at(1, 9, 30), null], ["i8", "Q4 chart – revenue", at(6, 10, 0), "g2"], ["i9", "Q4 chart – churn", at(6, 10, 4), "g2"],
+    ["i10", "Q4 table", at(6, 10, 9), "g2"], ["i11", "Q4 summary slide", at(5, 15, 0), "g2"], ["i12", "Settings page", at(3, 13, 0), null],
+    ["i13", "Old receipt", at(30, 12, 0), null], ["i14", "Map directions", at(12, 8, 45), null],
+  ];
+  const images = {};
+  for (const [id, title, t, groupId] of imgs) images[id] = { id, title, capturedAt: t, changedAt: t, groupId };
+  return {
+    images,
+    groups: {
+      g1: { id: "g1", name: "Checkout bug", color: "#25e8b7", collapsed: false, touchedAt: at(0, 14, 25) },
+      g2: { id: "g2", name: "Q4 report", color: "#f5a524", collapsed: true, touchedAt: at(5, 15, 0) },
+    },
+    nextId: 100,
+  };
+}
+
+// ---------- page state ----------
+let ui;
+function reset(keepView) {
+  ui = {
+    s: seed(), now: NOW0, hist: [], ptr: 0, sel: new Set(), anchor: null, current: "i3",
+    view: keepView?.view ?? "editor", variant: ui?.variant ?? 0, tab: ui?.tab ?? "walk", scen: ui?.scen ?? 0, step: 0,
+    menu: null, pop: null, notice: null, renaming: null, last: "Reset to the starting Library.", log: [], captureN: 0, changedIds: new Set(),
+  };
+}
+const tick = () => (ui.now += MIN);
+const hue = (id) => { let h = 7; for (const c of id) h = (h * 131 + c.charCodeAt(0) * 97) % 360; return h; };
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function dayLabel(t) {
+  const d = new Date(t), n = new Date(ui.now);
+  const days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / DAY);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]}`;
+  return `${MO[d.getMonth()]} ${d.getFullYear()}`;
+}
+const hm = (t) => new Date(t).toTimeString().slice(0, 5);
+const when = (t) => `${dayLabel(t)} ${hm(t)}`;
+const nameOf = (g) => g.name || `${G.membersOf(ui.s, g.id).length} images`;
+const colorOf = (g) => g.color || DEFAULT_GROUP_COLOR;
+
+function say(text, log = true) { ui.last = text; if (log) ui.log.unshift(text); ui.log = ui.log.slice(0, 12); }
+
+// ---------- Library history ----------
+function commit(result) {
+  if (!result) { say("Nothing to change."); render(); return false; }
+  const d = G.diff(ui.s, result.state);
+  const touched = new Set(d.mem.map((m) => m[0]));
+  ui.s = result.state;
+  ui.hist = ui.hist.slice(0, ui.ptr);
+  ui.hist.push({ text: result.text, d });
+  ui.ptr = ui.hist.length;
+  ui.changedIds = touched;
+  say(result.text);
+  showNotice(result.text, () => { if (ui.ptr > 0 && ui.hist[ui.ptr - 1].d === d) undo(); });
+  render();
+  return true;
+}
+function undo() {
+  if (ui.ptr === 0) { say("Library history: nothing to undo."); render(); return; }
+  const e = ui.hist[--ui.ptr];
+  ui.s = G.apply(ui.s, e.d, "undo");
+  ui.changedIds = new Set(e.d.mem.map((m) => m[0]));
+  say(`Undo: ${e.text}`); ui.notice = null; render();
+}
+function redo() {
+  if (ui.ptr >= ui.hist.length) { say("Library history: nothing to redo."); render(); return; }
+  const e = ui.hist[ui.ptr++];
+  ui.s = G.apply(ui.s, e.d, "redo");
+  ui.changedIds = new Set(e.d.mem.map((m) => m[0]));
+  say(`Redo: ${e.text}`); ui.notice = null; render();
+}
+let noticeTimer;
+function showNotice(text, onUndo) {
+  clearTimeout(noticeTimer);
+  ui.notice = { text, onUndo };
+  noticeTimer = setTimeout(() => { ui.notice = null; render(); }, 8000);
+}
+
+// ---------- items as shown (a collapsed group is one item) ----------
+function items() {
+  const out = [];
+  for (const b of G.blocks(ui.s)) {
+    if (b.kind === "image") out.push({ key: "i:" + b.image.id, ids: [b.image.id] });
+    else if (b.group.collapsed) out.push({ key: "g:" + b.group.id, ids: b.members.map((m) => m.id) });
+    else for (const m of b.members) out.push({ key: "i:" + m.id, ids: [m.id] });
+  }
+  return out;
+}
+const itemIds = (key) => items().find((i) => i.key === key)?.ids ?? [];
+const isSel = (ids) => ids.length > 0 && ids.every((id) => ui.sel.has(id));
+const selIds = () => [...ui.sel].filter((id) => ui.s.images[id]);
+
+function clickItem(key, e) {
+  const ctrl = e.ctrlKey || e.metaKey, shift = e.shiftKey;
+  if (!ctrl && !shift) {
+    if (key.startsWith("g:")) { ui.s = G.setCollapsed(ui.s, key.slice(2), false); say(`Expanded ${esc(nameOf(ui.s.groups[key.slice(2)]))} (a view change: not in the Library history).`); }
+    else { ui.current = key.slice(2); ui.view = "editor"; say(`Opened “${ui.s.images[ui.current].title}”.`, false); }
+    render(); return;
+  }
+  const list = items();
+  if (shift) {
+    const from = ui.anchor && list.some((i) => i.key === ui.anchor) ? ui.anchor : list.find((i) => i.ids.includes(ui.current))?.key ?? key;
+    const a = list.findIndex((i) => i.key === from), b = list.findIndex((i) => i.key === key);
+    const range = list.slice(Math.min(a, b), Math.max(a, b) + 1).flatMap((i) => i.ids);
+    ui.sel = new Set(ctrl ? [...ui.sel, ...range] : range);
+    ui.anchor = from;
+  } else {
+    const ids = itemIds(key);
+    if (isSel(ids)) ids.forEach((id) => ui.sel.delete(id)); else ids.forEach((id) => ui.sel.add(id));
+    ui.anchor = key;
+  }
+  render();
+}
+function clearSel() { ui.sel = new Set(); ui.anchor = null; }
+
+// ---------- actions ----------
+const act = {
+  group: (ids) => commit(G.group(ui.s, ids, tick())),
+  remove: (ids) => commit(G.removeFromGroup(ui.s, ids, tick())),
+  ungroup: (ids) => commit(G.ungroup(ui.s, ids)),
+  addTo: (ids, gid) => commit(G.addTo(ui.s, ids, gid, tick())),
+  rename: (gid, name) => commit(G.rename(ui.s, gid, name.trim())),
+  recolor: (gid, c) => commit(G.recolor(ui.s, gid, c)),
+  collapse: (gid, v) => { ui.s = G.setCollapsed(ui.s, gid, v); say(`${v ? "Collapsed" : "Expanded"} ${nameOf(ui.s.groups[gid])} (a view change: not in the Library history).`); render(); },
+  capture: (title) => {
+    title = title || CAPTURE_TITLES[ui.captureN++ % CAPTURE_TITLES.length];
+    const r = G.capture(ui.s, title, tick()); ui.s = r.state; ui.current = r.id; ui.view = "editor";
+    ui.changedIds = new Set([r.id]); say(`New capture “${title}”: it starts ungrouped and opens in the editor.`); render(); return r.id;
+  },
+  edit: () => {
+    if (!ui.s.images[ui.current]) return;
+    ui.s = G.edit(ui.s, ui.current, tick()); ui.changedIds = new Set([ui.current]);
+    const g = ui.s.images[ui.current].groupId;
+    say(`Edited “${ui.s.images[ui.current].title}” (an Annotation added).` + (g ? ` Its group ${nameOf(ui.s.groups[g])} moves to the front with it.` : ""));
+    render();
+  },
+  duplicate: (id) => {
+    const r = G.duplicate(ui.s, id, tick()); ui.s = r.state; ui.changedIds = new Set([r.id]);
+    say(`Duplicated “${ui.s.images[id].title}”` + (ui.s.images[r.id].groupId ? ": the copy joins the same group." : ".")); render();
+  },
+  del: (ids) => {
+    const r = G.remove(ui.s, ids); ui.s = r.state; ids.forEach((id) => ui.sel.delete(id));
+    if (!ui.s.images[ui.current]) { const b = G.blocks(ui.s)[0]; ui.current = b ? (b.kind === "image" ? b.image.id : b.members[0].id) : null; }
+    const text = `${ids.length === 1 ? "1 image" : ids.length + " images"} moved to the Recycle Bin`;
+    say(text + " (delete has its own Undo notice, not the Library history).");
+    showNotice(text, () => { ui.s = G.restore(ui.s, r.keep); ui.changedIds = new Set(ids); say("Undo delete: back in their group(s)."); ui.notice = null; render(); });
+    render();
+  },
+};
+
+// What the selection bar / menus offer for a set of image ids.
+function offers(ids) {
+  const s = ui.s;
+  const imgs = ids.map((id) => s.images[id]).filter(Boolean);
+  const curG = s.images[ui.current]?.groupId || null;
+  return {
+    group: !!G.group(s, ids, 0),
+    remove: imgs.some((i) => i.groupId),
+    ungroup: imgs.some((i) => i.groupId),
+    addTo: curG && imgs.some((i) => i.groupId !== curG) ? curG : null,
+  };
+}
+function selSummary(ids) {
+  const collapsed = new Set();
+  for (const id of ids) { const g = ui.s.images[id]?.groupId; if (g && ui.s.groups[g].collapsed) collapsed.add(g); }
+  return `${ids.length} ${ids.length === 1 ? "image" : "images"} selected` + (collapsed.size ? ` (incl. ${collapsed.size} collapsed group${collapsed.size > 1 ? "s" : ""})` : "");
+}
+
+// ---------- rendering ----------
+function thumb(img, cls = "") {
+  return `<span class="thumb ${cls}" style="--h:${hue(img.id)}"><span class="tb"></span><span class="w1"></span><span class="w2"></span><span class="ttl">${esc(img.title)}</span></span>`;
+}
+function card(img, grid) {
+  const cls = ["card", img.id === ui.current ? "current" : "", ui.sel.has(img.id) ? "selected" : ""].join(" ");
+  return `<div class="${cls}" data-item="i:${img.id}"><button class="open" data-item="i:${img.id}" title="${esc(img.title)}">${thumb(img)}${grid ? `<span class="details">${hm(img.capturedAt)} · changed ${hm(img.changedAt)}</span>` : ""}</button></div>`;
+}
+function tab(g) {
+  const n = G.membersOf(ui.s, g.id).length;
+  const nameHtml = ui.renaming === g.id
+    ? `<input id="renameInput" value="${esc(g.name)}" placeholder="Group name">`
+    : `<span class="gname ${g.name ? "" : "unnamed"}" data-rename="${g.id}" title="Double-click to rename">${esc(g.name || "Unnamed")}</span>`;
+  return `<div class="gtab" data-gid="${g.id}"><button class="garrow" data-toggle="${g.id}" title="${g.collapsed ? "Expand" : "Collapse"}">${g.collapsed ? "▸" : "▾"}</button>${nameHtml}<span class="gcount">· ${n}</span></div>`;
+}
+function stackLabel(g, n) {
+  return `<span class="stacklabel"><span class="dot"></span><span>▸ ${esc(g.name || "Unnamed group")}</span><span class="gcount">· ${n}</span></span>`;
+}
+function collapsedGroup(b, grid) {
+  const g = b.group, v = VARIANTS[ui.variant].key, front = b.members[0], n = b.members.length, ids = b.members.map((m) => m.id);
+  const cls = ["card stack", ids.includes(ui.current) ? "current" : "", isSel(ids) ? "selected" : ""].join(" ");
+  const details = grid ? `<span class="details">${esc(g.name || "Unnamed group")} · ${n} images · changed ${hm(front.changedAt)}</span>` : "";
+  const key = "g:" + g.id;
+  if (v === "A") return `<div class="${cls}" data-item="${key}" data-gid="${g.id}" style="--c:${colorOf(g)}"><button class="open" data-item="${key}" title="Click to expand">${thumb(front)}<span class="badge">×${n}</span>${grid ? "" : stackLabel(g, n)}${details}</button></div>`;
+  if (v === "B") return `<div class="${cls}" data-item="${key}" data-gid="${g.id}" style="--c:${colorOf(g)}"><button class="open" data-item="${key}" title="Click to expand"><span class="mosaic">${b.members.slice(0, 4).map((m) => thumb(m)).join("")}</span>${grid ? "" : stackLabel(g, n)}${details}</button></div>`;
+  return `<div class="gframe collapsed" data-gid="${g.id}" style="--c:${colorOf(g)}"><div class="${cls}" data-item="${key}"><button class="open" data-item="${key}" title="Click to expand">${thumb(front)}<span class="badge">×${n}</span><span class="film">${b.members.slice(1, 6).map((m) => thumb(m)).join("")}</span>${details}</button></div>${tab(g)}</div>`;
+}
+function block(b, grid) {
+  if (b.kind === "image") return card(b.image, grid);
+  if (b.group.collapsed) return collapsedGroup(b, grid);
+  const g = b.group, v = VARIANTS[ui.variant].key;
+  const members = `<div class="gmembers">${b.members.map((m) => card(m, grid)).join("")}</div>`;
+  return `<div class="gframe" data-gid="${g.id}" style="--c:${colorOf(g)}">${v === "C" ? members + tab(g) : tab(g) + members}</div>`;
+}
+function selButtons(ids, inGrid) {
+  const o = offers(ids);
+  const addName = o.addTo ? nameOf(ui.s.groups[o.addTo]) : "";
+  return `<span class="count">${selSummary(ids)}</span>
+    <button class="btn primary" data-act="group" ${o.group ? "" : "disabled"}>Group</button>
+    <button class="btn" data-act="remove" ${o.remove ? "" : "disabled"}>Remove from group</button>
+    <button class="btn" data-act="ungroup" ${o.ungroup ? "" : "disabled"}>Ungroup</button>
+    <button class="btn danger" data-act="del">Delete</button>
+    <button class="btn" data-act="clear">${inGrid ? "Clear Selection" : "Clear"}</button>`;
+}
+
+function renderApp() {
+  const v = VARIANTS[ui.variant].key;
+  const blocks = G.blocks(ui.s);
+  const cur = ui.s.images[ui.current];
+  const ids = selIds();
+  const total = Object.keys(ui.s.images).length;
+  let html = `<div class="canvas-area">
+    ${cur ? `<div class="big">${thumb(cur)}</div><div class="caption">Open in the editor: <b>${esc(cur.title)}</b> · captured ${when(cur.capturedAt)} · last changed ${when(cur.changedAt)}${cur.groupId ? ` · in group <b>${esc(nameOf(ui.s.groups[cur.groupId]))}</b>` : ""}</div>` : `<div class="caption">No image open</div>`}
+    ${ids.length && ui.view === "editor" ? `<div class="selbar">${selButtons(ids, false)}</div>` : ""}
+  </div>
+  <section class="strip v${v}">
+    <div class="strip-scroll">${blocks.map((b) => block(b, false)).join("")}</div>
+    <div class="strip-side"><span class="lbl">Library</span><button class="btn" data-act="grid">All Captures (${total})</button></div>
+  </section>`;
+  if (ui.view === "grid") {
+    const sections = [];
+    for (const b of blocks) {
+      const h = dayLabel(b.key);
+      if (!sections.length || sections[sections.length - 1].h !== h) sections.push({ h, items: [] });
+      sections[sections.length - 1].items.push(b);
+    }
+    html += `<div class="grid v${v}">
+      <div class="grid-header"><b>Library</b>${ids.length ? selButtons(ids, true) : `<span class="count">${total} images</span>`}<span class="spacer"></span><button class="btn" data-act="editor">Back to Editor (Esc)</button></div>
+      <div class="grid-body">${sections.map((sec) => `<h3>${sec.h}</h3><div class="grid-row">${sec.items.map((b) => block(b, true)).join("")}</div>`).join("")}</div>
+    </div>`;
+  }
+  if (ui.notice) html += `<div class="notice"><span>${esc(ui.notice.text)}</span><button data-act="noticeUndo">Undo</button></div>`;
+  document.getElementById("app").innerHTML = html;
+  document.getElementById("vLabel").textContent = `${VARIANTS[ui.variant].key}: ${VARIANTS[ui.variant].name}`;
+  const ri = document.getElementById("renameInput");
+  if (ri) { ri.focus(); ri.select(); }
+}
+
+function renderOverlay() {
+  let html = "";
+  if (ui.menu) {
+    const m = ui.menu;
+    html += `<div class="menu" style="left:${m.x}px;top:${m.y}px">${m.items.map((it) => (it === "-" ? "<hr>" : `<button data-menu="${it.id}" ${it.disabled ? "disabled" : ""}>${esc(it.label)}</button>`)).join("")}</div>`;
+  }
+  if (ui.pop) {
+    const g = ui.s.groups[ui.pop.gid];
+    if (!g) ui.pop = null;
+    else {
+      const x = Math.min(ui.pop.x, innerWidth - 290), y = Math.min(ui.pop.y, innerHeight - 260);
+      html += `<div class="popover" style="left:${x}px;top:${y}px">
+        <h4>Group settings</h4>
+        <label>Name (optional)</label><input type="text" id="popName" value="${esc(g.name)}" placeholder="${G.membersOf(ui.s, g.id).length} images">
+        <label>Colour</label><div class="swatches">${COLORS.map((c) => `<button style="background:${c}" class="${g.color === c ? "on" : ""}" data-color="${c}" title="${c}"></button>`).join("")}<button class="none ${g.color ? "" : "on"}" data-color="" title="No colour"></button></div>
+        <div class="row"><button class="btn" data-pop="collapse">${g.collapsed ? "Expand" : "Collapse"}</button><button class="btn" data-pop="ungroup">Ungroup</button><span style="flex:1"></span><button class="btn primary" data-pop="close">Done</button></div>
+      </div>`;
+    }
+  }
+  document.getElementById("overlay").innerHTML = html;
+}
+
+// ---------- side panel ----------
+const SCENARIOS = [
+  {
+    name: "1 · Group a burst",
+    desc: "You take three captures of one bug in a row. They arrive ungrouped (decision 7a), so you group them afterwards in one go.",
+    watch: "The new group sits at the front. Its tab says “Unnamed · 3” until you name it. The notice and the History tab both have the step.",
+    steps: [
+      ["New capture “Toast bug 1”", () => act.capture("Toast bug 1")],
+      ["New capture “Toast bug 2”", () => act.capture("Toast bug 2")],
+      ["New capture “Toast bug 3”", () => act.capture("Toast bug 3")],
+      ["Shift+click across the 3 new captures (done for you)", () => { const ids = Object.values(ui.s.images).filter((i) => i.title.startsWith("Toast")).map((i) => i.id); ui.sel = new Set(ids); ui.anchor = "i:" + ids[0]; say("Selected the 3 captures."); render(); }],
+      ["Click Group in the selection bar", () => act.group(selIds())],
+      ["Name it “Toast bug” (as Group settings would)", () => { const g = ui.s.images[selIds()[0]].groupId; act.rename(g, "Toast bug"); }],
+    ],
+  },
+  {
+    name: "2 · Old image joins",
+    desc: "“Map directions” is 12 days old. You add it to the Checkout bug group.",
+    watch: "The group moves to the front (any membership change does), and the old image comes with it. It sits last inside the group, because members are ordered by their own last change. Remove it again and it drops back to 12 days ago.",
+    steps: [
+      ["Open “Checkout error dialog” (now the open image is in Checkout bug)", () => { ui.current = "i1"; say("Opened “Checkout error dialog”."); render(); }],
+      ["Right-click “Map directions” → Add to “Checkout bug”", () => act.addTo(["i14"], "g1")],
+      ["Right-click “Map directions” → Remove from group", () => act.remove(["i14"])],
+    ],
+  },
+  {
+    name: "3 · Edit moves the group",
+    desc: "Edit one image inside the collapsed Q4 report group, from last week.",
+    watch: "A plain click on the stack expands it (15a). Editing “Q4 table” moves the whole group to Today, and “Q4 table” becomes first inside it, so collapsed, it would be the stack's front image.",
+    steps: [
+      ["Click the Q4 report stack (expands it)", () => act.collapse("g2", false)],
+      ["Open “Q4 table”", () => { ui.current = "i10"; say("Opened “Q4 table”."); render(); }],
+      ["Edit the open image (add an arrow)", () => act.edit()],
+      ["Collapse Q4 report again (▾ on its label)", () => act.collapse("g2", true)],
+    ],
+  },
+  {
+    name: "4 · Merge groups",
+    desc: "Select one image from Checkout bug and one from Q4 report, then Group.",
+    watch: "They merge into the group with the most recently changed member (Checkout bug), which keeps its name, colour and collapse state. Undo splits them back exactly.",
+    steps: [
+      ["Ctrl+click “Checkout – console” and the Q4 report stack (done for you)", () => { ui.sel = new Set(["i2", "i8", "i9", "i10", "i11"]); ui.anchor = "i:i2"; say("Selected 5 images (incl. 1 collapsed group)."); render(); }],
+      ["Click Group", () => act.group(selIds())],
+      ["Ctrl+Z (thumbnails are selected, so it's the Library's undo)", () => undo()],
+    ],
+  },
+  {
+    name: "5 · Delete a member",
+    desc: "Delete two of the three Checkout bug images. The last one left can't be a group alone.",
+    watch: "Deleting two leaves one, so the group dissolves. Undo on the delete notice brings both back into Checkout bug with its name. Delete stays out of the Library history.",
+    steps: [
+      ["Select “Checkout – console” and “Checkout – network tab”", () => { ui.sel = new Set(["i2", "i3"]); ui.anchor = "i:i3"; say("Selected 2 images."); render(); }],
+      ["Click Delete", () => act.del(selIds())],
+      ["Click Undo on the notice", () => ui.notice?.onUndo()],
+    ],
+  },
+  {
+    name: "6 · Undo / redo chain",
+    desc: "Group the two Figma frames, name them, then add “Build failure”. Then walk back and forward.",
+    watch: "Each step undoes and redoes on its own. Ctrl+Z with nothing selected in the editor goes to the open image's own undo (see the log), not the Library.",
+    steps: [
+      ["Group “Figma frame v1” + “Figma frame v2”", () => { ui.sel = new Set(["i5", "i6"]); act.group(["i5", "i6"]); }],
+      ["Rename to “Figma”", () => act.rename(ui.s.images.i5.groupId, "Figma")],
+      ["Add “Build failure”", () => act.addTo(["i7"], ui.s.images.i5.groupId)],
+      ["Undo", () => undo()], ["Undo", () => undo()], ["Undo", () => undo()],
+      ["Redo", () => redo()], ["Redo", () => redo()], ["Redo", () => redo()],
+      ["Clear selection, then press Ctrl+Z in the editor", () => { clearSel(); editorCtrlZ(); }],
+    ],
+  },
+  {
+    name: "7 · Duplicate",
+    desc: "Duplicate an image inside a group.",
+    watch: "The copy joins its source's group and is the newest, so the group moves to the front.",
+    steps: [
+      ["Right-click “Q4 chart – churn” → Duplicate", () => act.duplicate("i9")],
+      ["Click the Q4 report stack to see the copy", () => act.collapse("g2", false)],
+    ],
+  },
+];
+
+function renderSide() {
+  const t = ui.tab;
+  let body = "";
+  if (t === "walk") {
+    const sc = SCENARIOS[ui.scen];
+    body = `<div class="scen-tabs">${SCENARIOS.map((s, i) => `<button class="${i === ui.scen ? "on" : ""}" data-scen="${i}">${esc(s.name)}</button>`).join("")}</div>
+      <p style="color:var(--fg)">${esc(sc.desc)}</p>
+      <ol class="steps">${sc.steps.map(([l], i) => `<li><button class="${i < ui.step ? "done" : i === ui.step ? "next" : ""}" data-step="${i}">${i + 1}. ${esc(l)}</button></li>`).join("")}</ol>
+      <div class="watch"><b>Watch for:</b> ${esc(sc.watch)}</div>
+      <p style="margin-top:10px">Choosing a walkthrough resets the Library. <button class="btn" data-scen="${ui.scen}">Restart this one</button></p>`;
+  } else if (t === "state") {
+    const blocks = G.blocks(ui.s);
+    body = `<div class="last">${esc(ui.last)}</div>
+      <h2>Library order (what the Strip shows, left to right)</h2>
+      <ol class="order">${blocks.map((b) => {
+        if (b.kind === "image") return `<li class="${ui.changedIds.has(b.image.id) ? "changed" : ""}">${esc(b.image.title)} <span class="k">· changed ${when(b.image.changedAt)}</span></li>`;
+        const g = b.group;
+        return `<li><span class="sw" style="background:${colorOf(g)}"></span><b>${esc(g.name || "Unnamed group")}</b> <span class="k">· ${g.collapsed ? "collapsed" : "expanded"} · sorts at ${when(b.key)} (group changed ${when(g.touchedAt)})</span>
+          <ul>${b.members.map((m) => `<li class="${ui.changedIds.has(m.id) ? "changed" : ""}">${esc(m.title)} · changed ${when(m.changedAt)}</li>`).join("")}</ul></li>`;
+      }).join("")}</ol>
+      <h2>Event log</h2><ol class="log">${ui.log.map((l) => `<li>${esc(l)}</li>`).join("")}</ol>`;
+  } else if (t === "hist") {
+    body = `<h2>Library history</h2>
+      <p>Group actions only. Undo with <kbd>Ctrl</kbd>+<kbd>Z</kbd> / redo with <kbd>Ctrl</kbd>+<kbd>Y</kbd> while the grid is open or thumbnails are selected. Otherwise those keys belong to the open image.</p>
+      <div class="freeplay" style="margin-bottom:8px"><button class="btn" data-act="undo" ${ui.ptr ? "" : "disabled"}>Undo</button><button class="btn" data-act="redo" ${ui.ptr < ui.hist.length ? "" : "disabled"}>Redo</button></div>
+      <ul class="hist">${ui.hist.length ? ui.hist.map((e, i) => `<li class="${i < ui.ptr ? "done" : "undone"} ${i === ui.ptr - 1 ? "ptr" : ""}">${i + 1}. ${esc(e.text)}</li>`).join("") : `<li class="undone" style="text-decoration:none">Empty</li>`}</ul>
+      <h2>Not in this history</h2><p>Collapse/expand (a view change), Delete (its own 8 s notice), Duplicate and new captures (new images), editing an image (the editor's own undo).</p>`;
+  } else {
+    body = `<h2>Decisions this prototype follows</h2><ul class="decisions">
+      <li>An image is in at most one group. A group left with one image dissolves.</li>
+      <li>A group sorts at its newest member's last change, or its last membership change if later. Create / add / remove / ungroup move it to the front. Rename, colour and collapse don't.</li>
+      <li>Inside a group, members are ordered by their own last change.</li>
+      <li>Optional name and colour, in Group settings (right-click). Double-click the name to rename in place.</li>
+      <li>Collapsed: one thumbnail's space. A plain click expands it, Ctrl/Shift+click selects the whole group, and the current image shows a ring.</li>
+      <li>No keyboard shortcuts for grouping: buttons in the selection bar (Strip and grid) and the right-click menu.</li>
+      <li>Group several groups together: they merge into the one with the most recently changed member.</li>
+      <li>New captures start ungrouped. “Add to [open image's group]” is on the right-click menu.</li>
+      <li>A Duplicate joins its source's group. Delete's own Undo puts images back in their group.</li>
+      <li>Stored per image in the PNG (not modelled here). Collapse state is stored too and shared by the Strip and the grid.</li>
+      <li>No drag and drop for now.</li></ul>
+      <h2>Open questions to judge here</h2><ul class="decisions"><li>Q13: which expanded look (A tab / B spine / C bracket)?</li><li>Q14: which collapsed look (stack / mosaic / filmstrip)?</li><li>Anything that felt wrong while clicking around.</li></ul>`;
+  }
+  document.getElementById("side").innerHTML = `
+    <div class="tabs">${[["walk", "Walkthroughs"], ["state", "State"], ["hist", "History"], ["rules", "Rules"]].map(([k, l]) => `<button class="${t === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
+    <div class="pane">
+      <h2>Free play</h2>
+      <div class="freeplay"><button class="btn" data-act="capture">New capture</button><button class="btn" data-act="edit">Edit open image</button><button class="btn" data-act="dupCurrent">Duplicate open image</button><button class="btn" data-act="reset">Reset</button></div>
+      <p style="margin-top:8px">Simulated clock: <b>${when(ui.now)}</b> (each action takes a minute).</p>
+      ${body}
+    </div>`;
+}
+
+function render() { renderApp(); renderOverlay(); renderSide(); }
+
+function editorCtrlZ() {
+  say("Ctrl+Z went to the open image's own undo (nothing selected, grid closed): the Library didn't change.");
+  render();
+}
+
+// ---------- events ----------
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  if (ui.menu && !t.closest(".menu")) { ui.menu = null; renderOverlay(); if (!t.closest("[data-item],[data-act]")) return; }
+  if (ui.pop && !t.closest(".popover") && !t.closest("[data-rename]")) { commitPopName(); ui.pop = null; renderOverlay(); }
+  const m = t.closest("[data-menu]");
+  if (m) { const it = ui.menu.items.find((i) => i.id === m.dataset.menu); ui.menu = null; it.run(); renderOverlay(); return; }
+  const tg = t.closest("[data-toggle]");
+  if (tg) { const g = ui.s.groups[tg.dataset.toggle]; act.collapse(g.id, !g.collapsed); return; }
+  if (t.closest("#renameInput")) return;
+  const it = t.closest("[data-item]");
+  if (it && t.closest("#app")) { clickItem(it.dataset.item, e); return; }
+  const c = t.closest("[data-color]");
+  if (c) { act.recolor(ui.pop.gid, c.dataset.color || null); return; }
+  const p = t.closest("[data-pop]");
+  if (p) {
+    const gid = ui.pop.gid; commitPopName();
+    if (p.dataset.pop === "collapse") act.collapse(gid, !ui.s.groups[gid].collapsed);
+    if (p.dataset.pop === "ungroup") { ui.pop = null; act.ungroup(G.membersOf(ui.s, gid).map((i) => i.id)); }
+    if (p.dataset.pop === "close") { ui.pop = null; render(); }
+    return;
+  }
+  const a = t.closest("[data-act]");
+  if (a) {
+    const ids = selIds();
+    switch (a.dataset.act) {
+      case "group": act.group(ids); break;
+      case "remove": act.remove(ids); break;
+      case "ungroup": act.ungroup(ids); break;
+      case "del": act.del(ids); break;
+      case "clear": clearSel(); render(); break;
+      case "grid": ui.view = "grid"; render(); break;
+      case "editor": ui.view = "editor"; render(); break;
+      case "noticeUndo": ui.notice?.onUndo(); break;
+      case "undo": undo(); break;
+      case "redo": redo(); break;
+      case "capture": act.capture(); break;
+      case "edit": act.edit(); break;
+      case "dupCurrent": if (ui.current) act.duplicate(ui.current); break;
+      case "reset": reset({ view: ui.view }); ui.step = 0; render(); break;
+    }
+    return;
+  }
+  const tb = t.closest("[data-tab]");
+  if (tb) { ui.tab = tb.dataset.tab; renderSide(); return; }
+  const sc = t.closest("[data-scen]");
+  if (sc) { const n = +sc.dataset.scen; reset({ view: "editor" }); ui.scen = n; ui.step = 0; say(`Walkthrough “${SCENARIOS[n].name}” started from the starting Library.`); render(); return; }
+  const st = t.closest("[data-step]");
+  if (st) { const i = +st.dataset.step; SCENARIOS[ui.scen].steps[i][1](); ui.step = i + 1; render(); return; }
+});
+
+document.addEventListener("dblclick", (e) => {
+  const r = e.target.closest("[data-rename]");
+  if (r) { ui.renaming = r.dataset.rename; renderApp(); }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.id === "renameInput") {
+    if (e.key === "Enter") { const gid = ui.renaming; ui.renaming = null; if (!act.rename(gid, e.target.value)) render(); }
+    if (e.key === "Escape") { ui.renaming = null; render(); }
+    return;
+  }
+  if (e.target.id === "popName") { if (e.key === "Enter" || e.key === "Escape") { commitPopName(); ui.pop = null; render(); } return; }
+  if (e.target.matches("input,textarea")) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "y")) {
+    e.preventDefault();
+    const redoKey = k === "y" || e.shiftKey;
+    if (ui.view === "grid" || selIds().length) (redoKey ? redo : undo)();
+    else editorCtrlZ();
+    return;
+  }
+  if (e.key === "Escape") { if (ui.menu || ui.pop) { ui.menu = ui.pop = null; renderOverlay(); } else if (ui.sel.size) { clearSel(); render(); } else if (ui.view === "grid") { ui.view = "editor"; render(); } }
+  if (e.key === "ArrowLeft") cycle(-1);
+  if (e.key === "ArrowRight") cycle(1);
+});
+document.addEventListener("focusout", (e) => {
+  if (e.target.id === "renameInput" && ui.renaming) { const gid = ui.renaming; ui.renaming = null; if (!act.rename(gid, e.target.value)) render(); }
+});
+function commitPopName() {
+  const el = document.getElementById("popName");
+  if (el && ui.pop && ui.s.groups[ui.pop.gid] && el.value.trim() !== ui.s.groups[ui.pop.gid].name) act.rename(ui.pop.gid, el.value);
+}
+
+document.addEventListener("contextmenu", (e) => {
+  const inApp = e.target.closest("#app");
+  if (!inApp) return;
+  e.preventDefault();
+  const it = e.target.closest("[data-item]");
+  const gEl = e.target.closest("[data-gid]");
+  const items = [];
+  const openPop = (gid) => () => { ui.pop = { gid, x: e.clientX, y: e.clientY }; render(); setTimeout(() => document.getElementById("popName")?.focus(), 0); };
+  if (it) {
+    const key = it.dataset.item;
+    const own = itemIds(key);
+    const ids = isSel(own) ? selIds() : own;
+    const o = offers(ids);
+    const gid = ui.s.images[own[0]].groupId;
+    const many = ids.length > 1 ? ` (${ids.length})` : "";
+    if (key.startsWith("g:")) items.push({ id: "expand", label: "Expand", run: () => act.collapse(gid, false) });
+    else items.push({ id: "open", label: "Open", run: () => { ui.current = own[0]; ui.view = "editor"; render(); } }, { id: "dup", label: "Duplicate", run: () => act.duplicate(own[0]) });
+    items.push("-");
+    items.push({ id: "group", label: `Group${many}`, disabled: !o.group, run: () => act.group(ids) });
+    if (o.addTo) items.push({ id: "addto", label: `Add to “${nameOf(ui.s.groups[o.addTo])}”${many}`, run: () => act.addTo(ids, o.addTo) });
+    items.push({ id: "remove", label: `Remove from group${many}`, disabled: !o.remove, run: () => act.remove(ids) });
+    if (gid) items.push({ id: "settings", label: "Group settings…", run: openPop(gid) });
+    items.push("-", { id: "del", label: `Delete${many}`, run: () => act.del(ids) });
+  } else if (gEl) {
+    const gid = gEl.dataset.gid, g = ui.s.groups[gid];
+    items.push({ id: "settings", label: "Group settings…", run: openPop(gid) },
+      { id: "col", label: g.collapsed ? "Expand" : "Collapse", run: () => act.collapse(gid, !g.collapsed) },
+      { id: "ung", label: "Ungroup", run: () => act.ungroup(G.membersOf(ui.s, gid).map((i) => i.id)) });
+  } else return;
+  ui.menu = { x: Math.min(e.clientX, innerWidth - 230), y: Math.min(e.clientY, innerHeight - 30 * items.length), items };
+  renderOverlay();
+});
+
+function cycle(d) { ui.variant = (ui.variant + d + VARIANTS.length) % VARIANTS.length; history.replaceState(null, "", `?variant=${VARIANTS[ui.variant].key}`); render(); }
+document.getElementById("prevV").onclick = () => cycle(-1);
+document.getElementById("nextV").onclick = () => cycle(1);
+
+reset();
+const qv = VARIANTS.findIndex((v) => v.key === new URLSearchParams(location.search).get("variant"));
+if (qv >= 0) ui.variant = qv;
+render();
+</script>
+</body>
+</html>
