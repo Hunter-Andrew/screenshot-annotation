@@ -152,7 +152,7 @@ describe("a Library thumbnail's right-click menu", () => {
     expect(screen.getByRole("button", { name: "Undo delete" })).toBeVisible();
   });
 
-  it("on an image of a multi-selection only Delete is offered, and it deletes them all", async () => {
+  it("on an image of a multi-selection only Group and Delete are offered, and Delete deletes them all", async () => {
     await twoImages();
     const open = (i: number) => within(thumbs()[i]!).getByRole("button", { name: /Open image/ });
     fireEvent.click(open(0), { ctrlKey: true });
@@ -160,7 +160,7 @@ describe("a Library thumbnail's right-click menu", () => {
     rightClickThumb(0);
     const menu = screen.getByRole("menu", { name: "Library image" });
     const enabled = within(menu).getAllByRole("menuitem").filter((b) => !(b as HTMLButtonElement).disabled).map((b) => b.textContent);
-    expect(enabled).toEqual(["Delete"]);
+    expect(enabled).toEqual(["Group (2)", "Delete (2)"]);
     await userEvent.click(item("Delete"));
     await waitFor(() => expect(within(strip()).queryAllByRole("listitem")).toHaveLength(0));
   });

@@ -151,6 +151,7 @@ export function createTauriBridge(): PlatformBridge {
     updateLibraryFile: (path, png) =>
       invoke<void>("library_update", png, { headers: { "x-library-path": encodeURIComponent(path) } }),
     listLibrary: () => invoke<LibraryItem[]>("library_list"),
+    setLibraryGroups: (changes) => invoke<string[]>("library_set_groups", { changes }),
     readLibraryFile: async (path) => {
       const file = unpackLibraryFile(await invoke<ArrayBuffer>("library_read", { path }));
       if (!file) throw new Error("not a file in the Library");
