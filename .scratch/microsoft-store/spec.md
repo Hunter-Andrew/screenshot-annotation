@@ -34,8 +34,17 @@ This replaces parts of "Licensing (2026-12-13)" below. Items 3, 4 and 5 there (t
 - **Library cap:** the free tier keeps only the **10** most recent images in the Library (Andrew's working number); older ones stay as ordinary PNGs in Pictures.
 - **Grouping is in the free tier too** (2026-12-18, revised the same day). With only 10 images in the Library it can't do much, so it shows off the feature, and the Library cap is what pushes people to upgrade. It is being built on another branch; see ticket 17.
 
+**Proposed (2026-12-18), to confirm with Andrew:**
+- **The daily limit counts annotated images, not tools or captures.**
+  - **Unlimited in the free tier:** captures, Copy, Save and viewing.
+  - **Uncounted tools:** the Pen, and probably the Highlighter, Crop and the Pen Eraser. These roughly match what Windows' Snipping Tool offers, so Sigil's free tier is never worse.
+  - **Counted tools:** placing an object with any other tool (Arrow, Line, Rectangle, Ellipse, Text, Text box, Callout, Blur, pasted images) counts that image, once per day. After that the image is unlimited for the rest of the day, so the limit never stops someone partway through an image.
+  - **Counter:** shown only for the last few ("2 annotated images left today, resets at midnight").
+  - **Number per day:** to be decided (10 suggested).
+- **Library upgrade card** in the free tier: ticket 18.
+- **Changing the Library folder** (all tiers): ticket 19.
+
 **Open:**
-- **Daily limits:** whether there are any, and on what (per tool, or per annotated image).
 - **Other Premium features:** for example the laser pointer and drawing mode.
 - **Glossary:** what "Expired" means once Premium ends and the app falls back to Free.
 
