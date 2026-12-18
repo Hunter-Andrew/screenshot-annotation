@@ -419,7 +419,7 @@ describe("full-window grid (ticket 16)", () => {
 
     clickWith(open(WHEN1, g), { ctrlKey: true });
     clickWith(open(WHEN2, g), { ctrlKey: true });
-    expect(within(g).getByText("2 selected")).toBeVisible();
+    expect(within(g).getByText("2 images selected")).toBeVisible();
 
     await userEvent.click(within(g).getByRole("button", { name: "Clear Selection" }));
     expect(within(g).queryByText(/selected/)).toBeNull();

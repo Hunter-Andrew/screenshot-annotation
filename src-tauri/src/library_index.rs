@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use crate::library;
+use crate::library_group;
 
 /// A `.png` found in the Library, from file metadata only (no file is opened to produce this).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +27,8 @@ pub struct Listed {
     pub width: u32,
     pub height: u32,
     pub changed_ms: Option<u64>,
+    /// The image's group record (the `snGR` chunk's JSON, ADR 0013), passed to the webview unread.
+    pub group: Option<String>,
 }
 
 fn ms(time: std::time::SystemTime) -> u64 {
@@ -62,6 +65,17 @@ pub fn scan_pngs(root: &Path) -> Vec<Scanned> {
         .collect();
     out.sort_by(|a, b| a.path.cmp(&b.path));
     out
+}
+
+/// One file's `Scanned` from its metadata, or None when it cannot be read.
+pub fn scan_one(path: &Path) -> Option<Scanned> {
+    let meta = std::fs::metadata(path).ok().filter(|m| m.is_file())?;
+    Some(Scanned {
+        path: path.to_path_buf(),
+        modified_ms: meta.modified().map(ms).unwrap_or(0),
+        created_ms: meta.created().ok().map(ms),
+        bytes: meta.len(),
+    })
 }
 
 /// FNV-1a, 64 bit. Unlike `DefaultHasher` its output is specified and never changes between Rust
@@ -107,21 +121,21 @@ pub fn png_size(head: &[u8]) -> Option<(u32, u32)> {
 /// The private chunk holding when an image's Annotations last changed (`CHANGED_CHUNK` in annotatedImage.ts):
 /// 8 bytes, big-endian ms since the epoch, written right after IHDR so it is in the file's first bytes.
 pub const CHANGED_CHUNK: &[u8; 4] = b"snCT";
-/// Signature (8) + IHDR chunk (12 + 13) + `snCT` chunk (12 + 8).
-const HEAD_LEN: usize = 8 + 25 + 20;
+/// Signature (8) + IHDR chunk (12 + 13) + `snCT` chunk (12 + 8), then room for the group record.
+const HEAD_LEN: usize = library_group::HEAD_LEN;
 
 /// When the Annotations last changed, from a PNG's first bytes: the `snCT` chunk right after IHDR. None
 /// when it is not there (an image never changed, a file from an older version, any other PNG).
 pub fn changed_ms(head: &[u8]) -> Option<u64> {
-    let chunk = head.get(33..HEAD_LEN)?;
+    let chunk = head.get(33..53)?;
     if chunk[..4] != 8u32.to_be_bytes() || &chunk[4..8] != CHANGED_CHUNK {
         return None;
     }
     Some(u64::from_be_bytes(chunk[8..16].try_into().ok()?))
 }
 
-/// What a rescan needs from a file's first bytes: its pixel size and change time.
-type Head = (u32, u32, Option<u64>);
+/// What a rescan needs from a file's first bytes: its pixel size, change time and group record.
+type Head = (u32, u32, Option<u64>, Option<String>);
 
 /// Remembers what was read from files already seen, so a rescan only opens new or changed files.
 #[derive(Default)]
@@ -138,7 +152,7 @@ fn read_head(path: &Path) -> Option<Vec<u8>> {
 fn read_listing(path: &Path) -> Option<Head> {
     let head = read_head(path)?;
     let (width, height) = png_size(&head)?;
-    Some((width, height, changed_ms(&head)))
+    Some((width, height, changed_ms(&head), library_group::read_group(&head)))
 }
 
 /// The Library as a list. Files that are not PNGs (a damaged file, or another format named `.png`)
@@ -149,12 +163,12 @@ pub fn list_library(root: &Path, cache: &mut SizeCache) -> Vec<Listed> {
         .filter_map(|file| {
             let key = (file.path.clone(), file.modified_ms, file.bytes);
             let head = match cache.0.get(&key) {
-                Some(head) => *head,
+                Some(head) => head.clone(),
                 None => read_listing(&file.path)?,
             };
-            cache.0.insert(key, head);
-            let (width, height, changed_ms) = head;
-            Some(Listed { file, width, height, changed_ms })
+            cache.0.insert(key, head.clone());
+            let (width, height, changed_ms, group) = head;
+            Some(Listed { file, width, height, changed_ms, group })
         })
         .collect();
     // Forget files that are gone, so the cache never outgrows the Library.
@@ -333,6 +347,22 @@ mod tests {
         let listed = list_library(&root, &mut SizeCache::default());
         let times: Vec<Option<u64>> = listed.iter().map(|l| l.changed_ms).collect();
         assert_eq!(times, [Some(42), None]);
+    }
+
+    #[test]
+    fn the_list_carries_the_group_record_when_the_file_has_one() {
+        let dir = scratch("group");
+        // A walkable PNG: the head, IHDR's CRC (not checked here), then IEND.
+        let mut whole = png_head(4, 3);
+        whole.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0]);
+        whole.extend_from_slice(b"IEND");
+        whole.extend_from_slice(&[0xae, 0x42, 0x60, 0x82]);
+        put(&dir, "2026-12/a.png", &whole);
+        let grouped = crate::library_group::with_group(&whole, Some(br#"{"id":"g"}"#)).unwrap();
+        put(&dir, "2026-12/b.png", &grouped);
+        let listed = list_library(&dir, &mut SizeCache::default());
+        let groups: Vec<Option<String>> = listed.iter().map(|l| l.group.clone()).collect();
+        assert_eq!(groups, vec![None, Some(r#"{"id":"g"}"#.to_string())]);
     }
 
     #[test]

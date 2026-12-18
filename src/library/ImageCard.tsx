@@ -3,7 +3,7 @@ import { formatTime, formatWhen, type LibraryImage } from "./libraryModel";
 import type { ThumbnailLoader } from "./thumbnails";
 
 /** One thumbnail. It asks for its picture only once it is (nearly) on screen, so a long Library stays quick. */
-function Thumb({ image, loader }: { image: LibraryImage; loader: ThumbnailLoader }) {
+export function Thumb({ image, loader }: { image: LibraryImage; loader: ThumbnailLoader }) {
   const box = useRef<HTMLSpanElement>(null);
   // Without IntersectionObserver (tests) everything counts as on screen.
   const [near, setNear] = useState(typeof IntersectionObserver === "undefined");

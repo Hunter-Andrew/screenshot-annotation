@@ -14,6 +14,7 @@ mod hotkey;
 mod laser_pointer;
 mod laser_pointer_math;
 mod library;
+mod library_group;
 mod library_index;
 mod overlay;
 mod png_guard;
@@ -918,6 +919,9 @@ fn library_root(app: &AppHandle) -> Result<std::path::PathBuf, String> {
 struct LibraryState {
     sizes: Mutex<library_index::SizeCache>,
     trash: Mutex<library_index::TrashStash>,
+    /// Held while a Library file is rewritten in place (an auto-save, a group change), so an auto-save and a group
+    /// change to the same file cannot lose each other's write.
+    writes: Mutex<()>,
 }
 
 /// Moves one Library PNG to the Windows Recycle Bin, first keeping a copy in memory for Undo.
@@ -994,8 +998,55 @@ fn library_update(app: AppHandle, request: Request<'_>) -> Result<(), String> {
         .and_then(library::percent_decode)
         .ok_or("missing or malformed x-library-path header")?;
     let root = library_root(&app)?;
-    library::update_existing(&root, std::path::Path::new(&path), bytes)?;
+    let state = app.state::<LibraryState>();
+    let _writing = state.writes.lock().unwrap();
+    // The editor writes the image without its group (ADR 0013): carry over the one already in the file.
+    let old = library::library_file_in(&root, std::path::Path::new(&path)).and_then(|f| std::fs::read(f).ok());
+    let bytes = library_group::keep_group(old.as_deref(), bytes)?;
+    library::update_existing(&root, std::path::Path::new(&path), &bytes)?;
     Ok(())
+}
+
+/// One image's new group record (the `snGR` chunk's JSON, ADR 0013), or null to take it out of its group.
+#[derive(serde::Deserialize)]
+struct GroupChange {
+    path: String,
+    group: Option<String>,
+}
+
+/// A group action (Group, Remove from group, Ungroup, a rename...): rewrites each file's group record in place,
+/// atomically, keeping everything else byte for byte. Returns the paths written; a file that is gone or refused is
+/// skipped. The pixels do not change, so each file's cached thumbnail is renamed to its new name, not made again.
+#[tauri::command]
+async fn library_set_groups(app: AppHandle, changes: Vec<GroupChange>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = library_root(&app)?;
+        let thumbs = thumbnail_dir(&app).ok();
+        let state = app.state::<LibraryState>();
+        let mut written = Vec::new();
+        for change in changes {
+            let _writing = state.writes.lock().unwrap();
+            let Some(file) = library::library_file_in(&root, std::path::Path::new(&change.path)) else { continue };
+            let Ok(old) = std::fs::read(&file) else { continue };
+            let Ok(new) = library_group::with_group(&old, change.group.as_deref().map(str::as_bytes)) else { continue };
+            if new == old {
+                written.push(change.path);
+                continue;
+            }
+            let before = library_index::scan_one(&file);
+            if library::write_atomic(&file, &new).is_err() {
+                continue;
+            }
+            if let (Some(dir), Some(before), Some(after)) = (&thumbs, before, library_index::scan_one(&file)) {
+                let from = dir.join(library_index::thumbnail_name(&before, thumbnail::THUMB_EDGE));
+                let _ = std::fs::rename(from, dir.join(library_index::thumbnail_name(&after, thumbnail::THUMB_EDGE)));
+            }
+            written.push(change.path);
+        }
+        Ok(written)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// One Library file as the webview sees it: the path, file times and change time (ms since the epoch),
@@ -1008,6 +1059,8 @@ struct LibraryItem {
     created_ms: Option<u64>,
     /// When its Annotations last changed (the `snCT` chunk); null when the file does not say.
     changed_ms: Option<u64>,
+    /// Its group record (the `snGR` chunk's JSON, ADR 0013); null when it is in no group.
+    group: Option<String>,
     bytes: u64,
     width: u32,
     height: u32,
@@ -1043,6 +1096,7 @@ async fn library_list(app: AppHandle) -> Result<Vec<LibraryItem>, String> {
                 modified_ms: l.file.modified_ms,
                 created_ms: l.file.created_ms,
                 changed_ms: l.changed_ms,
+                group: l.group,
                 bytes: l.file.bytes,
                 width: l.width,
                 height: l.height,
@@ -1516,6 +1570,7 @@ pub fn run() {
             library_save,
             library_discard,
             library_update,
+            library_set_groups,
             library_list,
             library_signature,
             library_read,
