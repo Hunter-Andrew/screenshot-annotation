@@ -36,7 +36,7 @@ This replaces the subscription-only plan of 2026-12-13: a card-required Store tr
    - uninstalling and reinstalling restarts it, because MSIX removes the app's data on uninstall
    - moving the PC's clock back extends it
 4. **Expired:** a Premium trial or subscription that has ended. The app is then Free and says so once: "Your Premium trial has ended. Sigil is now Free: 10 annotated images a day and 10 images in the Library. Your images are all still in the Library folder." The message has Upgrade and OK.
-5. **The NSIS build** has no tiers: always unlimited (ADR 0013).
+5. **The NSIS build** has no tiers: always unlimited (ADR 0013). This is decided **when the exe is compiled**, never at run time: only the NSIS build is compiled with the `unlimited` Cargo feature (ticket 21). The Store's exe, copied out of its install folder and run on its own, has no package identity, so it cannot check a subscription and is simply **Free, with no trial**.
 6. **Kept free for now** (Andrew may revisit): the laser pointer, drawing mode and grouping (ticket 17).
 
 ### Daily limit (ticket 20)
@@ -60,7 +60,13 @@ This replaces the subscription-only plan of 2026-12-13: a card-required Store tr
     - Premium trial: the days left and "Upgrade"
     - Premium: the plan, the renewal or end date and "Manage subscription", which opens the Microsoft account subscriptions page
 16. **Trial reminders:** besides About, the trial shows its days left once, 3 days before it ends, then the Expired message (item 4). Nothing else nags.
-17. **Offline:** trust the last known state. Use Windows' cached licence. If the Store cannot be asked at all, keep the last Premium state the app confirmed for up to **30 days**, never past the subscription's own end date, then count as Free until it can check again.
+17. **The saved licence record** (2026-12-18; ticket 08). The app saves the last confirmed Premium state:
+    - the end date Microsoft gave, when it was confirmed, and the latest time the app has seen
+    - **signed** with a key built into the app, so an edited record is ignored
+    - it counts until the earlier of the end date and **30 days after the last real confirmation**
+    - the app keeps it when the Store can't be reached, and also when the Store briefly answers "no licence" for a paying user (a reported Store glitch)
+    - a clock moved backwards never extends it
+    - so a forged "forever" is impossible without taking the program apart, and even a valid record needs a real "yes" from Microsoft at least every 30 days
 
 ## Answered by Andrew (2026-12-13)
 
