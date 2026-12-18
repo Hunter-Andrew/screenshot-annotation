@@ -15,10 +15,17 @@ describe("Settings > About", () => {
   it("Check for updates opens the GitHub Releases page and nothing else", async () => {
     const bridge = createFakeBridge({ version: "1.2.3" });
     render(<Settings bridge={bridge} />);
-    await userEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Check for updates" }));
     expect(bridge.openedUrls).toEqual([
       "https://github.com/Hunter-Andrew/screenshot-annotation/releases",
     ]);
+  });
+
+  it("the Store build has no Check for updates: the Store updates it", async () => {
+    render(<Settings bridge={createFakeBridge({ version: "1.2.3", packaged: true })} />);
+    expect(await screen.findByText("Version 1.2.3")).toBeVisible();
+    await screen.findByRole("button", { name: "Third-party notices" });
+    expect(screen.queryByRole("button", { name: "Check for updates" })).toBeNull();
   });
 
   it("Third-party notices shows the bundled licences in the app, and Back returns", async () => {

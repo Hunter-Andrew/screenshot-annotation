@@ -197,6 +197,8 @@ export function createFakeBridge(
     printScreenSnippingEnabled?: boolean;
     /** Pretend to be Windows 10 (default Windows 11): the Print Screen toggle's page and wording differ. */
     windows10?: boolean;
+    /** Pretend to be the Microsoft Store build (default: the NSIS build). */
+    packaged?: boolean;
     /** The Raw Input listener for bare Print Screen cannot start (the backend then reports it as not registered). */
     rawInputFails?: boolean;
     storage?: FakeStorage;
@@ -559,6 +561,7 @@ export function createFakeBridge(
       keyboardSettingsOpened++;
     },
     getVersion: async () => options.version ?? "0.0.0-fake",
+    isPackaged: async () => options.packaged ?? false,
     openUrl: async (url) => {
       openedUrls.push(url);
     },

@@ -765,6 +765,13 @@ fn set_shortcut_overrides(app: AppHandle, state: tauri::State<'_, AppSettings>, 
     let _ = app.emit(SHORTCUT_OVERRIDES_EVENT, now);
 }
 
+/// Whether this is the Microsoft Store build (MSIX package identity; Microsoft Store ticket 06): it has no
+/// "Check for updates", since the Store updates it.
+#[tauri::command]
+fn is_packaged() -> bool {
+    package::is_packaged()
+}
+
 /// Whether the app starts when the user signs in to Windows (default on; stored in settings.json). When
 /// packaged (Microsoft Store ticket 05) Windows' startup task is the truth: the user or a policy may have
 /// changed it outside the app.
@@ -1577,6 +1584,7 @@ pub fn run() {
             history_delete,
             history_purge_before,
             open_settings,
+            is_packaged,
             get_launch_at_sign_in,
             get_launch_at_sign_in_block,
             set_launch_at_sign_in,
@@ -1677,7 +1685,7 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             diag::init(&dir);
             diag::log(&format!("started, version {}", app.package_info().version));
-            let loaded = settings::load(&dir);
+            let mut loaded = settings::load(&dir);
             // The handler tells the hotkeys apart by these slots: fill and manage them before registering any.
             let demo_shortcuts = DemoShortcuts::default();
             demo_shortcuts.set(CAPTURE_SLOT, &loaded.hotkey);
@@ -1706,6 +1714,17 @@ pub fn run() {
             let launch_at_sign_in = loaded.launch_at_sign_in;
             let laser_pointer_hotkey = loaded.laser_pointer_hotkey.clone();
             let drawing_hotkey = loaded.drawing_mode_hotkey.clone();
+            // Store build only: the NSIS build installed too would fight over Print Screen and the tray
+            // (Microsoft Store ticket 06). Said once; Settings > Apps is where the user fixes it.
+            if package::is_packaged() && !loaded.other_copy_warned && package::nsis_build_installed() {
+                package::show_other_copy_warning();
+                loaded.other_copy_warned = true;
+                match settings::save(&dir, &loaded) {
+                    Ok(()) => diag::log("startup: the NSIS build is installed too; warned once"),
+                    Err(e) => diag::log(&format!("startup: warned that the NSIS build is installed too; could not save: {e}")),
+                }
+            }
+            diag::log(&format!("startup: packaged (Store build): {}", package::is_packaged()));
             app.manage(AppSettings { dir, data: Mutex::new(loaded) });
             if notice_pending {
                 // First run: open Settings, where the one-time Print Screen notice lives.

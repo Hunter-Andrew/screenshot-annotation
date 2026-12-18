@@ -138,6 +138,11 @@ export type LaunchAtSignInBlock = "user" | "policy";
 export interface PlatformBridge {
   /** The installed app version, e.g. "0.1.0". */
   getVersion(): Promise<string>;
+  /**
+   * Whether this is the Microsoft Store build (MSIX package identity; Microsoft Store ticket 06). The Store
+   * updates it, so it has no "Check for updates".
+   */
+  isPackaged(): Promise<boolean>;
   /** Open a URL in the user's default browser. The app itself makes no network calls (ADR 0006). */
   openUrl(url: string): Promise<void>;
   /**

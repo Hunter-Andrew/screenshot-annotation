@@ -133,6 +133,10 @@ pub struct Settings {
     pub launch_at_sign_in: bool,
     /// The one-time "still running in the tray" notice, shown the first time the editor is closed, was shown.
     pub tray_notice_shown: bool,
+    /// Store build: the one-time warning that the NSIS build is installed too (both claim Print Screen and
+    /// the tray) was shown (Microsoft Store ticket 06).
+    #[serde(deserialize_with = "bool_or_false")]
+    pub other_copy_warned: bool,
     /// What fills a new image outside the Capture once it is made bigger: one of `BACKGROUNDS`.
     #[serde(deserialize_with = "background_or_default")]
     pub image_background: String,
@@ -480,6 +484,7 @@ impl Default for Settings {
             shortcuts: serde_json::Map::new(),
             launch_at_sign_in: true,
             tray_notice_shown: false,
+            other_copy_warned: false,
             image_background: DEFAULT_IMAGE_BACKGROUND.into(),
             transparency_checkerboard: DEFAULT_CHECKERBOARD.into(),
             canvas_margin: CANVAS_MARGIN.default,

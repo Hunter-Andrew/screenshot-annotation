@@ -15,8 +15,11 @@ import { ThirdPartyNotices } from "./ThirdPartyNotices";
 
 export function Settings({ bridge }: { bridge: PlatformBridge }) {
   const [version, setVersion] = useState<string | null>(null);
+  // The Store build is updated by the Store, so it offers no "Check for updates" (Microsoft Store ticket 06).
+  const [packaged, setPackaged] = useState<boolean | null>(null);
   useEffect(() => {
     void bridge.getVersion().then(setVersion);
+    void bridge.isPackaged().then(setPackaged, () => setPackaged(false));
   }, [bridge]);
 
   const [screen, setScreen] = useState<"main" | "shortcuts" | "notices">(() => (window.location.hash === SHORTCUTS_HASH ? "shortcuts" : "main"));
@@ -71,9 +74,13 @@ export function Settings({ bridge }: { bridge: PlatformBridge }) {
         </h2>
         <p>Sigil (Screenshot Annotation)</p>
         <p>{version === null ? "Version …" : `Version ${version}`}</p>
-        <button type="button" onClick={() => void bridge.openUrl(RELEASES_URL)}>
-          Check for updates
-        </button>{" "}
+        {packaged === false && (
+          <>
+            <button type="button" onClick={() => void bridge.openUrl(RELEASES_URL)}>
+              Check for updates
+            </button>{" "}
+          </>
+        )}
         <button type="button" onClick={() => setScreen("notices")}>
           Third-party notices
         </button>

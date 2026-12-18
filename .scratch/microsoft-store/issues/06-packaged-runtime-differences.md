@@ -9,9 +9,18 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 ## Acceptance criteria
 - [ ] Packaged: no "Check for updates"; unpackaged: unchanged
 - [ ] Findings on the data folders recorded here
 - [ ] Both builds installed: the packaged one warns once
+
+## Comments
+
+- 2026-12-18 (agent): built on `ms-store`.
+  - **Check for updates:** a new `is_packaged` command and `isPackaged()` on the bridge hide "Check for updates" in Settings > About for the Store build. The browser build mimics the Store build with `?packaged=1`.
+  - **Other-copy warning:** at start-up the Store build looks for the NSIS build's entry in the per-user Uninstall registry key (`package::nsis_build_installed`). If it finds one, it shows a Windows message once, on its own thread so start-up isn't held up. `other_copy_warned` in `settings.json` makes sure it's shown only once.
+  - **Settings import:** none (decided).
+  - **Still to do (ready-for-human):** on the test PC, record where the Store build's data folders land and whether it starts fresh (release checklist > MSIX).
+

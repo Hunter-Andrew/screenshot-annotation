@@ -76,6 +76,7 @@ export function createTauriBridge(): PlatformBridge {
   const takeCapture = async () => unpackCapture(await invoke<ArrayBuffer>("take_capture"));
   return {
     getVersion: () => invoke<string>("app_version"),
+    isPackaged: () => invoke<boolean>("is_packaged"),
     openUrl: (url) => invoke<void>("open_url", { url }),
     movePointer: (x, y) => getCurrentWindow().setCursorPosition(new LogicalPosition(Math.round(x), Math.round(y))),
     startCapture: () => invoke<void>("start_capture"),
