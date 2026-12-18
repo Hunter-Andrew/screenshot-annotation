@@ -1,30 +1,32 @@
-# 08: Subscription licence check: Active, Expired and offline
+# 08: Tier: Free, Premium trial or Premium
 
-**What to build:** a Rust `licensing` module. It runs only for packaged builds; unpackaged builds are always Active (ADR 0013). It uses `Windows.Services.Store.StoreContext` (`windows` crate, `Services_Store` feature) and follows spec "Licensing" items 1, 3, 5, 6 and 8:
+**What to build:** a Rust `licensing` module that decides the app's **tier** and reports it through the Platform bridge (spec: Licensing, items 1 to 6 and 17). Rust is the authority: the editor asks, and does not decide for itself.
 
-- **What counts as Active:** a valid licence on either subscription add-on (Monthly or Yearly, identified by their Store IDs from Partner Center, kept in one constant) makes the app Active. The licence carries `IsActive`, the expiry date and whether it is a trial.
-- **When to check:** at start-up, on `OfflineLicensesChanged`, after a purchase (ticket 09), and when a known expiry time passes while the app runs.
-- **Offline:** if `StoreContext` fails, use the last confirmed state, saved with its confirmation time and expiry in the app data folder. It stays valid for 30 days after confirmation and never past its own expiry. After that the app is Expired.
-- **What the bridge reports:** `{ state: active | expired, plan?: monthly | yearly, trial: bool, endsAt?, lastConfirmedAt, offline: bool }`, with an event when it changes. The fake bridge can simulate each state, offline included.
-- **Expired gating, in Rust and not only in the UI:**
-  - the capture overlay, editor, Library window, Settings, laser pointer and drawing mode do not open
-  - every global hotkey and the tray icon open the subscribe screen (ticket 09) instead
-  - the tray menu shows only "Subscribe…" and "Quit"
-  - launch at sign-in keeps running
-  - becoming Active restores everything at once, with no restart
+- **Unpackaged (the NSIS build):** always unlimited, with no tier shown (ADR 0013).
+- **Premium (subscribed):** a valid licence on either subscription add-on (Monthly or Yearly, by their Store IDs, kept in one constant). Read through `Windows.Services.Store.StoreContext` (`windows` crate, `Services_Store` feature):
+  - checked at start-up, on `OfflineLicensesChanged`, after a purchase, and when a known end date passes while the app runs
+  - the licence gives `IsActive`, the end date and the plan
+- **Premium trial:**
+  - the first run of the packaged app stores `trialStartedAt` in the app's data folder
+  - the trial lasts 21 days from then; a missing or unreadable value starts it now
+  - a subscription during the trial wins
+- **Free:** otherwise. When the trial or a subscription ends, the next check reports `expired: true` once, so the UI shows the Expired message (spec item 4) a single time.
+- **Offline:** if `StoreContext` fails, keep the last confirmed Premium state for up to 30 days after it was confirmed, never past its end date, then Free (spec item 17).
+- **What the bridge reports:** `{ tier: free | trial | premium | unlimited, plan?: monthly | yearly, endsAt?, trialDaysLeft?, expiredNotice: bool, offline: bool }`, with an event when it changes. The fake bridge can simulate every tier, offline included (`?tier=free` and so on in the browser build).
 
-Andrew creates the two add-ons in Partner Center (ticket 01's account): Subscription type; Monthly $2.99 and Yearly $24.99, each with a 1-month free trial. Test with a hidden listing or a package flight before release.
+The daily limit (ticket 20) and the Library cap (ticket 18) read the tier from here.
+
+Andrew creates the two add-ons in Partner Center: Subscription type, Monthly $2.99 and Yearly $24.99, **no Store trial** (his to-do list).
 
 **Blocked by:** 04 (packaged build); the Store IDs come from 01
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 ## Acceptance criteria
-- [ ] Unit tests on the state logic: active trial, active paid, expired, offline within 30 days, offline after 30 days, offline past expiry
-- [ ] e2e through the fake bridge: Expired opens only the subscribe screen from every hotkey and the tray; becoming Active restores the app without a restart
-- [ ] Unpackaged builds are always Active (test)
-- [ ] On the test PC with the hidden listing: a test account's trial sign-up makes the app Active; a cancelled and expired subscription makes it Expired
+- [ ] Unit tests on the tier logic: new install (trial), day 20 (trial), day 22 (Free, expired notice once), subscribed during the trial, subscription ended, offline within 30 days, offline after 30 days, offline past the end date
+- [ ] Unpackaged builds report `unlimited` (test)
+- [ ] On the test PC with a hidden listing: buying Premium makes the app Premium at once; a cancelled, ended subscription makes it Free
 
 ## Comments
 
-- 2026-12-18: on hold. The model is changing to a free tier plus Premium with an app-run 3-week trial (spec: Licensing rework). Rewrite this ticket once the free/Premium split is settled.
+- 2026-12-18: rewritten for Free and Premium (spec: Licensing, 2026-12-18). The earlier version (subscribe-only, locked when Expired) is in git history.

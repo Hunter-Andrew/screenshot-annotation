@@ -23,48 +23,44 @@ GitHub Actions runs the `.github/workflows/ci.yml` **of the commit that was push
 
 What *is* shared by every branch: repository secrets and variables, and (once private) the Actions minutes allowance.
 
-## Licensing rework (Andrew, 2026-12-18): free tier plus Premium
+## Licensing (decided with Andrew, 2026-12-18)
 
-This replaces parts of "Licensing (2026-12-13)" below. Items 3, 4 and 5 there (the app locked behind a subscribe screen) and item 2 (the Store's card-required trial) are **superseded**. The prices, the offline rule (item 6), the About section (item 7) and the NSIS build (item 8) still stand.
+This replaces the subscription-only plan of 2026-12-13: a card-required Store trial, then the app locked behind a subscribe screen. That plan is in git history.
 
-**Decided:**
-- **Free tier:** a permanent free version, usable every day, and no card needed to install or use it.
-- **Premium:** the Store subscription (Monthly $2.99, Yearly $24.99) with **no Store trial**, so a card is asked for only when someone buys Premium.
-- **Premium trial:** a **3-week Premium trial run by the app**, starting at first install, with no card. Afterwards the app drops to the free tier; nothing is locked or lost. Accepted weakness: uninstalling and reinstalling restarts it, because MSIX removes the app's data on uninstall.
-- **Library cap:** the free tier keeps only the **10** most recent images in the Library (Andrew's working number); older ones stay as ordinary PNGs in Pictures.
-- **Grouping is in the free tier too** (2026-12-18, revised the same day). With only 10 images in the Library it can't do much, so it shows off the feature, and the Library cap is what pushes people to upgrade. It is being built on another branch; see ticket 17.
+### Tiers
+1. **Free:** a permanent free version, with no card needed to install or use it. Every tool, the laser pointer, drawing mode and grouping are included, within two limits:
+   - **the Library cap:** only the **10** most recent images are in the Library (ticket 18)
+   - **the daily limit:** 10 annotated images a day (ticket 20)
+2. **Premium:** no limits. Bought as a Store subscription: Monthly $2.99 or Yearly $24.99 (USD; Partner Center converts to other markets). The add-ons have **no Store trial**, so a card is asked for only when someone buys Premium. Billing periods cannot be changed once published; prices can.
+3. **Premium trial:** **3 weeks of Premium run by the app**, from the first run of the Store build, with no card. Afterwards the app is Free; nothing is deleted or locked. Accepted weaknesses:
+   - uninstalling and reinstalling restarts it, because MSIX removes the app's data on uninstall
+   - moving the PC's clock back extends it
+4. **Expired:** a Premium trial or subscription that has ended. The app is then Free and says so once: "Your Premium trial has ended. Sigil is now Free: 10 annotated images a day and 10 images in the Library. Your images are all still in the Library folder." The message has Upgrade and OK.
+5. **The NSIS build** has no tiers: always unlimited (ADR 0013).
+6. **Kept free for now** (Andrew may revisit): the laser pointer, drawing mode and grouping (ticket 17).
 
-**Daily limit (decided with Andrew, 2026-12-18):**
-- **10 annotated images per day** in the free tier. Captures, Copy, Save and viewing are never limited.
-- **Unlimited tools:** the Pen, the Pen Eraser, the Highlighter and Crop never count. They roughly match Windows' Snipping Tool, so Sigil's free tier is never worse than it.
-- **Counted tools:** placing an object with any other tool (Arrow, Line, Rectangle, Ellipse, Text, Text box, Callout, Blur, a pasted image) counts that image, once per day. After that the image is unlimited for the rest of the day, so the limit never stops someone partway through an image. An image reopened on a later day counts again on that day.
-- **The counter:**
-  - hidden on a fresh day (10 of 10 left)
-  - shown from the first counted image onward ("9 of 10 annotated images left today")
-  - always visible after that until the reset at local midnight
-- **At the limit:** a counted tool on an 11th image places nothing and shows the upgrade prompt. The unlimited tools still work on it.
-- **Premium, the 3-week trial and the NSIS build** have no limit and no counter.
-- **Library upgrade card** in the free tier: ticket 18.
-- **Changing the Library folder** (all tiers): ticket 19.
+### Daily limit (ticket 20)
+7. **10 annotated images per day** in Free. Captures, Copy, Save and viewing are never limited.
+8. **Unlimited tools:** the Pen, the Pen Eraser, the Highlighter and Crop never count. They roughly match Windows' Snipping Tool, so Free is never worse than it.
+9. **Counted tools:** placing an object with any other tool (Arrow, Line, Rectangle, Ellipse, Text, Text box, Callout, Blur, a pasted image) counts that image, once per day. After that the image is unlimited for the rest of the day, so the limit never stops someone partway through an image. An image reopened on a later day counts again on that day.
+10. **The counter:**
+    - hidden on a fresh day (10 of 10 left)
+    - shown from the first counted image onward ("9 of 10 annotated images left today")
+    - visible until the reset at local midnight
+11. **At the limit:** a counted tool on an 11th image places nothing and shows the upgrade prompt. The unlimited tools still work on it.
 
-**Open:**
-- **Other Premium features:** for example the laser pointer and drawing mode.
-- **Glossary:** what "Expired" means once Premium ends and the app falls back to Free.
+### Library cap (ticket 18)
+12. **Free shows the 10 most recent images** (by last change, ADR 0012) in the Library Strip and grid. Older images stay as PNGs in the Library folder, untouched, and come back, still editable, with Premium.
+13. **Upgrade card:** the grid ends with a card saying so, with "Open folder" and "Upgrade".
 
-## Licensing (decided with Andrew, 2026-12-13)
-
-1. **Two Store subscription add-ons:** Monthly at $2.99 and Yearly at $24.99 (USD; Partner Center converts to other markets). **Both have a 1-month free trial.** Billing periods and trials cannot be changed once published; prices can.
-2. **The trial is the Store's own:** the user enters a payment method, isn't charged for the month, and is billed automatically when it ends unless they cancel. The app builds no trial of its own. Per [Microsoft's docs](https://learn.microsoft.com/en-us/windows/uwp/monetize/enable-subscription-add-ons-for-your-app); confirm in Partner Center when the add-ons are created. A user could take one trial per add-on (two free months); accepted.
-3. **Active vs Expired:** with an active subscription (trial or paid, either add-on) the app works fully. With none (never subscribed, trial over, or cancelled and the paid period ended) it is **Expired**: the app shows only the **subscribe screen**. No capture, editor, Library window, Settings, laser pointer or drawing mode.
-4. **The subscribe screen:**
-   - offers both plans, each saying "1 month free"
-   - says the user's pictures are still theirs: every image is an ordinary PNG in `Pictures\Sigil (Screenshot Annotation)` that opens in any image viewer
-   - has an **"Open my pictures folder"** button that opens that folder in File Explorer
-   - shows nothing of the pictures in the app itself
-5. **Expired, the app stays in the tray** and still launches at sign-in. Print Screen, the other global hotkeys and the tray icon open the subscribe screen. The tray menu offers only "Subscribe…" and "Quit". As soon as a purchase completes the app works, with no restart.
-6. **Offline: trust the last known state.** Use Windows' cached licence. If the Store cannot be asked at all, keep the last state the app confirmed for up to **30 days** from that confirmation, then count as Expired. A paid period's own end date still counts while offline: past it, the app is Expired until it can check again.
-7. **Settings > About shows the subscription:** plan, Trial or Paid, the renewal or end date, and a **"Manage subscription"** link to the Microsoft account subscriptions page where users cancel or switch plans. No trial countdown elsewhere in the app; the Store emails users before a trial converts.
-8. **The NSIS build is always Active** (unpackaged; ADR 0013).
+### Buying, and the app's own messages (ticket 09)
+14. **The upgrade prompt:** shown at the daily limit, on the upgrade card, from Settings > About and at the end of the trial. It offers both plans and opens the Store's purchase dialog, parented to the app's window. Premium starts at once, with no restart.
+15. **Settings > About shows the tier:**
+    - Free: "Upgrade"
+    - Premium trial: the days left and "Upgrade"
+    - Premium: the plan, the renewal or end date and "Manage subscription", which opens the Microsoft account subscriptions page
+16. **Trial reminders:** besides About, the trial shows its days left once, 3 days before it ends, then the Expired message (item 4). Nothing else nags.
+17. **Offline:** trust the last known state. Use Windows' cached licence. If the Store cannot be asked at all, keep the last Premium state the app confirmed for up to **30 days**, never past the subscription's own end date, then count as Free until it can check again.
 
 ## Answered by Andrew (2026-12-13)
 

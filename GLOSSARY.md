@@ -103,9 +103,18 @@ _Avoid_: Screen annotation, whiteboard, markup mode
 A global hotkey (default Alt+E, changed in Settings > Shortcuts) that opens the editor window, or closes it to the tray when it is open. The editor never opens by itself when the app starts: at startup the app is only in the tray, and the editor opens only on an action of the user (the tray icon, the tray menu, this hotkey, a finished Capture, or starting the app again once it has been running for a few seconds).
 _Avoid_: Show-editor key, window hotkey
 
-**Subscription**:
-What a customer pays the Microsoft Store for to use the Store build of the app: Monthly or Yearly, each starting with a one-month free trial run by the Store (ADR 0013). The app is **Active** while the user holds a trial or paid Subscription. Otherwise it is **Expired**: never subscribed, trial over, or cancelled with the paid period ended. An Expired app shows only the subscribe screen. The NSIS build has no Subscription and is always Active.
-_Avoid_: License (in UI text), plan (except for Monthly/Yearly), membership, lapsed, inactive
+**Tier**:
+What the Store build of the app allows, decided by the Microsoft Store subscription (ADR 0013).
+- **Free:** the permanent free version. It has a **daily limit** of 10 annotated images a day, and only the 10 most recent images are in the Library.
+- **Premium:** no limits. It comes from a **Subscription** (Monthly or Yearly, bought in the Store) or from the **Premium trial**, 3 weeks of Premium the app gives a new install with no card.
+- **Expired:** a Premium trial or Subscription that has ended; the app is then Free.
+
+The NSIS build has no Tier and no limits.
+_Avoid_: License (in UI text), Pro, paid version, plan (except Monthly/Yearly), lapsed, locked
+
+**Daily limit**:
+In the Free Tier, at most 10 images a day may be annotated with the counted tools (every tool except the Pen, the Pen Eraser, the Highlighter and Crop). An image counts once per day, when a counted tool first places an object on it; after that it is unlimited that day. Captures, Copy and viewing are never limited. Resets at local midnight.
+_Avoid_: Quota, credits, allowance
 
 **Export**:
 The flattened image produced from an Annotated Image for use outside the app (clipboard or Save as). It is a plain image that never carries the editable data or the original Capture.
