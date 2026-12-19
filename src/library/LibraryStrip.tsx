@@ -16,6 +16,8 @@ interface Props extends BlockHandlers {
   currentPath: string | null;
   selected: ReadonlySet<string>;
   onShowAll: () => void;
+  /** Images the Free tier's Library cap hides (Microsoft Store ticket 18): "+N" on All Captures, which leads to the card. */
+  hiddenCount?: number;
   /** Collapsed to one slim row (only the header shows), and the header's toggle. */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
@@ -44,6 +46,7 @@ export function LibraryStrip(props: Props) {
         )}
         <button type="button" className="all-captures" hidden={collapsed} onClick={onShowAll}>
           All Captures ({images.length})
+          {props.hiddenCount ? <span className="all-captures-more" aria-label={`${props.hiddenCount} more with Premium`}> +{props.hiddenCount}</span> : null}
         </button>
       </div>
     </section>

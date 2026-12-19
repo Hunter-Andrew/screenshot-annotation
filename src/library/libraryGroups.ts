@@ -58,6 +58,11 @@ export interface LibraryGroup {
   members: LibraryImage[];
   /** Where the group sorts: its newest member's last change, or when its membership last changed if that is later. */
   sortAt: Date;
+  /**
+   * Members the Free tier's Library cap hides (Microsoft Store tickets 17 and 18): still in the group, shown again
+   * with Premium. Absent or empty when nothing is hidden.
+   */
+  hiddenMembers?: LibraryImage[];
 }
 
 export type LibraryBlock = { kind: "image"; image: LibraryImage } | { kind: "group"; group: LibraryGroup };

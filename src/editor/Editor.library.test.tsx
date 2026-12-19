@@ -7,7 +7,7 @@ import type { ArrowAnnotation } from "../core/annotation";
 import { encodeRgbaPng } from "../core/png";
 import { decodePixels, hasChunk } from "../core/testing";
 import { UNDO_NOTICE_MS } from "../library/useDeleteWithUndo";
-import { createFakeBridge, type FakeBridge } from "../platform/fakeBridge";
+import { createFakeBridge, fakeTier, type FakeBridge } from "../platform/fakeBridge";
 import { Editor } from "./Editor";
 
 // Tickets 14 to 17: the Library Strip, deleting with Undo, the grid, and the folder as the source of truth.
@@ -538,5 +538,43 @@ describe("the folder is the source of truth (ticket 17)", () => {
     await capture(bridge, B, T2).catch(() => {});
     expect(stripPaths().length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("img", { name: "Capture" })).toBeVisible();
+  });
+});
+
+const addImage = async (bridge: FakeBridge, capturedAt: Date) =>
+  bridge.addLibraryFile(await encodeLibraryPng(createFromCapture(plainPng(A))), { capturedAt });
+
+describe("the Free tier's Library cap (Microsoft Store ticket 18)", () => {
+  it("shows the 10 newest of 12, +2 on All Captures, and the upgrade card; Premium shows all 12 at once", async () => {
+    const bridge = createFakeBridge({ tier: fakeTier("free") });
+    for (let n = 0; n < 12; n++) await addImage(bridge, new Date(2026, 0, 1, 9, n));
+    render(<Editor bridge={bridge} kit={createStubKit()} />);
+    const strip = await screen.findByRole("region", { name: "Library Strip" });
+    await waitFor(() => expect(within(strip).getByRole("button", { name: /^All Captures \(10\)/ })).toBeVisible());
+    expect(within(strip).getByLabelText("2 more with Premium")).toBeVisible();
+
+    await userEvent.click(within(strip).getByRole("button", { name: /^All Captures/ }));
+    const grid = screen.getByRole("region", { name: "All Captures" });
+    expect(within(grid).getByText("10 captures")).toBeVisible();
+    const card = within(grid).getByRole("complementary", { name: "Your older images are safe" });
+    expect(card).toHaveTextContent("The other 2 images are still in your Library folder");
+    await userEvent.click(within(card).getByRole("button", { name: "Open folder" }));
+    expect(bridge.libraryFolderOpened).toBe(1);
+
+    act(() => bridge.setTier(fakeTier("premium")));
+    expect(within(grid).getByText("12 captures")).toBeVisible();
+    expect(within(grid).queryByRole("complementary", { name: "Your older images are safe" })).toBeNull();
+  });
+
+  it("is not applied in the trial, Premium or the Owner build", async () => {
+    for (const name of ["trial", "premium", "unlimited"]) {
+      const bridge = createFakeBridge({ tier: fakeTier(name) });
+      for (let n = 0; n < 11; n++) await addImage(bridge, new Date(2026, 0, 1, 9, n));
+      const { unmount } = render(<Editor bridge={bridge} kit={createStubKit()} />);
+      const strip = await screen.findByRole("region", { name: "Library Strip" });
+      await waitFor(() => expect(within(strip).getByRole("button", { name: /^All Captures \(11\)/ })).toBeVisible());
+      expect(within(strip).queryByLabelText(/more with Premium/)).toBeNull();
+      unmount();
+    }
   });
 });

@@ -1072,3 +1072,31 @@
 .group-settings-actions .spacer {
   flex: 1;
 }
+
+/* The Free tier's Library cap (Microsoft Store ticket 18): the card at the end of the grid, and "+N" on All Captures. */
+.upgrade-card {
+  max-width: 560px;
+  margin: 24px auto 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--chrome);
+}
+.upgrade-card h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: var(--heading);
+}
+.upgrade-card p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+.upgrade-card-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.all-captures-more {
+  color: var(--accent-text);
+  font-weight: 600;
+}

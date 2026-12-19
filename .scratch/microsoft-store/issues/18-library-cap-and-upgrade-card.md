@@ -16,9 +16,31 @@
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** resolved (card wording awaits Andrew; Upgrade opens Settings until ticket 09)
 
 ## Acceptance criteria
-- [ ] Free with 12 images: the strip and grid show the 10 newest, "+2" on All captures, and the card; Open folder and Upgrade work (e2e with the fake bridge)
-- [ ] An edit to the 11th image brings it in and drops the 10th; switching the tier to Premium shows all 12 at once
-- [ ] Premium, trial and the NSIS build: no cap and no card
+- [x] Free with 12 images: the strip and grid show the 10 newest, "+2" on All captures, and the card; Open folder and Upgrade work (e2e with the fake bridge)
+- [x] An edit to the 11th image brings it in and drops the 10th; switching the tier to Premium shows all 12 at once
+- [x] Premium, trial and the NSIS build: no cap and no card
+
+## Comments
+
+**2026-12-19 (Claude):** Built.
+
+**Where the cap is applied (a change from "Rust trims the list")**
+- The Library order (ADR 0012 plus the group blocks of ADR 0013) is worked out in the webview, and the Strip and grid are both in the editor window.
+- So the cap is applied there, to the one arranged list both views read: `capLibrary` in `src/library/libraryCap.ts`. They can't disagree.
+- Rust doesn't refuse to open a hidden file, but nothing in the UI can reach one.
+
+**The cap**
+- The first 10 in Library order, with each image of a group counting.
+- A group at the boundary keeps its newest members and lists the rest as `hiddenMembers` (for ticket 17's hint).
+- Group actions still plan on the full list, so they cover hidden members.
+
+**The UI**
+- The Strip's All Captures shows "+N" (labelled "N more with Premium").
+- The grid counts only the shown images and ends with the card. Open folder opens the Library folder.
+- Upgrade opens Settings for now. Ticket 09 replaces it with the upgrade prompt.
+- The tier comes from `useTier`. Before the tier is known, nothing is hidden.
+
+**Tests:** `libraryCap.test.ts` (6), Editor (Free with 12 then Premium; not applied in the trial, Premium or the Owner build), and e2e `library-cap.spec.ts`. A release checklist item was added, with a way to make the Store build Free (edit `licence.json`).

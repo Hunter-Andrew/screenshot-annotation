@@ -22,6 +22,10 @@ interface Props extends BlockHandlers {
   /** The editor's status line ("Copied", "Restored 2 images"...), which the grid hides along with the rest. */
   status: string | null;
   onBack: () => void;
+  /** Images the Free tier's Library cap hides (Microsoft Store ticket 18); the grid then ends with the upgrade card. */
+  hiddenCount?: number;
+  onOpenFolder?: () => void;
+  onUpgrade?: () => void;
 }
 
 /** The full-window grid of every capture, grouped under date headings. It replaces the editor window's contents. */
@@ -60,7 +64,33 @@ export function LibraryGrid(props: Props) {
             </section>
           ))
         )}
+        {props.hiddenCount ? <UpgradeCard hidden={props.hiddenCount} onOpenFolder={props.onOpenFolder} onUpgrade={props.onUpgrade} /> : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * The end of the grid in the Free tier when the Library cap hides images (Microsoft Store ticket 18). Draft wording,
+ * for Andrew to approve.
+ */
+function UpgradeCard({ hidden, onOpenFolder, onUpgrade }: { hidden: number; onOpenFolder?: () => void; onUpgrade?: () => void }) {
+  return (
+    <aside className="upgrade-card" aria-labelledby="upgrade-card-title">
+      <h2 id="upgrade-card-title">Your older images are safe</h2>
+      <p>
+        Sigil Free keeps your 10 most recent images in the Library. The other {hidden === 1 ? "image is" : `${hidden} images are`} still in your
+        Library folder as ordinary PNGs, and open in any image viewer; they just can't be edited in Sigil.
+      </p>
+      <p>Upgrade to Premium to bring them all back, still editable.</p>
+      <div className="upgrade-card-actions">
+        <button type="button" onClick={onOpenFolder}>
+          Open folder
+        </button>
+        <button type="button" className="primary" onClick={onUpgrade}>
+          Upgrade
+        </button>
+      </div>
+    </aside>
   );
 }

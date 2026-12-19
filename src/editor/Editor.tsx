@@ -62,6 +62,8 @@ import { useLibrary } from "../library/useLibrary";
 import { capturedAtFromPath, formatStamp } from "../shared/stamp";
 import { formatCombo } from "../settings/hotkey";
 import { Tour } from "../tutorial/Tour";
+import { isLimited, useTier } from "../shared/useTier";
+import { capLibrary, FREE_LIBRARY_CAP } from "../library/libraryCap";
 import "./editor.css";
 import { createPersister, type Persister } from "./persister";
 import { createHistoryStore } from "./historyStore";
@@ -803,7 +805,13 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
 
   /** What the Strip and grid show: the listing with group writes still under way, arranged with groups kept together. */
   const shownImages = useMemo(() => groupActions.show(library.images), [groupActions, library.images]);
-  const blocks = useMemo(() => arrangeLibrary(shownImages), [shownImages]);
+  // The Free tier's Library cap (Microsoft Store tickets 17 and 18): the Strip and grid show the first 10 in Library
+  // order. Group actions still plan on every image (`shownImages`), so a group's hidden members follow them.
+  const tier = useTier(bridge, (message) => void bridge.logSettings(message));
+  const capped = useMemo(() => capLibrary(arrangeLibrary(shownImages), isLimited(tier) ? FREE_LIBRARY_CAP : null), [shownImages, tier]);
+  const blocks = capped.blocks;
+  /** Upgrade (the upgrade card, the daily limit): opens Settings, where ticket 09 puts the upgrade prompt. */
+  const upgrade = () => void bridge.openSettings();
   const groups = useMemo(() => groupsIn(shownImages), [shownImages]);
   const items = useMemo(() => pickItems(blocks), [blocks]);
   const imageAt = (path: string) => shownImages.find((i) => i.path === path);
@@ -1318,7 +1326,8 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
         </SavedColorsContext.Provider>
         <LibraryStrip
           {...blockHandlers}
-          images={library.images}
+          images={capped.shown}
+          hiddenCount={capped.hidden}
           blocks={blocks}
           selectionBar={screen === "editor" ? selectionBar : null}
           loaded={library.loaded}
@@ -1357,7 +1366,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           {...blockHandlers}
           blocks={blocks}
           selectionBar={selectionBar}
-          images={library.images}
+          images={capped.shown}
+          hiddenCount={capped.hidden}
+          onOpenFolder={() => void bridge.openLibraryFolder().catch((e) => void bridge.logSettings(`openLibraryFolder failed: ${e}`))}
+          onUpgrade={upgrade}
           loaded={library.loaded}
           loader={thumbnails}
           currentPath={current?.persister.path ?? null}
