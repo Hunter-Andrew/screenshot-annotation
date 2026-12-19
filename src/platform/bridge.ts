@@ -143,6 +143,11 @@ export interface PlatformBridge {
    * updates it, so it has no "Check for updates".
    */
   isPackaged(): Promise<boolean>;
+  /**
+   * Whether this exe is the Owner build: the NSIS build compiled with the `unlimited` feature, with no tiers or
+   * limits (ADR 0013, Microsoft Store ticket 21). Debug builds count too.
+   */
+  isOwnerBuild(): Promise<boolean>;
   /** Open a URL in the user's default browser. The app itself makes no network calls (ADR 0006). */
   openUrl(url: string): Promise<void>;
   /**

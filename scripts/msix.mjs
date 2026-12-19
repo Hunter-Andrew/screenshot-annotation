@@ -22,6 +22,14 @@ const MSIX_DIR = join(root, "src-tauri", "windows", "msix");
 /** The exe `tauri build` writes (Cargo package name `screenshot-annotation`). */
 export const EXECUTABLE = "screenshot-annotation.exe";
 
+/** Bytes only the Owner build carries (`OWNER_MARKER` in src-tauri/src/build_kind.rs; Microsoft Store ticket 21). */
+export const OWNER_MARKER = "SIGIL-OWNER-BUILD-7f3a";
+
+/** Whether an exe's bytes are the Owner build's, which must never be packed for the Store. */
+export function isOwnerBuild(bytes) {
+  return Buffer.from(bytes).includes(OWNER_MARKER);
+}
+
 /** MSIX versions have four numeric parts, each 0 to 65535; the Store requires the last to be 0. */
 export function msixVersion(appVersion) {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(appVersion);
@@ -104,6 +112,9 @@ function main() {
   const stage = join(out, "stage");
   rmSync(out, { recursive: true, force: true });
   mkdirSync(stage, { recursive: true });
+  if (isOwnerBuild(readFileSync(exe))) {
+    throw new Error(`${exe} is the Owner build (compiled with the \`unlimited\` feature): build without it for the Store.`);
+  }
   copyFileSync(exe, join(stage, EXECUTABLE));
   cpSync(join(MSIX_DIR, "Assets"), join(stage, "Assets"), { recursive: true });
   writeFileSync(join(stage, "AppxManifest.xml"), manifest);

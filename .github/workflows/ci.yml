@@ -118,12 +118,18 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
+      # The build-kind rule again with the `unlimited` feature on (Microsoft Store ticket 21).
+      - name: Rust tests (Owner build)
+        working-directory: src-tauri
+        run: cargo test --lib --features unlimited build_kind
+
       # Third-party notices shipped in the app (Microsoft Store ticket 10): fails on a dependency whose licence
       # is not allowed, or when the committed notices no longer match the lockfiles (`npm run notices`).
       - name: Third-party notices
         run: node scripts/third-party-notices.mjs --check
 
-      # Per-user NSIS installer (installMode "currentUser" in src-tauri/tauri.conf.json, ADR 0001).
+      # Per-user NSIS installer (installMode "currentUser" in src-tauri/tauri.conf.json, ADR 0001): the Owner build,
+      # Andrew's own copy, compiled with the `unlimited` feature (no tiers or limits; ADR 0013, Microsoft Store ticket 21).
       # Signed with Azure Trusted Signing when the AZURE_* secrets and TRUSTED_SIGNING_* variables
       # exist (ADR 0006); otherwise the build is unsigned, as before.
       - name: Install signing tool
@@ -134,11 +140,11 @@ jobs:
         if: steps.signing.outputs.signed == 'true'
         shell: bash
         run: |
-          npx tauri build --config "{\"bundle\":{\"windows\":{\"signCommand\":\"trusted-signing-cli -e $TRUSTED_SIGNING_ENDPOINT -a $TRUSTED_SIGNING_ACCOUNT -c $TRUSTED_SIGNING_PROFILE -d \\\"Sigil\\\" %1\"}}}"
+          npx tauri build --features unlimited --config "{\"bundle\":{\"windows\":{\"signCommand\":\"trusted-signing-cli -e $TRUSTED_SIGNING_ENDPOINT -a $TRUSTED_SIGNING_ACCOUNT -c $TRUSTED_SIGNING_PROFILE -d \\\"Sigil\\\" %1\"}}}"
 
       - name: Build installer (unsigned)
         if: steps.signing.outputs.signed != 'true'
-        run: npx tauri build
+        run: npx tauri build --features unlimited
 
       - name: Verify signature
         if: steps.signing.outputs.signed == 'true'
@@ -156,20 +162,13 @@ jobs:
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
 
-      # The plain exe, for the msix job below to pack (it needs no Rust toolchain or rebuild).
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Sigil-exe
-          path: src-tauri/target/release/screenshot-annotation.exe
-          if-no-files-found: error
-          retention-days: 7
-
-  # Microsoft Store build (ADR 0013, Microsoft Store ticket 04): packs the exe the build job made into an MSIX
-  # package and the .msixupload that Partner Center takes. A separate job that `release` does not need, so a
-  # packaging problem never stops the NSIS installer or a GitHub Release. Branches without this job (made before
+  # Microsoft Store build (ADR 0013, Microsoft Store tickets 04 and 21): compiles its own exe WITHOUT the
+  # `unlimited` feature (the build job's exe is the Owner build and must never reach the Store; msix.mjs refuses
+  # it), then packs it into an MSIX package and the .msixupload that Partner Center takes. A separate job that
+  # `release` does not need, so a packaging problem never stops the NSIS installer or a GitHub Release. Branches without this job (made before
   # it existed) keep building NSIS exactly as before: each push runs the workflow file of its own commit.
   msix:
-    needs: build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: windows-latest
     env:
       # Optional (both or neither): a test certificate whose subject equals the publisher in
@@ -182,15 +181,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - uses: actions/download-artifact@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
         with:
-          name: Sigil-exe
-          path: exe
+          workspaces: src-tauri
+          key: store
 
-      # makepri, makeappx and signtool come from the Windows SDK on the runner; the script needs no npm packages.
+      - name: Install JS dependencies
+        run: npm ci
+
+      # The plain exe, no installer: the MSIX package is the installer.
+      - name: Build the Store exe
+        run: npx tauri build --no-bundle
+
+      # makepri, makeappx and signtool come from the Windows SDK on the runner.
       - name: Pack MSIX
-        run: node scripts/msix.mjs --exe exe/screenshot-annotation.exe
+        run: node scripts/msix.mjs
 
       - uses: actions/upload-artifact@v4
         with:

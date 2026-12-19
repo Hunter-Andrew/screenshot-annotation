@@ -77,6 +77,7 @@ export function createTauriBridge(): PlatformBridge {
   return {
     getVersion: () => invoke<string>("app_version"),
     isPackaged: () => invoke<boolean>("is_packaged"),
+    isOwnerBuild: () => invoke<boolean>("is_owner_build"),
     openUrl: (url) => invoke<void>("open_url", { url }),
     movePointer: (x, y) => getCurrentWindow().setCursorPosition(new LogicalPosition(Math.round(x), Math.round(y))),
     startCapture: () => invoke<void>("start_capture"),

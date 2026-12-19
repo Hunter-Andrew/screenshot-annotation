@@ -28,6 +28,15 @@ describe("Settings > About", () => {
     expect(screen.queryByRole("button", { name: "Check for updates" })).toBeNull();
   });
 
+  it("the Owner build says so under the version; other builds don't", async () => {
+    const { unmount } = render(<Settings bridge={createFakeBridge({ version: "1.2.3", ownerBuild: true })} />);
+    expect(await screen.findByText("Owner build: no tiers or limits")).toBeVisible();
+    unmount();
+    render(<Settings bridge={createFakeBridge({ version: "1.2.3" })} />);
+    await screen.findByText("Version 1.2.3");
+    expect(screen.queryByText(/Owner build/)).toBeNull();
+  });
+
   it("Third-party notices shows the bundled licences in the app, and Back returns", async () => {
     const bridge = createFakeBridge({ version: "1.2.3" });
     render(<Settings bridge={bridge} />);

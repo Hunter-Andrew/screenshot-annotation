@@ -1,13 +1,20 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // A plain .mjs script (not type-checked: scripts/ is outside tsconfig.json's include).
-import { checkIdentity, msixVersion, renderManifest } from "./msix.mjs";
+import { checkIdentity, isOwnerBuild, msixVersion, OWNER_MARKER, renderManifest } from "./msix.mjs";
 
 const template = readFileSync("src-tauri/windows/msix/AppxManifest.template.xml", "utf8");
 const identity = JSON.parse(readFileSync("src-tauri/windows/msix/identity.json", "utf8"));
 const tauriVersion: string = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8")).version;
 
 describe("MSIX packaging", () => {
+  it("refuses the Owner build: its marker matches the one in build_kind.rs", () => {
+    const rust = readFileSync("src-tauri/src/build_kind.rs", "utf8");
+    expect(rust).toContain(`b"${OWNER_MARKER}`);
+    expect(isOwnerBuild(Buffer.from(`MZ...${OWNER_MARKER}: compiled with the unlimited feature...`))).toBe(true);
+    expect(isOwnerBuild(Buffer.from("MZ... an ordinary Store exe ..."))).toBe(false);
+  });
+
   it("turns the app version into an MSIX version ending in .0", () => {
     expect(msixVersion("1.2.2")).toBe("1.2.2.0");
     expect(msixVersion("10.0.65535")).toBe("10.0.65535.0");

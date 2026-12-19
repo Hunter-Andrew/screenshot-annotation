@@ -1,4 +1,5 @@
 mod autostart;
+mod build_kind;
 mod capture;
 mod capture_image;
 mod capture_wire;
@@ -763,6 +764,13 @@ fn set_shortcut_overrides(app: AppHandle, state: tauri::State<'_, AppSettings>, 
     let now = data.shortcuts.clone();
     drop(data);
     let _ = app.emit(SHORTCUT_OVERRIDES_EVENT, now);
+}
+
+/// Whether this exe is the Owner build (compiled with the `unlimited` feature, or a debug build; Microsoft
+/// Store ticket 21): Settings > About says so.
+#[tauri::command]
+fn is_owner_build() -> bool {
+    build_kind::is_owner()
 }
 
 /// Whether this is the Microsoft Store build (MSIX package identity; Microsoft Store ticket 06): it has no
@@ -1585,6 +1593,7 @@ pub fn run() {
             history_purge_before,
             open_settings,
             is_packaged,
+            is_owner_build,
             get_launch_at_sign_in,
             get_launch_at_sign_in_block,
             set_launch_at_sign_in,
@@ -1724,7 +1733,7 @@ pub fn run() {
                     Err(e) => diag::log(&format!("startup: warned that the NSIS build is installed too; could not save: {e}")),
                 }
             }
-            diag::log(&format!("startup: packaged (Store build): {}", package::is_packaged()));
+            diag::log(&format!("startup: build {:?}", build_kind::current()));
             app.manage(AppSettings { dir, data: Mutex::new(loaded) });
             if notice_pending {
                 // First run: open Settings, where the one-time Print Screen notice lives.

@@ -10,7 +10,7 @@ import { createTauriBridge } from "./tauriBridge";
 export function selectBridge(): PlatformBridge {
   if ("__TAURI_INTERNALS__" in window) return createTauriBridge();
   // Dev/e2e hooks: `?printScreenSnipping=off` mimics the Windows value being 0, `?windows=10` mimics
-  // Windows 10, `?packaged=1` the Microsoft Store build; settings persist in
+  // Windows 10, `?packaged=1` the Microsoft Store build, `?owner=1` the Owner build; settings persist in
   // localStorage so a reload keeps them.
   const params = new URLSearchParams(window.location.search);
   // `?overlayWindows={"1":[{"x":..,"y":..,"width":..,"height":..}]}`: windows per monitor for the overlay.
@@ -25,6 +25,7 @@ export function selectBridge(): PlatformBridge {
     printScreenSnippingEnabled: params.get("printScreenSnipping") !== "off",
     windows10: params.get("windows") === "10",
     packaged: params.get("packaged") === "1",
+    ownerBuild: params.get("owner") === "1",
     storage: window.localStorage,
   });
   (window as unknown as { __fakeBridge: unknown }).__fakeBridge = fake;

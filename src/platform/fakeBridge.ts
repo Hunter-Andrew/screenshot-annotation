@@ -199,6 +199,8 @@ export function createFakeBridge(
     windows10?: boolean;
     /** Pretend to be the Microsoft Store build (default: the NSIS build). */
     packaged?: boolean;
+    /** Pretend to be the Owner build (the NSIS build with the `unlimited` feature; default: not). */
+    ownerBuild?: boolean;
     /** The Raw Input listener for bare Print Screen cannot start (the backend then reports it as not registered). */
     rawInputFails?: boolean;
     storage?: FakeStorage;
@@ -562,6 +564,7 @@ export function createFakeBridge(
     },
     getVersion: async () => options.version ?? "0.0.0-fake",
     isPackaged: async () => options.packaged ?? false,
+    isOwnerBuild: async () => options.ownerBuild ?? false,
     openUrl: async (url) => {
       openedUrls.push(url);
     },

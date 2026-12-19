@@ -17,9 +17,12 @@ export function Settings({ bridge }: { bridge: PlatformBridge }) {
   const [version, setVersion] = useState<string | null>(null);
   // The Store build is updated by the Store, so it offers no "Check for updates" (Microsoft Store ticket 06).
   const [packaged, setPackaged] = useState<boolean | null>(null);
+  // The Owner build (Andrew's NSIS copy, no tiers; Microsoft Store ticket 21) says so under the version.
+  const [ownerBuild, setOwnerBuild] = useState(false);
   useEffect(() => {
     void bridge.getVersion().then(setVersion);
     void bridge.isPackaged().then(setPackaged, () => setPackaged(false));
+    void bridge.isOwnerBuild().then(setOwnerBuild, () => setOwnerBuild(false));
   }, [bridge]);
 
   const [screen, setScreen] = useState<"main" | "shortcuts" | "notices">(() => (window.location.hash === SHORTCUTS_HASH ? "shortcuts" : "main"));
@@ -74,6 +77,7 @@ export function Settings({ bridge }: { bridge: PlatformBridge }) {
         </h2>
         <p>Sigil (Screenshot Annotation)</p>
         <p>{version === null ? "Version …" : `Version ${version}`}</p>
+        {ownerBuild && <p>Owner build: no tiers or limits</p>}
         {packaged === false && (
           <>
             <button type="button" onClick={() => void bridge.openUrl(RELEASES_URL)}>
