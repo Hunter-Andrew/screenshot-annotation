@@ -1,12 +1,31 @@
 # 17: Grouping in the free tier, limited by the Library cap
 
-**Decision (Andrew, 2026-12-18; revised the same day from "Premium only"):** grouping Library images is being built on another branch (not `ms-store`). It is available in the **free tier** too, to show off the feature. The free tier's Library cap (the 10 most recent images) is what limits how useful it is, and is the reason to upgrade.
+**Decision (Andrew, 2026-12-18; revised the same day from "Premium only"):** grouping is available in the **Free tier** too, to show the feature off. The Free tier's Library cap (ticket 18) is what limits how useful it is, and is the reason to upgrade. Grouping has merged from main (ADR 0013: each member's PNG holds the group record in its `snGR` chunk).
 
-**What to build, when grouping lands:**
-- **Groups in the free tier** show only the members that are within the 10 most recent. The other members stay grouped, in the file or wherever grouping stores them, and appear again with Premium.
-- **Nothing is lost:** an image or group never disappears for good because of the cap. The PNGs stay in Pictures.
-- **Labelling:** the Library can say, for example, "3 more images in this group with Premium".
+**Rules (decided with Andrew, 2026-12-19):**
+- **Which 10 are visible:** the first 10 images in the Library as it is shown (ADR 0012 and ADR 0013 ordering). A group is one block there, but each of its images counts toward the 10. A group at the boundary is cut off partway: its newest members (the order within the group) are visible, the rest hidden.
+  - Grouping or adding to a group moves the group to the front, so it can bring an older image back into view. That's accepted: another image drops out, and the cap stays at 10.
+- **Hidden members stay grouped.** Their files are not touched, and they reappear in their group with Premium or the trial.
+- **The tab shows a hint:** a group with hidden members says so on its tab, e.g. "Trip ▾ 3 · +2 with Premium". Clicking the hint opens the upgrade card (ticket 18).
+- **One visible member is still a group:** it keeps its frame, name and the hint. This is unlike the ADR 0013 rule for a group left with one member that exists: here the others exist, they are just hidden.
+- **Group actions apply to the whole group,** hidden members included: Ungroup, Remove from group (when it leaves one member, see ADR 0013), rename and colour. Undo restores them all. Add to and Delete only act on images the user can see and select.
+- **Nothing is lost:** an image or group never disappears for good because of the cap. The PNGs stay in the Library folder.
 
-**Blocked by:** the grouping branch merging; 08 and 09 (licensing rework)
+**Notes for the implementer:**
+- Ticket 18 trims the list in Rust. The trim must happen after grouping and ordering, so ordering moves to Rust (or is shared), or Rust returns the full order and marks which are hidden.
+- Hidden members are needed for two things:
+  - the "+N" count per group
+  - group actions on the whole group
+  
+  So the list should carry, per group, the count and paths of hidden members (not their thumbnails or details). A Rust-side group write by group id also works.
+- Collapsed groups: the stack shows the visible members only. Its count says, for example, "3 · +2 with Premium".
 
-**Status:** needs-info (how grouping stores membership decides how the cap applies)
+**Blocked by:** 08 (tier), 18 (the cap and card); 09 for the card's wording
+
+**Status:** ready-for-agent
+
+## Acceptance criteria
+- [ ] Free with a 4-image group and 8 other images: the first 10 in Library order are visible, the group at the boundary is cut, and its tab shows "+N with Premium"
+- [ ] A group with one visible member still shows as a group with the hint
+- [ ] Ungroup or rename in Free rewrites the hidden members too; Undo restores them all
+- [ ] Premium, trial and the NSIS build: no hints, nothing hidden
