@@ -18,7 +18,9 @@ test("Settings lists Space, M and a tool key under the right groups, without sid
   await expect(drawing.getByRole("listitem", { name: "Eraser" })).toContainText("E");
   await expect(drawing.getByRole("listitem", { name: "Highlighter" })).toContainText("H");
   await expect(drawing.getByRole("listitem", { name: "Redo" })).toContainText("Ctrl+Y");
-  await expect(drawing.getByRole("button")).toHaveCount(0);
+  // Only the Eraser has a change control there; the tool keys follow the editor's (Microsoft Store ticket 16).
+  await expect(drawing.getByRole("button")).toHaveCount(1);
+  await expect(drawing.getByRole("listitem", { name: "Arrow" })).toContainText("Same as the editor");
 
   await expect(shortcuts.getByRole("group", { name: "Capture" }).getByRole("button", { name: "Ctrl+Shift+S" })).toBeVisible();
 

@@ -63,10 +63,37 @@ function actionById(id: string): ShortcutAction | undefined {
   return SHORTCUT_REGISTRY.find((a) => a.id === id);
 }
 
-/** The key `action` holds under `overrides`: its stored override when it may be remapped and has a text one, else its default. */
+/**
+ * The key `action` holds under `overrides`: a Drawing mode tool key is the editor's key for its tool; otherwise its
+ * stored override when it may be remapped and has a text one, else its default.
+ */
 function currentKey(action: ShortcutAction, overrides: StoredOverrides): string {
+  const followed = action.follows ? actionById(action.follows) : undefined;
+  if (followed) return currentKey(followed, overrides);
   const value = overrides[action.id];
   return typeof value === "string" && action.remappable ? value : action.defaultKey;
+}
+
+/** The Drawing mode rows whose key is `action`'s (Microsoft Store ticket 16). */
+function followersOf(action: ShortcutAction): ShortcutAction[] {
+  return SHORTCUT_REGISTRY.filter((a) => a.follows === action.id);
+}
+
+/**
+ * Another action that would hold the same key as `action` if `action` held `spec`: in its own context, and in
+ * Drawing mode for an editor tool that Drawing mode follows. Null when there is none.
+ */
+function clashWith(action: ShortcutAction, spec: string, overrides: StoredOverrides): { other: ShortcutAction; context: ShortcutContext; via?: ShortcutAction } | null {
+  const wanted = normalizeKeySpec(spec);
+  for (const self of [action, ...followersOf(action)]) {
+    for (const other of shortcutsIn(self.context)) {
+      if (other.id === self.id || other.follows === action.id) continue;
+      if (normalizeKeySpec(currentKey(other, overrides)) === wanted) {
+        return { other, context: self.context, via: self === action ? undefined : self };
+      }
+    }
+  }
+  return null;
 }
 
 function shapeProblem(spec: string): string | null {
@@ -94,11 +121,10 @@ export function validateBinding(actionId: string, spec: string, overrides: Store
   if (shape) return { ok: false, message: shape };
   const wanted = normalizeKeySpec(spec);
   if (RESERVED.has(wanted)) return { ok: false, message: `${formatKeySpec(spec)} is a fixed key in this app (reserved) and cannot be assigned to another action.` };
-  for (const other of shortcutsIn(action.context)) {
-    if (other.id === action.id) continue;
-    if (normalizeKeySpec(currentKey(other, overrides)) === wanted) {
-      return { ok: false, message: `${formatKeySpec(spec)} is already used by "${other.label}" in ${CONTEXT_NAME[action.context]}. Change that one first.` };
-    }
+  const clash = clashWith(action, spec, overrides);
+  if (clash) {
+    const where = clash.via ? `${CONTEXT_NAME[clash.context]}, which uses the editor's ${action.label} key too` : CONTEXT_NAME[clash.context];
+    return { ok: false, message: `${formatKeySpec(spec)} is already used by "${clash.other.label}" in ${where}. Change that one first.` };
   }
   return { ok: true };
 }
@@ -129,22 +155,24 @@ export function specFromKeyEvent(event: KeyEventLike): RecordedKey {
  * the earlier action in registry order wins) is ignored and the default stays.
  */
 export function resolveBindings(context: ShortcutContext, stored: StoredOverrides | null | undefined): Bindings {
+  const accepted = validOverrides(stored);
+  return { ...defaultBindings(context), ...Object.fromEntries(shortcutsIn(context).map((a) => [a.id, currentKey(a, accepted)])) };
+}
+
+/**
+ * Every valid override, in every context: what is worth keeping in settings.json. Taken in registry order, so the
+ * editor's tool keys are settled before Drawing mode's Eraser is checked against the keys that follow them.
+ */
+export function validOverrides(stored: StoredOverrides | null | undefined): Record<string, string> {
   const raw = stored !== null && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
   const accepted: Record<string, string> = {};
-  for (const action of shortcutsIn(context)) {
+  for (const action of SHORTCUT_REGISTRY) {
     const value = raw[action.id];
     if (!action.remappable || typeof value !== "string") continue;
     if (normalizeKeySpec(value) === normalizeKeySpec(action.defaultKey)) continue;
     if (validateBinding(action.id, value, accepted).ok) accepted[action.id] = value;
   }
-  return { ...defaultBindings(context), ...accepted };
-}
-
-/** Every valid override across both contexts: what is worth keeping in settings.json. */
-export function validOverrides(stored: StoredOverrides | null | undefined): Record<string, string> {
-  const both = { ...resolveBindings("overlay", stored), ...resolveBindings("editor", stored) };
-  const defaults = { ...defaultBindings("overlay"), ...defaultBindings("editor") };
-  return Object.fromEntries(Object.entries(both).filter(([id, spec]) => spec !== defaults[id]));
+  return accepted;
 }
 
 /**
@@ -156,11 +184,9 @@ export function validateReset(actionId: string, overrides: StoredOverrides): Val
   if (!action) return { ok: false, message: NO_SUCH_SHORTCUT };
   const { [actionId]: _drop, ...rest } = overrides;
   void _drop;
-  for (const other of shortcutsIn(action.context)) {
-    if (other.id === action.id) continue;
-    if (normalizeKeySpec(currentKey(other, rest)) === normalizeKeySpec(action.defaultKey)) {
-      return { ok: false, message: `${formatKeySpec(action.defaultKey)} is now used by "${other.label}" in ${CONTEXT_NAME[action.context]}. Change that one first, then reset this.` };
-    }
+  const clash = clashWith(action, action.defaultKey, rest);
+  if (clash) {
+    return { ok: false, message: `${formatKeySpec(action.defaultKey)} is now used by "${clash.other.label}" in ${CONTEXT_NAME[clash.context]}. Change that one first, then reset this.` };
   }
   return { ok: true };
 }

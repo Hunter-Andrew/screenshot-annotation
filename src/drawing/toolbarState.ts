@@ -68,8 +68,10 @@ export type ToolbarButton =
       id: ToolbarButtonId;
       /** The name on the button (its accessible name and the start of its tooltip). */
       label: string;
-      /** The key printed in the tooltip; none for the buttons that have no key. */
+      /** The default key printed in the tooltip; none for the buttons that have no key. */
       key?: string;
+      /** The shortcut registry's Drawing mode action, for the remapped key (Microsoft Store ticket 16). */
+      action?: string;
     };
 
 const keyOf = (id: string): string => {
@@ -82,6 +84,7 @@ const button = (id: ToolbarButtonId, label: string, action?: string): ToolbarBut
   id,
   label,
   key: action ? keyOf(action) : undefined,
+  action,
 });
 
 /** Left to right, as in ticket 41 decision 6. The keys come from the shortcut registry's Drawing mode rows. */

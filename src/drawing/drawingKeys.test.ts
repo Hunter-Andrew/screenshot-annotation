@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { shortcutsIn } from "../shared/shortcutRegistry";
+import { resolveBindings } from "../shared/shortcutBindings";
 import { drawingKeyAction } from "./drawingKeys";
 
 const key = (k: string, mods: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean }> = {}) => ({
@@ -11,7 +12,7 @@ const key = (k: string, mods: Partial<{ ctrlKey: boolean; altKey: boolean; metaK
   ...mods,
 });
 
-describe("the fixed keys of Drawing mode", () => {
+describe("the keys of Drawing mode (defaults)", () => {
   it("A, R, P, H and E choose the tools, in either case", () => {
     expect(drawingKeyAction(key("e"))).toEqual({ kind: "tool", tool: "eraser" });
     expect(drawingKeyAction(key("a"))).toEqual({ kind: "tool", tool: "arrow" });
@@ -43,6 +44,17 @@ describe("the fixed keys of Drawing mode", () => {
   it("every other key does nothing", () => {
     for (const k of ["b", "Enter", "Delete", " ", "1", "F5", "Tab"]) expect(drawingKeyAction(key(k))).toBeNull();
     expect(drawingKeyAction(key("Escape", { ctrlKey: true }))).toBeNull();
+  });
+});
+
+describe("remapped keys in Drawing mode (Microsoft Store ticket 16)", () => {
+  it("follow the editor's tool keys and the Eraser's own key", () => {
+    const bindings = resolveBindings("drawing", { "tool.arrow": "K", "tool.ellipse": "Ctrl+E", "drawing.eraser": "Ctrl+Shift+X" });
+    expect(drawingKeyAction(key("k"), bindings)).toEqual({ kind: "tool", tool: "arrow" });
+    expect(drawingKeyAction(key("a"), bindings)).toBeNull();
+    expect(drawingKeyAction(key("X", { ctrlKey: true, shiftKey: true }), bindings)).toEqual({ kind: "tool", tool: "eraser" });
+    expect(drawingKeyAction(key("e"), bindings)).toBeNull();
+    expect(drawingKeyAction(key("z", { ctrlKey: true }), bindings)).toEqual({ kind: "undo" });
   });
 });
 

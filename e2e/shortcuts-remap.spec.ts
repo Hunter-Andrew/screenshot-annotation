@@ -68,14 +68,31 @@ test("a clash is refused with a message naming the other action, and nothing is 
   await expect(page.getByRole("listitem", { name: "Line", exact: true })).toContainText("L");
 });
 
-test("the Arrow, Rectangle, Pen and Highlighter keys are fixed: read-only in Settings, no remap controls (ticket 54)", async ({ page }) => {
+test("a remapped tool key works in the editor and in Drawing mode (Microsoft Store ticket 16)", async ({ page, context }) => {
   await page.goto("/#settings/shortcuts");
+  await remap(page, "Arrow", "k");
+  await expect(page.getByRole("button", { name: "Change shortcut for Arrow" })).toHaveText("K");
+  // The zoom keys and Bring forward stay fixed.
   const editor = page.getByRole("region", { name: "Shortcuts" }).getByRole("group", { name: "Editor" });
-  for (const [name, key] of [["Arrow", "A"], ["Rectangle", "R"], ["Pen", "P"], ["Highlighter", "H"]]) {
-    await expect(editor.getByRole("listitem", { name })).toContainText(key);
-    await expect(editor.getByRole("listitem", { name })).toContainText("Fixed");
-    await expect(page.getByRole("button", { name: `Change shortcut for ${name}` })).toHaveCount(0);
-  }
+  await expect(editor.getByRole("listitem", { name: "Zoom in" })).toContainText("Fixed");
+  await expect(editor.getByRole("listitem", { name: "Bring forward" })).toContainText("Fixed");
+
+  await page.goto("/");
+  const arrow = page.getByRole("button", { name: /^Arrow \(K\)/ });
+  await expect(arrow).toBeVisible();
+  await page.keyboard.press("k");
+  await expect(arrow).toHaveAttribute("aria-pressed", "true");
+
+  const drawing = await context.newPage(); // a Drawing mode overlay opened afterwards
+  await drawing.goto("/#drawing/0");
+  const canvas = drawing.getByTestId("drawing-canvas");
+  await expect(canvas).toBeVisible();
+  await drawing.keyboard.press("r");
+  await expect(canvas).toHaveAttribute("data-tool", "rect");
+  await drawing.keyboard.press("a"); // no longer Arrow
+  await expect(canvas).toHaveAttribute("data-tool", "rect");
+  await drawing.keyboard.press("k");
+  await expect(canvas).toHaveAttribute("data-tool", "arrow");
 });
 
 test("remapped keys persist across a reload, and Reset all brings the defaults back", async ({ page }) => {

@@ -15,11 +15,11 @@ const CONTEXTS: ShortcutContext[] = ["overlay", "editor", "drawing"];
 // Ticket 28 decision 8, written out independently of the registry.
 const FIXED_KEYS = ["escape", "ctrl+z", "ctrl+y", "ctrl+c", "ctrl+v", "ctrl+x", "ctrl+a", "delete", "backspace", "enter", "tab", "arrowup", "arrowdown", "arrowleft", "arrowright"];
 
-// Ticket 41 decision 4 / ticket 54: Arrow, Rectangle, Pen, Highlighter.
-const DRAWING_MODE_KEYS = ["A", "R", "P", "H", "E"];
+// Also fixed (Microsoft Store ticket 16): Bring forward, Send back and the zoom keys.
+const OTHER_FIXED_IDS = ["editor.bringForward", "editor.sendBack", "view.fit", "view.actualSize", "view.zoomIn", "view.zoomOut"];
 
-// Also fixed (2026-11-19): Line, Ellipse, Text, Callout, Blur, Crop, Bring forward, Send back.
-const OTHER_FIXED_IDS = ["tool.line", "tool.ellipse", "tool.text", "tool.textbox", "tool.callout", "tool.blur", "tool.crop", "editor.bringForward", "editor.sendBack"];
+// Drawing mode's tool keys follow the editor's, so they are not remappable on their own.
+const FOLLOWERS = ["drawing.arrow", "drawing.rect", "drawing.pen", "drawing.highlight"];
 
 describe("the shortcut registry", () => {
   it("gives every action a unique id, a label and a context", () => {
@@ -45,20 +45,31 @@ describe("the shortcut registry", () => {
     expect(overlay["overlay.cancel"]).toMatchObject({ defaultKey: "Escape", remappable: false });
   });
 
-  it("marks every decision-8 fixed key and the four drawing-mode tool keys (ticket 54) as not remappable, and nothing else", () => {
+  it("marks the decision-8 keys, Bring forward, Send back, the zoom keys and Drawing mode's followers as not remappable, and nothing else", () => {
     for (const a of SHORTCUT_REGISTRY) {
-      expect(a.remappable, a.id).toBe(!FIXED_KEYS.includes(a.defaultKey.toLowerCase()) && !DRAWING_MODE_KEYS.includes(a.defaultKey) && !OTHER_FIXED_IDS.includes(a.id));
+      expect(a.remappable, a.id).toBe(!FIXED_KEYS.includes(a.defaultKey.toLowerCase()) && !OTHER_FIXED_IDS.includes(a.id) && !FOLLOWERS.includes(a.id));
     }
     const fixedIds = SHORTCUT_REGISTRY.filter((a) => !a.remappable).map((a) => a.id).sort();
-    expect(fixedIds).toEqual(["drawing.arrow", "drawing.eraser", "drawing.exit", "drawing.highlight", "drawing.pen", "drawing.rect", "drawing.redo", "drawing.undo", "editor.copy", "editor.delete", "editor.deleteBackspace", "editor.deselect", "editor.redo", "editor.undo", "overlay.cancel", "tool.arrow", "tool.highlight", "tool.pen", "tool.rect", ...OTHER_FIXED_IDS].sort());
+    expect(fixedIds).toEqual(["drawing.exit", "drawing.redo", "drawing.undo", "editor.copy", "editor.delete", "editor.deleteBackspace", "editor.deselect", "editor.redo", "editor.undo", "overlay.cancel", ...OTHER_FIXED_IDS, ...FOLLOWERS].sort());
+  });
+
+  it("every editor tool key is remappable (Microsoft Store ticket 16)", () => {
+    for (const a of shortcutsIn("editor").filter((x) => x.id.startsWith("tool."))) expect(a.remappable, a.id).toBe(true);
   });
 });
 
 describe("the Drawing mode rows (ticket 53)", () => {
-  it("are A, R, P, H, E, Ctrl+Z, Ctrl+Y and Esc, all fixed", () => {
-    expect(shortcutsIn("drawing").map((a) => [a.defaultKey, a.remappable])).toEqual([
-      ["A", false], ["R", false], ["P", false], ["H", false], ["E", false], ["Ctrl+Z", false], ["Ctrl+Y", false], ["Escape", false],
+  it("are A, R, P, H (following the editor's tools), a remappable E, and fixed Ctrl+Z, Ctrl+Y and Esc", () => {
+    expect(shortcutsIn("drawing").map((a) => [a.defaultKey, a.remappable, a.follows])).toEqual([
+      ["A", false, "tool.arrow"], ["R", false, "tool.rect"], ["P", false, "tool.pen"], ["H", false, "tool.highlight"],
+      ["E", true, undefined], ["Ctrl+Z", false, undefined], ["Ctrl+Y", false, undefined], ["Escape", false, undefined],
     ]);
+  });
+
+  it("a follower's default is the followed tool's default", () => {
+    for (const a of shortcutsIn("drawing").filter((x) => x.follows)) {
+      expect(a.defaultKey, a.id).toBe(SHORTCUT_REGISTRY.find((t) => t.id === a.follows)!.defaultKey);
+    }
   });
 });
 

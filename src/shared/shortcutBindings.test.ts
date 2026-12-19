@@ -78,10 +78,10 @@ describe("validateBinding", () => {
     expect(r.ok === false && r.message).toContain("Line");
   });
   it("sees a clash with another action's override, not only its default", () => {
-    const r = validateBinding("tool.select", "K", { "view.fit": "K" });
-    expect(r.ok === false && r.message).toContain("Fit to window");
-    // Fit to window gave up Ctrl+0, so Select may take it.
-    expect(validateBinding("tool.select", "Ctrl+0", { "view.fit": "K" })).toEqual({ ok: true });
+    const r = validateBinding("tool.select", "K", { "editor.newBlank": "K" });
+    expect(r.ok === false && r.message).toContain("New blank canvas");
+    // New blank canvas gave up Ctrl+N, so Select may take it.
+    expect(validateBinding("tool.select", "Ctrl+N", { "editor.newBlank": "K" })).toEqual({ ok: true });
   });
   it("allows the same key in the other context (M in the editor is fine)", () => {
     expect(validateBinding("tool.select", "M", {})).toEqual({ ok: true });
@@ -116,9 +116,9 @@ describe("resolveBindings", () => {
     expect([b["tool.select"], b["view.fit"], b["view.zoomIn"], b["editor.discard"]]).toEqual(["V", "Ctrl+0", "Ctrl+=", "Ctrl+Delete"]);
   });
   it("never lets a hand-edited clash through: the later action keeps its default", () => {
-    const b = resolveBindings("editor", { "tool.select": "K", "view.fit": "K" });
+    const b = resolveBindings("editor", { "tool.select": "K", "editor.newBlank": "K" });
     expect(b["tool.select"]).toBe("K");
-    expect(b["view.fit"]).toBe("Ctrl+0");
+    expect(b["editor.newBlank"]).toBe("Ctrl+N");
   });
   it("rejects an override that lands on another action's untouched default", () => {
     const b = resolveBindings("editor", { "tool.select": "L" });
@@ -130,44 +130,73 @@ describe("resolveBindings", () => {
   });
 });
 
-describe("the fixed drawing-mode tool keys (ticket 54)", () => {
-  const FIXED_TOOLS: Record<string, string> = { "tool.arrow": "A", "tool.rect": "R", "tool.pen": "P", "tool.highlight": "H" };
-  it("ignores a stale saved override for them, whatever its value", () => {
-    const b = resolveBindings("editor", { "tool.arrow": "K", "tool.rect": "Ctrl+K", "tool.pen": "J", "tool.highlight": "Alt+J" });
-    for (const [id, key] of Object.entries(FIXED_TOOLS)) expect(b[id], id).toBe(key);
+describe("the editor's tool keys (Microsoft Store ticket 16)", () => {
+  const TOOLS = ["tool.arrow", "tool.line", "tool.pen", "tool.rect", "tool.ellipse", "tool.text", "tool.textbox", "tool.callout", "tool.highlight", "tool.blur", "tool.crop"];
+  it("can each be remapped, and the remap is kept", () => {
+    for (const id of TOOLS) {
+      expect(validateBinding(id, "Ctrl+K", {}), id).toEqual({ ok: true });
+      expect(resolveBindings("editor", { [id]: "Ctrl+K" })[id], id).toBe("Ctrl+K");
+    }
   });
-  it("does not keep them in the overrides worth saving", () => {
-    expect(validOverrides({ "tool.arrow": "K", "tool.pen": "J", "tool.line": "K", "tool.crop": "J", "editor.bringForward": "Ctrl+K", "tool.select": "K" })).toEqual({ "tool.select": "K" });
+  it("are conflict-checked against each other: two tools cannot share a key", () => {
+    const r = validateBinding("tool.arrow", "L", {});
+    expect(r.ok === false && r.message).toContain('"Line"');
+    expect(validateBinding("tool.arrow", "L", { "tool.line": "Ctrl+L" })).toEqual({ ok: true });
   });
-  it("refuses to remap them, and refuses another action taking their key", () => {
-    expect(validateBinding("tool.arrow", "K", {}).ok).toBe(false);
-    const r = validateBinding("tool.select", "A", {});
-    expect(r.ok === false && r.message).toContain("Arrow");
+  it("Drawing mode follows the editor's Arrow, Rectangle, Pen and Highlighter keys", () => {
+    const drawing = resolveBindings("drawing", { "tool.arrow": "K", "tool.rect": "Ctrl+J", "tool.pen": "Q", "tool.highlight": "G" });
+    expect([drawing["drawing.arrow"], drawing["drawing.rect"], drawing["drawing.pen"], drawing["drawing.highlight"]]).toEqual(["K", "Ctrl+J", "Q", "G"]);
+    // The followers are never stored themselves.
+    expect(validOverrides({ "drawing.arrow": "K" })).toEqual({});
+    expect(validateBinding("drawing.arrow", "K", {}).ok).toBe(false);
   });
-  it("does not let a stale override free a fixed key for another action", () => {
-    const b = resolveBindings("editor", { "tool.arrow": "K", "tool.select": "A" });
-    expect(b["tool.arrow"]).toBe("A");
-    expect(b["tool.select"]).toBe("V");
+  it("refuses a tool key that would clash inside Drawing mode, saying so", () => {
+    // Ellipse gives up E in the editor, but E is still Drawing mode's Eraser.
+    const r = validateBinding("tool.arrow", "E", { "tool.ellipse": "Ctrl+E" });
+    expect(r.ok).toBe(false);
+    expect(r.ok === false && r.message).toContain('"Eraser" in Drawing mode');
+    // Line does not appear in Drawing mode, so E is fine for it.
+    expect(validateBinding("tool.line", "E", { "tool.ellipse": "Ctrl+E" })).toEqual({ ok: true });
+  });
+  it("Drawing mode's Eraser can be remapped, but not onto a key a followed tool holds", () => {
+    expect(validateBinding("drawing.eraser", "Z", {})).toEqual({ ok: true });
+    expect(resolveBindings("drawing", { "drawing.eraser": "Z" })["drawing.eraser"]).toBe("Z");
+    const r = validateBinding("drawing.eraser", "K", { "tool.pen": "K" });
+    expect(r.ok === false && r.message).toContain('"Pen"');
+    // Editor keys that Drawing mode does not use are no clash for the Eraser.
+    expect(validateBinding("drawing.eraser", "L", {})).toEqual({ ok: true });
+  });
+  it("a hand-edited clash between a tool and the Eraser keeps the Eraser's default", () => {
+    const stored = { "tool.ellipse": "Ctrl+E", "tool.arrow": "Z", "drawing.eraser": "Z" };
+    expect(resolveBindings("drawing", stored)["drawing.arrow"]).toBe("Z");
+    expect(resolveBindings("drawing", stored)["drawing.eraser"]).toBe("E");
+  });
+  it("resetting a tool whose default the Eraser now holds in Drawing mode is refused", () => {
+    const r = validateReset("tool.pen", { "tool.pen": "K", "drawing.eraser": "P" });
+    expect(r.ok === false && r.message).toContain('"Eraser"');
   });
 });
 
-describe("the other fixed editor keys (Line, Ellipse, Text, Callout, Blur, Crop, Bring forward, Send back)", () => {
+describe("the fixed editor keys: Bring forward, Send back and the zoom keys (Microsoft Store ticket 16)", () => {
   const FIXED: Record<string, string> = {
-    "tool.line": "L",
-    "tool.ellipse": "E",
-    "tool.text": "T",
-    "tool.callout": "O",
-    "tool.blur": "B",
-    "tool.crop": "C",
     "editor.bringForward": "Ctrl+]",
     "editor.sendBack": "Ctrl+[",
+    "view.fit": "Ctrl+0",
+    "view.actualSize": "Ctrl+1",
+    "view.zoomIn": "Ctrl+=",
+    "view.zoomOut": "Ctrl+-",
   };
-  it("keeps their defaults whatever a stale saved override says, and refuses to remap them", () => {
+  it("keep their defaults whatever a saved override says (an earlier version's zoom override included), and refuse a remap", () => {
     const b = resolveBindings("editor", Object.fromEntries(Object.keys(FIXED).map((id) => [id, "Ctrl+K"])));
     for (const [id, key] of Object.entries(FIXED)) {
       expect(b[id], id).toBe(key);
       expect(validateBinding(id, "Ctrl+K", {}).ok, id).toBe(false);
     }
+    expect(validOverrides({ "view.fit": "Ctrl+K", "view.zoomIn": "Ctrl+J" })).toEqual({});
+  });
+  it("cannot be taken by another action", () => {
+    const r = validateBinding("tool.select", "Ctrl+0", {});
+    expect(r.ok === false && r.message).toContain("Fit to window");
   });
 });
 
@@ -176,9 +205,9 @@ describe("validateReset", () => {
     expect(validateReset("tool.select", { "tool.select": "K" })).toEqual({ ok: true });
   });
   it("is refused when another action took the default key, naming it", () => {
-    const r = validateReset("tool.select", { "tool.select": "K", "view.fit": "V" });
+    const r = validateReset("tool.select", { "tool.select": "K", "editor.newBlank": "V" });
     expect(r.ok).toBe(false);
-    expect(r.ok === false && r.message).toContain("Fit to window");
+    expect(r.ok === false && r.message).toContain("New blank canvas");
   });
 });
 

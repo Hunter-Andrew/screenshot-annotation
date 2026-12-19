@@ -29,24 +29,34 @@ describe("Settings > Shortcuts", () => {
     expect(within(group("Editor")).getByRole("listitem", { name: "Arrow" })).toHaveTextContent("A");
   });
 
-  it("shows Arrow, Rectangle, Pen and Highlighter read-only with the Fixed marker and no change button", () => {
+  it("lets every editor tool key be changed, and keeps Bring forward, Send back and the zoom keys fixed (Microsoft Store ticket 16)", () => {
     renderShortcuts(createFakeBridge());
-    for (const name of ["Arrow", "Rectangle", "Pen", "Highlighter"]) {
-      expect(within(group("Editor")).getByRole("listitem", { name })).toHaveTextContent("Fixed");
-      expect(screen.queryByRole("button", { name: `Change shortcut for ${name}` })).toBeNull();
+    const editor = within(group("Editor"));
+    for (const name of ["Arrow", "Line", "Pen", "Rectangle", "Ellipse", "Text", "Text box", "Callout", "Highlighter", "Blur", "Crop"]) {
+      expect(editor.getByRole("button", { name: `Change shortcut for ${name}` })).toBeVisible();
+    }
+    for (const name of ["Bring forward", "Send back", "Fit to window", "Actual size (100%)", "Zoom in", "Zoom out"]) {
+      expect(editor.getByRole("listitem", { name })).toHaveTextContent("Fixed");
+      expect(editor.queryByRole("button", { name: `Change shortcut for ${name}` })).toBeNull();
     }
   });
 
-  it("lists the Drawing mode keys read-only: A, R, P, H, E, Ctrl+Z, Ctrl+Y, Esc, with no change or reset control", () => {
+  it("lists the Drawing mode keys: the tool keys follow the editor, the Eraser can be changed, the rest are fixed", () => {
     renderShortcuts(createFakeBridge());
     const drawing = within(group("Drawing mode"));
     const rows = drawing.getAllByRole("listitem");
-    expect(rows.map((r) => r.querySelector("kbd")?.textContent)).toEqual(["A", "R", "P", "H", "E", "Ctrl+Z", "Ctrl+Y", "Esc"]);
-    for (const row of rows) {
-      expect(row).toHaveTextContent("Fixed");
-      expect(within(row).queryByRole("button")).toBeNull();
-    }
-    expect(drawing.getByRole("listitem", { name: "Arrow" })).toHaveTextContent("A");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "ArrowASame as the editor",
+      "RectangleRSame as the editor",
+      "PenPSame as the editor",
+      "HighlighterHSame as the editor",
+      "EraserE",
+      "Undo the last drawingCtrl+ZFixed",
+      "RedoCtrl+YFixed",
+      "Leave Drawing mode and clear the drawingsEscFixed",
+    ]);
+    expect(drawing.getByRole("button", { name: "Change shortcut for Eraser" })).toBeVisible();
+    expect(drawing.queryByRole("button", { name: "Change shortcut for Arrow" })).toBeNull();
   });
 
   it("lists every registry entry once, and marks fixed ones read-only", () => {
@@ -159,9 +169,9 @@ describe("Settings > Shortcuts remapping", () => {
   });
 
   it("shows saved overrides, falling back to the default for an invalid one", async () => {
-    await setup({ "tool.select": "K", "view.fit": "Win+0", "nope": "Z" });
+    await setup({ "tool.select": "K", "editor.newBlank": "Win+0", "nope": "Z" });
     expect(await screen.findByRole("button", { name: "Change shortcut for Select" })).toHaveTextContent("K");
-    expect(changer("Fit to window")).toHaveTextContent("Ctrl+0");
+    expect(changer("New blank canvas")).toHaveTextContent("Ctrl+N");
   });
 
   it("resets one entry, and refuses when the default is taken", async () => {
@@ -173,10 +183,10 @@ describe("Settings > Shortcuts remapping", () => {
   });
 
   it("refuses to reset onto a key another action now holds", async () => {
-    const { bridge, user } = await setup({ "tool.select": "K", "view.fit": "V" });
+    const { bridge, user } = await setup({ "tool.select": "K", "editor.newBlank": "V" });
     await user.click(await within(row("Select")).findByRole("button", { name: "Reset Select" }));
-    expect(await within(row("Select")).findByRole("alert")).toHaveTextContent(/"Fit to window"/);
-    expect(bridge.shortcutOverrides).toEqual({ "tool.select": "K", "view.fit": "V" });
+    expect(await within(row("Select")).findByRole("alert")).toHaveTextContent(/"New blank canvas"/);
+    expect(bridge.shortcutOverrides).toEqual({ "tool.select": "K", "editor.newBlank": "V" });
   });
 
   it("Reset all clears every override, even a swapped pair", async () => {
@@ -185,6 +195,19 @@ describe("Settings > Shortcuts remapping", () => {
     await waitFor(() => expect(bridge.shortcutOverrides).toEqual({}));
     expect(changer("Select")).toHaveTextContent("V");
     expect(changer("Toggle the magnifier")).toHaveTextContent("M");
+  });
+
+  it("remapping Arrow changes Drawing mode's Arrow too, and a Drawing mode clash is refused", async () => {
+    const { bridge, user } = await setup({ "tool.ellipse": "Ctrl+E" });
+    await user.click(await screen.findByRole("button", { name: "Change shortcut for Arrow" }));
+    await user.keyboard("k");
+    await waitFor(() => expect(bridge.shortcutOverrides).toEqual({ "tool.ellipse": "Ctrl+E", "tool.arrow": "K" }));
+    expect(within(within(group("Drawing mode")).getByRole("listitem", { name: "Arrow" })).getByText("K")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Change shortcut for Pen" }));
+    await user.keyboard("e");
+    expect(await within(within(group("Editor")).getByRole("listitem", { name: "Pen" })).findByRole("alert")).toHaveTextContent('"Eraser" in Drawing mode');
+    expect(bridge.shortcutOverrides).toEqual({ "tool.ellipse": "Ctrl+E", "tool.arrow": "K" });
   });
 
   it("follows a change made in another open Settings window", async () => {

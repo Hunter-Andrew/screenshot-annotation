@@ -90,6 +90,12 @@ export function ShortcutsSection({ bridge, extra }: { bridge: PlatformBridge; ex
                         </button>
                       )}
                     </span>
+                  ) : action.follows ? (
+                    // Drawing mode's tool keys are the editor's (Microsoft Store ticket 16): changed there.
+                    <span>
+                      <kbd>{keyLabel(action.id, bindings)}</kbd>
+                      <span style={{ marginLeft: 8, opacity: 0.7 }}>Same as the editor</span>
+                    </span>
                   ) : (
                     <span>
                       <kbd>{keyLabel(action.id, bindings)}</kbd>

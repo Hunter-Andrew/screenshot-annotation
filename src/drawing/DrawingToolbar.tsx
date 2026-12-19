@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import "./toolbar.css";
 import type { PlatformBridge } from "../platform/bridge";
 import { DRAWING_TOOLBAR_COLLAPSED_SIZE, DRAWING_TOOLBAR_SIZE } from "../shared/constants";
+import { keyLabel } from "../shared/shortcutRegistry";
+import { useShortcutBindings } from "../shared/useShortcutBindings";
 import { DRAWING_TOOLS, type DrawingTool } from "./drawingState";
 import { ToolbarIcon } from "./toolbarIcons";
 import {
@@ -27,6 +29,8 @@ const isTool = (id: string): id is DrawingTool => (DRAWING_TOOLS as readonly str
  */
 export function DrawingToolbar({ bridge }: { bridge: PlatformBridge }) {
   const [state, setState] = useState<ToolbarState>(() => initialToolbarState());
+  // The tooltips show the keys as remapped (the editor's tool keys, the Eraser's own; Microsoft Store ticket 16).
+  const bindings = useShortcutBindings(bridge, "drawing", (message) => void bridge.logOverlay(`drawing toolbar: ${message}`));
   // What the platform was last told, so a change is sent once and the first render sends nothing.
   const sent = useRef({ useApps: false, collapsed: false });
 
@@ -100,7 +104,8 @@ export function DrawingToolbar({ bridge }: { bridge: PlatformBridge }) {
       {grip}
       {TOOLBAR_BUTTONS.map((item, index) => {
         if (item.kind === "divider") return <div key={`divider-${index}`} role="separator" aria-orientation="vertical" />;
-        const title = item.key ? `${item.label} (${item.key})` : item.label;
+        const shown = item.action ? keyLabel(item.action, bindings) : item.key;
+        const title = shown ? `${item.label} (${shown})` : item.label;
         const common = { type: "button" as const, "aria-label": item.label, title, "data-kind": isTool(item.id) ? "tool" : item.id };
         if (isTool(item.id)) {
           const tool = item.id;

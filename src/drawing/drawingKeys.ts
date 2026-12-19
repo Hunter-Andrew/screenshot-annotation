@@ -1,6 +1,8 @@
-// The keys of Drawing mode (ticket 41 decision 4): A arrow, R rectangle, P pen, H highlighter, E eraser, Ctrl+Z,
-// Ctrl+Y, Esc. They are fixed (not remappable, not in the shortcut registry) and plain in-window key
-// events of the drawing overlay, never global hotkeys, so they cannot reach another app. Pure.
+// The keys of Drawing mode (ticket 41 decision 4): the tool keys (by default A arrow, R rectangle, P pen,
+// H highlighter, E eraser), Ctrl+Z, Ctrl+Y and Esc. The tool keys follow the editor's remapped keys and the Eraser
+// has its own (Microsoft Store ticket 16); Undo, Redo and Esc are fixed. They are plain in-window key events of the
+// drawing overlay, never global hotkeys, so they cannot reach another app. Pure.
+import { actionForKeyEvent, defaultBindings, parseKeySpec, type Bindings } from "../shared/shortcutRegistry";
 import type { DrawingTool } from "./drawingState";
 
 export type DrawingKeyAction =
@@ -17,18 +19,22 @@ export interface KeyLike {
   shiftKey: boolean;
 }
 
-const TOOL_KEYS: Readonly<Record<string, DrawingTool>> = { a: "arrow", r: "rect", p: "pen", h: "highlight", e: "eraser" };
+const ACTIONS: Readonly<Record<string, DrawingKeyAction>> = {
+  "drawing.arrow": { kind: "tool", tool: "arrow" },
+  "drawing.rect": { kind: "tool", tool: "rect" },
+  "drawing.pen": { kind: "tool", tool: "pen" },
+  "drawing.highlight": { kind: "tool", tool: "highlight" },
+  "drawing.eraser": { kind: "tool", tool: "eraser" },
+  "drawing.undo": { kind: "undo" },
+  "drawing.redo": { kind: "redo" },
+  "drawing.exit": { kind: "exit" },
+};
 
-export function drawingKeyAction(event: KeyLike): DrawingKeyAction | null {
-  if (event.altKey || event.metaKey) return null;
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  if (event.ctrlKey) {
-    if (event.shiftKey) return null;
-    if (key === "z") return { kind: "undo" };
-    if (key === "y") return { kind: "redo" };
-    return null;
-  }
-  if (key === "Escape") return { kind: "exit" };
-  const tool = TOOL_KEYS[key];
-  return tool ? { kind: "tool", tool } : null;
+/** What a key press does in Drawing mode under `bindings` (the "drawing" context; the defaults when not given). */
+export function drawingKeyAction(event: KeyLike, bindings: Bindings = defaultBindings("drawing")): DrawingKeyAction | null {
+  const id = actionForKeyEvent(event, bindings);
+  if (!id) return null;
+  // Shift is loose for typing capitals, but Ctrl+Shift+Z is not Undo here (the editor's Ctrl+Shift+Z is Redo).
+  if (event.ctrlKey && event.shiftKey && !parseKeySpec(bindings[id] ?? "").mods.has("shift")) return null;
+  return ACTIONS[id] ?? null;
 }

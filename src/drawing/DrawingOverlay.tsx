@@ -16,6 +16,7 @@ import {
   type DrawingTool,
 } from "./drawingState";
 import { drawingKeyAction } from "./drawingKeys";
+import { useShortcutBindings } from "../shared/useShortcutBindings";
 import { readDrawingStyles, readEraserSize, type DrawingStyles } from "./drawingStyles";
 import { DEFAULT_ERASER_SIZE } from "../core/propertyGroups";
 import { paintDrawing } from "./paint";
@@ -35,8 +36,9 @@ function physicalSize() {
  *
  * The Eraser cuts the Pen strokes it passes over (never the other drawings), with the eraser size saved in the editor.
  *
- * Keys (fixed, plain in-window key events, so they only work while this window has keyboard focus and
- * can never type into another app): A, R, P, H, E, Ctrl+Z, Ctrl+Y, Esc. See `drawingKeys.ts`.
+ * Keys (plain in-window key events, so they only work while this window has keyboard focus and can never type
+ * into another app): the editor's Arrow, Rectangle, Pen and Highlighter keys, the Eraser's key, and the fixed
+ * Ctrl+Z, Ctrl+Y and Esc. See `drawingKeys.ts`.
  */
 export function DrawingOverlay({ bridge, monitor }: { bridge: PlatformBridge; monitor: number }) {
   const [state, setState] = useState<DrawingState>(initialDrawingState);
@@ -47,6 +49,8 @@ export function DrawingOverlay({ bridge, monitor }: { bridge: PlatformBridge; mo
   /** Where the pointer is (physical pixels), for the Eraser's outline circle; null when it is outside the window. */
   const [hover, setHover] = useState<Point | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // The tool keys as remapped: the editor's tool keys and the Eraser's own (Microsoft Store ticket 16).
+  const bindings = useShortcutBindings(bridge, "drawing", (message) => void bridge.logOverlay(`drawing ${monitor}: ${message}`));
   const nextId = useRef(0);
 
   // The window is transparent: no page background may show, only the drawings.
@@ -135,7 +139,7 @@ export function DrawingOverlay({ bridge, monitor }: { bridge: PlatformBridge; mo
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const action = drawingKeyAction(event);
+      const action = drawingKeyAction(event, bindings);
       if (!action) return;
       event.preventDefault();
       if (action.kind === "tool") chooseTool(action.tool);

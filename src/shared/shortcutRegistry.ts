@@ -24,8 +24,17 @@ export interface ShortcutAction {
   context: ShortcutContext;
   /** "V", "Escape", "Space", "Ctrl+C", "Ctrl+Delete": modifiers joined with "+", then the key. */
   defaultKey: string;
-  /** False for the fixed keys of ticket 28 decision 8 (Esc, Ctrl+Z, Ctrl+Y, Ctrl+C, Delete, Backspace, ...) the Arrow, Rectangle, Pen and Highlighter keys (fixed to match the drawing mode, ticket 41 decision 4, ticket 54), and the Line, Ellipse, Text, Callout, Blur, Crop, Bring forward and Send back keys: shown read-only, and a saved override is ignored. */
+  /**
+   * False for the fixed keys: ticket 28 decision 8 (Esc, Ctrl+Z, Ctrl+Y, Ctrl+C, Delete, Backspace), Bring forward and
+   * Send back (Ctrl+] and Ctrl+[, as in Photoshop, Illustrator, Figma and Canva) and the zoom keys (Ctrl+0, Ctrl+1,
+   * Ctrl+= and Ctrl+-; Microsoft Store ticket 16). Shown read-only, and a saved override is ignored.
+   */
   remappable: boolean;
+  /**
+   * A Drawing mode tool key that is always the editor's key for the same tool (Microsoft Store ticket 16): one remap
+   * changes both. Not remappable on its own; its key is `follows`' current key.
+   */
+  follows?: string;
 }
 
 export const SHORTCUT_REGISTRY: readonly ShortcutAction[] = [
@@ -34,17 +43,17 @@ export const SHORTCUT_REGISTRY: readonly ShortcutAction[] = [
   { id: "overlay.magnifier", label: "Toggle the magnifier", context: "overlay", defaultKey: "M", remappable: true },
 
   { id: "tool.select", label: "Select", context: "editor", defaultKey: "V", remappable: true },
-  { id: "tool.arrow", label: "Arrow", context: "editor", defaultKey: "A", remappable: false },
-  { id: "tool.line", label: "Line", context: "editor", defaultKey: "L", remappable: false },
-  { id: "tool.pen", label: "Pen", context: "editor", defaultKey: "P", remappable: false },
-  { id: "tool.rect", label: "Rectangle", context: "editor", defaultKey: "R", remappable: false },
-  { id: "tool.ellipse", label: "Ellipse", context: "editor", defaultKey: "E", remappable: false },
-  { id: "tool.text", label: "Text", context: "editor", defaultKey: "T", remappable: false },
-  { id: "tool.textbox", label: "Text box", context: "editor", defaultKey: "X", remappable: false },
-  { id: "tool.callout", label: "Callout", context: "editor", defaultKey: "O", remappable: false },
-  { id: "tool.highlight", label: "Highlighter", context: "editor", defaultKey: "H", remappable: false },
-  { id: "tool.blur", label: "Blur", context: "editor", defaultKey: "B", remappable: false },
-  { id: "tool.crop", label: "Crop", context: "editor", defaultKey: "C", remappable: false },
+  { id: "tool.arrow", label: "Arrow", context: "editor", defaultKey: "A", remappable: true },
+  { id: "tool.line", label: "Line", context: "editor", defaultKey: "L", remappable: true },
+  { id: "tool.pen", label: "Pen", context: "editor", defaultKey: "P", remappable: true },
+  { id: "tool.rect", label: "Rectangle", context: "editor", defaultKey: "R", remappable: true },
+  { id: "tool.ellipse", label: "Ellipse", context: "editor", defaultKey: "E", remappable: true },
+  { id: "tool.text", label: "Text", context: "editor", defaultKey: "T", remappable: true },
+  { id: "tool.textbox", label: "Text box", context: "editor", defaultKey: "X", remappable: true },
+  { id: "tool.callout", label: "Callout", context: "editor", defaultKey: "O", remappable: true },
+  { id: "tool.highlight", label: "Highlighter", context: "editor", defaultKey: "H", remappable: true },
+  { id: "tool.blur", label: "Blur", context: "editor", defaultKey: "B", remappable: true },
+  { id: "tool.crop", label: "Crop", context: "editor", defaultKey: "C", remappable: true },
   { id: "editor.deselect", label: "Deselect and return to Select", context: "editor", defaultKey: "Escape", remappable: false },
   { id: "editor.copy", label: "Copy the selected Annotations, or the image when nothing is selected", context: "editor", defaultKey: "Ctrl+C", remappable: false },
   { id: "editor.newBlank", label: "New blank canvas", context: "editor", defaultKey: "Ctrl+N", remappable: true },
@@ -57,18 +66,19 @@ export const SHORTCUT_REGISTRY: readonly ShortcutAction[] = [
   { id: "editor.redo", label: "Redo", context: "editor", defaultKey: "Ctrl+Y", remappable: false },
   { id: "editor.bringForward", label: "Bring forward", context: "editor", defaultKey: "Ctrl+]", remappable: false },
   { id: "editor.sendBack", label: "Send back", context: "editor", defaultKey: "Ctrl+[", remappable: false },
-  { id: "view.fit", label: "Fit to window", context: "editor", defaultKey: "Ctrl+0", remappable: true },
-  { id: "view.actualSize", label: "Actual size (100%)", context: "editor", defaultKey: "Ctrl+1", remappable: true },
-  { id: "view.zoomIn", label: "Zoom in", context: "editor", defaultKey: "Ctrl+=", remappable: true },
-  { id: "view.zoomOut", label: "Zoom out", context: "editor", defaultKey: "Ctrl+-", remappable: true },
+  { id: "view.fit", label: "Fit to window", context: "editor", defaultKey: "Ctrl+0", remappable: false },
+  { id: "view.actualSize", label: "Actual size (100%)", context: "editor", defaultKey: "Ctrl+1", remappable: false },
+  { id: "view.zoomIn", label: "Zoom in", context: "editor", defaultKey: "Ctrl+=", remappable: false },
+  { id: "view.zoomOut", label: "Zoom out", context: "editor", defaultKey: "Ctrl+-", remappable: false },
 
-  // Drawing mode (ticket 41 decision 4, ticket 53): fixed, in-window keys of the drawing overlay, listed read-only in
-  // Settings. src/drawing/drawingKeys.ts reads the keys; a test keeps it and this table in step.
-  { id: "drawing.arrow", label: "Arrow", context: "drawing", defaultKey: "A", remappable: false },
-  { id: "drawing.rect", label: "Rectangle", context: "drawing", defaultKey: "R", remappable: false },
-  { id: "drawing.pen", label: "Pen", context: "drawing", defaultKey: "P", remappable: false },
-  { id: "drawing.highlight", label: "Highlighter", context: "drawing", defaultKey: "H", remappable: false },
-  { id: "drawing.eraser", label: "Eraser", context: "drawing", defaultKey: "E", remappable: false },
+  // Drawing mode (ticket 41 decision 4, ticket 53): in-window keys of the drawing overlay. Its tool keys follow the
+  // editor's (Microsoft Store ticket 16); the Eraser has its own remappable key; the rest are fixed.
+  // src/drawing/drawingKeys.ts acts on these bindings.
+  { id: "drawing.arrow", label: "Arrow", context: "drawing", defaultKey: "A", remappable: false, follows: "tool.arrow" },
+  { id: "drawing.rect", label: "Rectangle", context: "drawing", defaultKey: "R", remappable: false, follows: "tool.rect" },
+  { id: "drawing.pen", label: "Pen", context: "drawing", defaultKey: "P", remappable: false, follows: "tool.pen" },
+  { id: "drawing.highlight", label: "Highlighter", context: "drawing", defaultKey: "H", remappable: false, follows: "tool.highlight" },
+  { id: "drawing.eraser", label: "Eraser", context: "drawing", defaultKey: "E", remappable: true },
   { id: "drawing.undo", label: "Undo the last drawing", context: "drawing", defaultKey: "Ctrl+Z", remappable: false },
   { id: "drawing.redo", label: "Redo", context: "drawing", defaultKey: "Ctrl+Y", remappable: false },
   { id: "drawing.exit", label: "Leave Drawing mode and clear the drawings", context: "drawing", defaultKey: "Escape", remappable: false },
