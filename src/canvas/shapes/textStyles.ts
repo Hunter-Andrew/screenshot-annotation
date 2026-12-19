@@ -10,6 +10,7 @@ export interface CharStyle {
   fontWeight?: string | number;
   fontStyle?: string;
   underline?: boolean;
+  linethrough?: boolean;
   fill?: string;
 }
 export type FabricStyles = Record<number, Record<number, CharStyle>>;
@@ -21,6 +22,7 @@ export function toCharStyle(font: RunFont): CharStyle {
   if (font.bold !== undefined) style.fontWeight = font.bold ? "bold" : "normal";
   if (font.italic !== undefined) style.fontStyle = font.italic ? "italic" : "normal";
   if (font.underline !== undefined) style.underline = font.underline;
+  if (font.strikethrough !== undefined) style.linethrough = font.strikethrough;
   if (font.color !== undefined) style.fill = font.color;
   return style;
 }
@@ -31,6 +33,7 @@ function fromCharStyle(style: CharStyle): RunFont {
   if (style.fontWeight !== undefined) font.bold = style.fontWeight === "bold" || Number(style.fontWeight) >= 600;
   if (style.fontStyle !== undefined) font.italic = style.fontStyle === "italic" || style.fontStyle === "oblique";
   if (typeof style.underline === "boolean") font.underline = style.underline;
+  if (typeof style.linethrough === "boolean") font.strikethrough = style.linethrough;
   if (typeof style.fill === "string") font.color = style.fill;
   return font;
 }

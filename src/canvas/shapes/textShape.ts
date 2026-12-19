@@ -15,7 +15,7 @@ import { controlsUtils, Textbox } from "fabric";
 import { FONT_FAMILY, fitWidth, type TextAnnotation, type TextFit } from "../../core/annotations/text";
 import { dragTextBox, HANDLES, type HandleName, widthForRatio } from "../../core/annotations/textBox";
 import { changedRunKeys, normalizeRuns, type Run, type RunFont, type RunKey, type SelectionFont, selectionFont, splitChars } from "../../core/annotations/runs";
-import { type Font, isUnderlined, type VerticalAlign, valignOf } from "../../core/propertyGroups";
+import { type Font, isStruckThrough, isUnderlined, type VerticalAlign, valignOf } from "../../core/propertyGroups";
 import { type CharStyle, type FabricStyles, runsToStyles, stylesToRuns, toCharStyle } from "./textStyles";
 
 /** How much of the spare height (the box minus the lines) sits above the text for each vertical alignment. */
@@ -53,7 +53,7 @@ export class TextShape extends Textbox {
   private fit: TextFit | null | undefined = undefined;
   /** True for a Callout: an edit that leaves no words leaves it empty instead of restoring the old words. */
   protected keepsEmptyText = false;
-  /** The box's or a selection's look was changed in this edit by something other than typing (Ctrl+U, B or I, the Style panel). */
+  /** The box's or a selection's look was changed in this edit by something other than typing (Ctrl+U, B, I or Shift+X, the Style panel). */
   private underlineToggled = false;
 
   constructor(annotation: TextAnnotation) {
@@ -109,7 +109,7 @@ export class TextShape extends Textbox {
       this.fitToText();
     });
     this.on("editing:exited", () => {
-      // A change of look alone (Ctrl+U, or the Style panel's Font on a selection) changes no words, so Fabric reports nothing: tell the canvas the Annotation was modified.
+      // A change of look alone (Ctrl+U or Ctrl+Shift+X, or the Style panel's Font on a selection) changes no words, so Fabric reports nothing: tell the canvas the Annotation was modified.
       if (this.underlineToggled) {
         this.underlineToggled = false;
         if (this.canvas && this.text === (this as unknown as { _textBeforeEdit: string })._textBeforeEdit) this.canvas.fire("object:modified", { target: this });
@@ -142,6 +142,7 @@ export class TextShape extends Textbox {
       fill: font.color,
       textAlign: font.align ?? "left",
       underline: isUnderlined(font),
+      linethrough: isStruckThrough(font),
       stroke: outlined ? textOutline.color : null,
       // Doubled: the stroke is centred on the letter edge and the fill covers its inner half.
       strokeWidth: outlined ? textOutline.width * 2 : 0,
@@ -261,13 +262,17 @@ export class TextShape extends Textbox {
   }
 
   /**
-   * Ctrl+U, Ctrl+B and Ctrl+I, like the Style panel's U, B and I: they style the selected characters, or (a caret only)
-   * the whole text. Fabric has no such keys.
+   * Ctrl+U, Ctrl+B, Ctrl+I and Ctrl+Shift+X, like the Style panel's U, B, I and S: they style the selected characters,
+   * or (a caret only) the whole text. Fabric has no such keys.
    */
   override onKeyDown(e: KeyboardEvent): void {
     const key = e.key.toLowerCase();
-    const property = ({ u: "underline", b: "bold", i: "italic" } as const)[key as "u" | "b" | "i"];
-    if (this.isEditing && property && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+    const property = e.shiftKey
+      ? key === "x"
+        ? "strikethrough"
+        : undefined
+      : ({ u: "underline", b: "bold", i: "italic" } as const)[key as "u" | "b" | "i"];
+    if (this.isEditing && property && (e.ctrlKey || e.metaKey) && !e.altKey) {
       e.preventDefault();
       e.stopPropagation();
       const selection = this.textSelection();
@@ -283,11 +288,30 @@ export class TextShape extends Textbox {
     super.onKeyDown(e);
   }
 
-  /** The box's font as it is on screen now: the Annotation's, with the three settings the keyboard can change while typing. */
+  /**
+   * Fabric maps the release of Ctrl+X to a `cut` method it does not have, so the key-up of Ctrl+X (a cut, which the
+   * hidden textarea does itself) and of Ctrl+Shift+X (Strikethrough, handled on key-down) would throw: skip it.
+   */
+  override onKeyUp(e: KeyboardEvent): void {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "x") return;
+    super.onKeyUp(e);
+  }
+
+  /** The box's font as it is on screen now: the Annotation's, with the four settings the keyboard can change while typing. */
   private liveFont(): Font {
     const { font } = this.annotation;
-    const live = { bold: this.fontWeight === "bold", italic: this.fontStyle === "italic", underline: !!this.underline };
-    return live.bold === font.bold && live.italic === font.italic && live.underline === isUnderlined(font) ? font : { ...font, ...live };
+    const live = {
+      bold: this.fontWeight === "bold",
+      italic: this.fontStyle === "italic",
+      underline: !!this.underline,
+      strikethrough: !!this.linethrough,
+    };
+    const same =
+      live.bold === font.bold &&
+      live.italic === font.italic &&
+      live.underline === isUnderlined(font) &&
+      live.strikethrough === isStruckThrough(font);
+    return same ? font : { ...font, ...live };
   }
 
   /** What the Style panel shows for the characters selected while typing; null with a caret only (or when not typing). */
@@ -299,7 +323,7 @@ export class TextShape extends Textbox {
     return { from, to, font: selectionFont(stylesToRuns(this.styles as FabricStyles, this.text, font), font, this.text, from, to) };
   }
 
-  /** Style the selected characters only (Bold, Italic, Underline, Size, Color). False when nothing is selected. */
+  /** Style the selected characters only (Bold, Italic, Underline, Strikethrough, Size, Color). False when nothing is selected. */
   styleSelection(patch: RunFont): boolean {
     const selection = this.textSelection();
     if (!selection) return false;
@@ -312,8 +336,8 @@ export class TextShape extends Textbox {
     return true;
   }
 
-  /** Change the whole box's bold, italic or underline while typing; no character keeps its own value of what changed. */
-  private styleWholeBox(patch: { bold?: boolean; italic?: boolean; underline?: boolean }): void {
+  /** Change the whole box's bold, italic, underline or strikethrough while typing; no character keeps its own value of what changed. */
+  private styleWholeBox(patch: { bold?: boolean; italic?: boolean; underline?: boolean; strikethrough?: boolean }): void {
     const keys: RunKey[] = [];
     if (patch.bold !== undefined) {
       this.set({ fontWeight: patch.bold ? "bold" : "normal" });
@@ -326,6 +350,10 @@ export class TextShape extends Textbox {
     if (patch.underline !== undefined) {
       this.set({ underline: patch.underline });
       keys.push("underline");
+    }
+    if (patch.strikethrough !== undefined) {
+      this.set({ linethrough: patch.strikethrough });
+      keys.push("strikethrough");
     }
     this.styles = withoutKeys(this.styles as FabricStyles, keys) as never;
     this.changedLook();
@@ -354,7 +382,7 @@ export class TextShape extends Textbox {
     // (a saved patch or an undo can then put the box back).
     const keep = minHeight > 0 ? { minHeight } : _previous !== undefined ? { minHeight: 0 } : {};
     const fit = this.fit !== undefined ? { fit: this.fit } : {};
-    // Bold, italic and underline can change on the canvas (Ctrl+B, Ctrl+I, Ctrl+U while typing).
+    // Bold, italic, underline and strikethrough can change on the canvas (Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Shift+X while typing).
     const font = this.liveFont();
     const { runs: _old, ...plain } = rest;
     const runs = stylesToRuns(this.styles as FabricStyles, this.text, font);
@@ -452,6 +480,7 @@ function withoutKeys(styles: FabricStyles | undefined, keys: readonly RunKey[]):
     if (key === "bold") names.add("fontWeight");
     if (key === "italic") names.add("fontStyle");
     if (key === "underline") names.add("underline");
+    if (key === "strikethrough") names.add("linethrough");
     if (key === "color") names.add("fill");
   }
   const out: FabricStyles = {};

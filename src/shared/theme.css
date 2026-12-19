@@ -44,6 +44,8 @@
   --heading-line: #c2aefc;
   --library: #520df2;
   --library-tint: #ece6fe;
+  /* A Library group with no colour of its own: a quiet frame. */
+  --group-plain: #8a92a6;
   /* Pale mint is a quiet selection on white: the fill, a bold label and the icon carry the state; the mint border
      is decoration (below 3:1 on white, by choice). The colour circle's ring has nothing else, so it is a deeper mint. */
   --select-fill: #c4f5e5;
@@ -86,6 +88,7 @@
   --heading-line: #25e8b7;
   --library: #25e8b7;
   --library-tint: #12392f;
+  --group-plain: #8b93a7;
   /* Tool Tint: the same dark purple fill and purple border for every selection. */
   --select-fill: #2d2358;
   --select-tint: #2d2358;

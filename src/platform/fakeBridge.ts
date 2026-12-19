@@ -1,5 +1,5 @@
 import { encodeRgbaPng, readSize } from "../core/png";
-import { changedAtOf } from "../core/annotatedImage";
+import { changedAtOf, groupChunkOf, withGroupChunk } from "../core/annotatedImage";
 import { cleanSavedColors, DEFAULT_SAVED_COLORS } from "../shared/savedColors";
 import { BLANK_HEIGHT, BLANK_WIDTH, CANVAS_MARGIN, CROP_MARGIN, DEFAULT_IMAGE_SETTINGS, type ImageSettings, inRange, isDarkBackground, OUTSIDE_DARKNESS, sanitizeImageSettings, TEXT_MIN_WIDTH, TEXT_MAX_HEIGHT_RATIO } from "../shared/imageSettings";
 import { DEFAULT_TOOL, type DrawingTool } from "../drawing/drawingState";
@@ -46,6 +46,8 @@ export interface FakeBridge extends PlatformBridge {
   readonly savedAs: { suggestedName: string; path: string; bytes: Uint8Array }[];
   /** Library paths moved to the Recycle Bin, in order (they leave `libraryFiles`). */
   readonly discardedPaths: string[];
+  /** Every `setLibraryGroups` call, in order. */
+  readonly groupWrites: { path: string; group: string | null }[][];
   /** Every auto-save `updateLibraryFile` call that succeeded, in order. */
   readonly libraryUpdates: { path: string; bytes: Uint8Array }[];
   /** Library paths moved to the Recycle Bin by a delete from the strip or grid, in order (not Discard). */
@@ -343,6 +345,7 @@ export function createFakeBridge(
   const copiedImages: Uint8Array[] = [];
   const libraryFiles: { path: string; bytes: Uint8Array }[] = [];
   const libraryUpdates: { path: string; bytes: Uint8Array }[] = [];
+  const groupWrites: { path: string; group: string | null }[][] = [];
   // When each Library file was last written (ms since the epoch, strictly increasing so a rewrite
   // always changes it); the thumbnail of a file is made again when this changes.
   const writtenAt = new Map<string, number>();
@@ -430,6 +433,7 @@ export function createFakeBridge(
     discardedPaths,
     historyFiles,
     libraryUpdates,
+    groupWrites,
     failNextLibraryUpdate: (message) => {
       libraryUpdateFailure = message;
     },
@@ -636,6 +640,10 @@ export function createFakeBridge(
       // Like the real Library: replaces an existing file, never creates one.
       const file = libraryFiles.find((f) => f.path === path);
       if (!file) throw new Error("not a file in the Library");
+      // Like the real Library: the group record already in the file is kept (the editor never writes one).
+      // Like `keep_group` in Rust, the bytes are stored as sent when there is no record to keep.
+      const group = groupChunkOf(file.bytes);
+      if (group !== null) png = withGroupChunk(png, group);
       file.bytes = png;
       writtenAt.set(path, nextWriteTime());
       libraryUpdates.push({ path, bytes: png });
@@ -650,11 +658,25 @@ export function createFakeBridge(
           modifiedMs: writtenAt.get(f.path) ?? 0,
           createdMs: null,
           changedMs: changedAtOf(f.bytes),
+          group: groupChunkOf(f.bytes),
           bytes: f.bytes.length,
           width: size.width,
           height: size.height,
         };
       });
+    },
+    setLibraryGroups: async (changes) => {
+      const written: string[] = [];
+      for (const { path, group } of changes) {
+        const file = libraryFiles.find((f) => f.path === path);
+        if (!file) continue;
+        file.bytes = withGroupChunk(file.bytes, group);
+        writtenAt.set(path, nextWriteTime());
+        written.push(path);
+      }
+      groupWrites.push(changes);
+      persistLibrary();
+      return written;
     },
     readLibraryFile: async (path): Promise<LibraryFile> => {
       const file = libraryFiles.find((f) => f.path === path);

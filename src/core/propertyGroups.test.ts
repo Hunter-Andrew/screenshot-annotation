@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { mouseSpeedFactor, MAX_ERASER_SIZE, MIN_ERASER_SIZE, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, fillPaint, isUnderlined, sanitizeStyle, valignOf } from "./propertyGroups";
+import { mouseSpeedFactor, MAX_ERASER_SIZE, MIN_ERASER_SIZE, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, fillPaint, isStruckThrough, isUnderlined, sanitizeStyle, valignOf } from "./propertyGroups";
 
 describe("Stroke thickness limits", () => {
   it("are 1 to 30 and are the exact edges sanitizeStyle accepts", () => {
@@ -78,6 +78,15 @@ describe("sanitizeStyle (what a settings.json from anywhere may hold)", () => {
     expect(valignOf({ ...font, valign: "bottom" })).toBe("bottom");
     expect(isUnderlined(font)).toBe(false);
     expect(isUnderlined({ ...font, underline: true })).toBe(true);
+  });
+
+  it("keeps a strikethrough, leaves a missing one missing (off), and drops a malformed one", () => {
+    const font = { size: 24, bold: false, italic: false, color: "#e02424" };
+    expect(sanitizeStyle({ font: { ...font, strikethrough: true } })).toEqual({ font: { ...font, strikethrough: true } });
+    expect(sanitizeStyle({ font: { ...font, strikethrough: false } })).toEqual({ font: { ...font, strikethrough: false } });
+    expect(sanitizeStyle({ font: { ...font, strikethrough: "yes" } })).toEqual({ font });
+    expect(isStruckThrough(font)).toBe(false);
+    expect(isStruckThrough({ ...font, strikethrough: true })).toBe(true);
   });
 
   it("gives nothing for something that is not an object", () => {

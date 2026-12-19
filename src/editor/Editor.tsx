@@ -27,6 +27,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { kindOf } from "../core/annotations";
 import { DEFAULT_IMAGE_STYLE } from "../core/annotations/image";
 import { checkPastedImage, placeImage } from "../core/pasteImage";
+import { copyAnnotations, type CopiedAnnotations, pasteOffset, planPaste } from "../core/annotationClipboard";
 import { createEditSession, type EditSession } from "../core/editSession";
 import { type HistoryState, withoutSavedColorSteps } from "../core/history";
 import { readSize } from "../core/png";
@@ -35,7 +36,25 @@ import type { PlatformBridge } from "../platform/bridge";
 import { LibraryGrid } from "../library/LibraryGrid";
 import { fileName, type LibraryImage, neighbourAfterRemoval, toLibraryImages } from "../library/libraryModel";
 import { LibraryStrip } from "../library/LibraryStrip";
-import { clickThumbnail, NO_SELECTION, pruneSelection } from "../library/selection";
+import { GroupNotice, GroupSettings, SelectionButtons } from "../library/GroupViews";
+import {
+  arrangeLibrary,
+  type GroupRecord,
+  groupLabel,
+  groupOf,
+  groupsIn,
+  type LibraryGroup,
+  pickItems,
+  planAddTo,
+  planGroup,
+  planRemove,
+  planSettings,
+  planUngroup,
+  selectionSummary,
+  serializeGroup,
+} from "../library/libraryGroups";
+import { clickItem, NO_SELECTION, pruneSelection } from "../library/selection";
+import { useLibraryGroups } from "../library/useLibraryGroups";
 import { createThumbnailLoader } from "../library/thumbnails";
 import { UndoNotice } from "../library/UndoNotice";
 import { useDeleteWithUndo } from "../library/useDeleteWithUndo";
@@ -60,7 +79,7 @@ import { DelayCapture } from "./DelayCapture";
 import { useEasedNumber } from "./useEasedNumber";
 import { useStickyStyles } from "./stickyStyles";
 import { SavedColorsContext, type SavedColorsAccess } from "./style/savedColorsAccess";
-import { createSavedColorsStore, DEFAULT_SAVED_COLORS } from "../shared/savedColors";
+import { createSavedColorsStore, DEFAULT_SAVED_COLORS, useSavedColors } from "../shared/savedColors";
 import { useWellView } from "./useWellView";
 import { visibleCaptureArea } from "./view";
 
@@ -77,6 +96,13 @@ interface Entry {
 /** The status line when a read-only image (saved by a newer version) is opened, and when a paste is refused on it. */
 const READ_ONLY_NOTICE = "Opened read-only: it was saved by a newer version of Sigil";
 const NOTHING_OPEN_NOTICE = "Take or open a capture before pasting an image";
+/**
+ * What Ctrl+C with Annotations selected puts on the system clipboard, so a later Ctrl+V knows the clipboard still
+ * holds them (anything copied since, a picture or other text, wins). The Annotations themselves stay in the editor.
+ */
+const COPIED_ANNOTATIONS_MARKER = "Sigil annotations";
+/** Which image a paste goes into, for the offset of repeated pastes: its Library file, else the open entry. */
+const pasteTargetOf = (entry: Entry) => entry.persister.path ?? `open:${entry.id}`;
 /** --outside in theme.css as "r, g, b": what the cropped-out parts fade into while cropping. */
 const OUTSIDE_RGB = { dark: "7, 9, 13", light: "244, 243, 240" } as const;
 
@@ -100,6 +126,9 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   currentRef.current = current;
   // The Library folder as a live list (the Library Strip and grid), and the thumbnails drawn from it.
   const library = useLibrary(bridge);
+  // Group actions (ADR 0013): their writes, the Library history and the notice. `report` is the status line.
+  const reportRef = useRef<(message: string) => void>(() => {});
+  const groupActions = useLibraryGroups({ bridge, getImages: library.getImages, refresh: library.refresh, report: (m) => reportRef.current(m) });
   const thumbnails = useMemo(() => createThumbnailLoader(bridge), [bridge]);
   const [screen, setScreen] = useState<"editor" | "grid">("editor");
   const screenRef = useRef(screen);
@@ -116,6 +145,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   );
   const nextId = useRef(0);
   const [status, setStatus] = useState<string | null>(null);
+  reportRef.current = setStatus;
   // The real capture hotkey, for the empty-state hint; null until the platform has answered.
   const [hotkey, setHotkey] = useState<string | null>(null);
   // The Settings choices for new images (default background) and for how transparency looks (checkerboard).
@@ -529,7 +559,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     // A tool-only group (the Pen's Mode) is never part of a stroke.
     if (selected && !readOnly && !styledKind.toolGroups?.includes(group)) {
       const patch: Record<string, unknown> = { [group]: value };
-      // A change of the whole box's size, Bold, Italic, Underline or color means all of the text, so no character keeps
+      // A change of the whole box's size, Bold, Italic, Underline, Strikethrough or color means all of the text, so no character keeps
       // its own value of what changed. It is one edit, so one undo step restores both.
       if (group === "font" && (selected.type === "text" || selected.type === "textbox" || selected.type === "callout") && selected.runs?.length) {
         const kept = resetRunKeys(selected.runs, changedRunKeys(selected.font, value as Font));
@@ -618,7 +648,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
    * Show a new image in the editor, made just now and saved to the Library at once as its newest entry: a blank canvas,
    * a Duplicate, or a picture from the clipboard. `note` leads the status line ("Duplicated. Saved to …").
    */
-  const startNewImage = (made: AnnotatedImage, note = "") => {
+  const startNewImage = (made: AnnotatedImage, note = "", afterSaved?: (path: string) => Promise<void>) => {
     const entry = createEntry(made, new Date(), { note });
     openToken.current++; // an open that is still reading loses to the new image
     void currentRef.current?.persister.flush();
@@ -626,7 +656,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     setScreen("editor");
     setSelection(NO_SELECTION);
     setStatus(`${note}Saving…`);
-    entry.persister.start().catch((e) => setStatus(`${note}Could not save to the Library: ${String(e)}`));
+    entry.persister
+      .start()
+      .then(() => (afterSaved && entry.persister.path ? afterSaved(entry.persister.path) : undefined))
+      .catch((e) => setStatus(`${note}Could not save to the Library: ${String(e)}`));
   };
 
   /** The "New Blank Canvas" button and Ctrl+N: an image with no screenshot, of the Settings' size, saved to the Library at once. */
@@ -669,7 +702,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     if (!open) return;
     try {
       const copy = original ? originalOf(open.session.image) : duplicateOf(open.session.image);
-      startNewImage(madeAt(copy, Date.now()), original ? "Duplicated the original image. " : "Duplicated. ");
+      const source = open.persister.path;
+      startNewImage(madeAt(copy, Date.now()), original ? "Duplicated the original image. " : "Duplicated. ", (path) =>
+        source ? joinGroupOf(source, path) : Promise.resolve(),
+      );
     } catch (e) {
       setStatus(`Could not duplicate: ${String(e)}`);
     }
@@ -753,13 +789,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   }, [library.images]);
 
   const onThumbnailClick = (event: React.MouseEvent, image: LibraryImage) => {
-    const result = clickThumbnail(
-      selection,
-      library.images.map((i) => i.path),
-      image.path,
-      { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey },
-      current?.persister.path ?? null,
-    );
+    const result = clickItem(selection, items, image.path, { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey }, current?.persister.path ?? null);
     if (result.kind === "select") {
       setSelection(result.selection);
     } else {
@@ -767,6 +797,93 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       void openImage(image.path);
     }
   };
+
+  // --- Library groups (ADR 0013) -----------------------------------------------------------------------
+
+  /** What the Strip and grid show: the listing with group writes still under way, arranged with groups kept together. */
+  const shownImages = useMemo(() => groupActions.show(library.images), [groupActions, library.images]);
+  const blocks = useMemo(() => arrangeLibrary(shownImages), [shownImages]);
+  const groups = useMemo(() => groupsIn(shownImages), [shownImages]);
+  const items = useMemo(() => pickItems(blocks), [blocks]);
+  const imageAt = (path: string) => shownImages.find((i) => i.path === path);
+  const selectedPaths = [...selection.selected];
+  /** A right-click acts on the whole selection when it is on a selected image, else on that image alone. */
+  const actedOn = (paths: readonly string[]) => (paths.every((p) => selection.selected.has(p)) ? selectedPaths : [...paths]);
+  const runGroup = (plan: ReturnType<typeof planGroup>) => void groupActions.run(plan);
+  const groupPaths = (paths: readonly string[]) => runGroup(planGroup(shownImages, paths, Date.now()));
+  const removeFromGroup = (paths: readonly string[]) => runGroup(planRemove(shownImages, paths, Date.now()));
+  const ungroup = (paths: readonly string[]) => runGroup(planUngroup(shownImages, paths));
+  const addToGroup = (paths: readonly string[], id: string) => runGroup(planAddTo(shownImages, paths, id, Date.now()));
+  const renameGroup = (group: LibraryGroup, name: string) => runGroup(planSettings(shownImages, group.record.id, { name }, Date.now()));
+  const recolorGroup = (group: LibraryGroup, color: string | null) => runGroup(planSettings(shownImages, group.record.id, { color }, Date.now()));
+  /** Collapse or expand: a view change, kept in the files but never in the Library history. */
+  const setCollapsed = (group: LibraryGroup, collapsed: boolean) =>
+    void groupActions.run(planSettings(shownImages, group.record.id, { collapsed }, Date.now()), { history: false });
+  const offers = (paths: readonly string[]) => ({
+    group: planGroup(shownImages, paths, 0, () => "") !== null,
+    remove: paths.some((p) => groupOf(groups, imageAt(p))),
+    ungroup: paths.some((p) => groupOf(groups, imageAt(p))),
+  });
+  /** The group of the image open in the editor, which "Add to …" offers. */
+  const openGroup = groupOf(groups, current?.persister.path ? imageAt(current.persister.path) : undefined);
+
+  /** A Duplicate joins its source's group (made right after it was saved). */
+  const joinGroupOf = async (source: string, copy: string) => {
+    const group = groupOf(groupsIn(groupActions.show(library.getImages())), library.getImages().find((i) => i.path === source));
+    if (!group) return;
+    const record: GroupRecord = { ...group.record, savedAt: Date.now() };
+    await bridge.setLibraryGroups([{ path: copy, group: serializeGroup(record) }]).catch(() => []);
+    await library.refresh();
+  };
+
+  const onStackClick = (event: React.MouseEvent, group: LibraryGroup) => {
+    const ctrl = event.ctrlKey || event.metaKey;
+    if (!ctrl && !event.shiftKey) return setCollapsed(group, false);
+    const result = clickItem(selection, items, `group:${group.record.id}`, { ctrl, shift: event.shiftKey }, current?.persister.path ?? null);
+    if (result.kind === "select") setSelection(result.selection);
+  };
+
+  const [groupSettings, setGroupSettings] = useState<{ x: number; y: number; id: string } | null>(null);
+  const settingsGroup = groupSettings ? groups.get(groupSettings.id) : undefined;
+  const savedColorList = useSavedColors(savedColors).map((c) => c.color);
+
+  const [groupMenu, setGroupMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  const closeGroupMenu = useCallback(() => setGroupMenu(null), []);
+  const groupMenuItems = (group: LibraryGroup) => {
+    const paths = actedOn(group.members.map((m) => m.path));
+    return [
+      { label: "Group settings…", onPick: () => setGroupSettings({ x: groupMenu!.x, y: groupMenu!.y, id: group.record.id }) },
+      { label: group.record.collapsed ? "Expand" : "Collapse", onPick: () => setCollapsed(group, !group.record.collapsed) },
+      ...(paths.length > group.members.length ? [{ label: `Group (${paths.length})`, disabled: !offers(paths).group, onPick: () => groupPaths(paths) }] : []),
+      { label: "Ungroup", onPick: () => ungroup(group.members.map((m) => m.path)) },
+      { label: `Delete (${paths.length})`, divided: true, onPick: () => void del.deletePaths(paths) },
+    ];
+  };
+  const openGroupMenu = (event: React.MouseEvent, group: LibraryGroup) => setGroupMenu({ x: event.clientX, y: event.clientY, id: group.record.id });
+
+  const blockHandlers = {
+    onClick: onThumbnailClick,
+    onCopy: (i: LibraryImage) => void copyLibraryImage(i),
+    onDelete: (i: LibraryImage) => void del.deletePaths([i.path]),
+    onMenu: (event: React.MouseEvent, image: LibraryImage) => openLibraryMenu(event, image),
+    onStackClick,
+    onGroupMenu: openGroupMenu,
+    onToggleGroupCollapsed: (group: LibraryGroup) => setCollapsed(group, !group.record.collapsed),
+    onRename: renameGroup,
+  };
+  const selectionBar =
+    selection.selected.size > 0 ? (
+      <SelectionButtons
+        summary={selectionSummary(selection.selected, shownImages)}
+        deleteLabel={selection.selected.size > 1 ? `Delete ${selection.selected.size}` : "Delete"}
+        offers={offers(selectedPaths)}
+        onGroup={() => groupPaths(selectedPaths)}
+        onRemove={() => removeFromGroup(selectedPaths)}
+        onUngroup={() => ungroup(selectedPaths)}
+        onDelete={() => deleteSelection()}
+        onClear={() => clearSelection()}
+      />
+    ) : null;
 
   /** Hover Copy: the file's finished picture as a plain Export (never the editable data, ADR 0004). */
   const copyLibraryImage = async (image: LibraryImage) => {
@@ -810,6 +927,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       const made = new Date();
       const copy = madeAt(original ? originalOf(source) : duplicateOf(source), made.getTime());
       const saved = await bridge.saveToLibrary(await encodeLibraryPng(copy, renderForExport), made);
+      await joinGroupOf(path, saved);
       await library.refresh();
       setStatus(`${original ? "Duplicated the original image" : "Duplicated"}. Saved to ${saved}`);
     } catch (e) {
@@ -827,16 +945,29 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     );
   };
   const libraryMenuItems = (path: string, blank: boolean | null) => {
-    // On one image of a multi-selection only Delete applies, to all of them (Andrew, Nov 2026).
+    // On one image of a multi-selection only the group actions and Delete apply, to all of them (Andrew, Nov 2026).
     const many = selection.selected.size > 1 && selection.selected.has(path);
     const image = library.images.find((i) => i.path === path);
+    const paths = actedOn([path]);
+    const can = offers(paths);
+    const count = paths.length > 1 ? ` (${paths.length})` : "";
+    const own = groupOf(groups, imageAt(path));
+    const addTo = openGroup && paths.some((p) => groupOf(groups, imageAt(p)) !== openGroup) ? openGroup : null;
+    // Only what applies: a single image in no group gets none of these unless the open image is in a group.
+    const groupItems = [
+      ...(can.group ? [{ label: `Group${count}`, onPick: () => groupPaths(paths) }] : []),
+      ...(addTo ? [{ label: `Add to “${groupLabel(addTo.record)}”${count}`, onPick: () => addToGroup(paths, addTo.record.id) }] : []),
+      ...(can.remove ? [{ label: `Remove from group${count}`, onPick: () => removeFromGroup(paths) }] : []),
+      ...(own ? [{ label: "Group settings…", onPick: () => setGroupSettings({ x: libraryMenu!.x, y: libraryMenu!.y, id: own.record.id }) }] : []),
+    ].map((item, i) => (i === 0 ? { ...item, divided: true } : item));
     return [
       { label: "Open", disabled: many, onPick: () => (setSelection(NO_SELECTION), void openImage(path)) },
       { label: "Copy", disabled: many || !image, onPick: () => image && void copyLibraryImage(image) },
       { label: "Copy Original Image", disabled: many || blank !== false, onPick: () => void copyLibraryOriginal(path) },
       { label: "Duplicate", disabled: many, onPick: () => void duplicateLibraryImage(path, false) },
       { label: "Duplicate Original Image", disabled: many || blank !== false, onPick: () => void duplicateLibraryImage(path, true) },
-      { label: "Delete", divided: true, onPick: () => (many ? deleteSelection() : void del.deletePaths([path])) },
+      ...groupItems,
+      { label: many ? `Delete${count}` : "Delete", divided: true, onPick: () => (many ? deleteSelection() : void del.deletePaths([path])) },
     ];
   };
 
@@ -871,31 +1002,84 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       setStatus("The clipboard picture could not be read as an image");
     }
   };
-  /** The right-click menu's "Paste": what Ctrl+V does with a picture on the clipboard, read on request. */
+
+  // --- copy and paste of Annotations: Ctrl+C with Annotations selected, Ctrl+V in this image or another ----------
+
+  /** The Annotations last copied, and how many times they were pasted into each image (each paste lands further off). */
+  const copiedRef = useRef<{ copied: CopiedAnnotations; pastes: Map<string, number> } | null>(null);
+  const copySelectedAnnotations = () => {
+    const entry = currentRef.current;
+    if (!entry) return;
+    const copied = copyAnnotations(entry.session.image, selectedIds, pasteTargetOf(entry));
+    if (!copied) return;
+    copiedRef.current = { copied, pastes: new Map() };
+    // The system clipboard now holds "these Annotations" rather than whatever was there (a picture would win a paste).
+    void navigator.clipboard?.writeText(COPIED_ANNOTATIONS_MARKER).catch(() => {});
+    const count = copied.annotations.length;
+    setStatus(`Copied ${count} Annotation${count === 1 ? "" : "s"}`);
+  };
+  /** Paste the copied Annotations into the open image: moved copies, on top and selected, as one Undo step. */
+  const pasteAnnotations = () => {
+    const clip = copiedRef.current;
+    const entry = currentRef.current;
+    if (!clip) return;
+    if (!entry) return setStatus(NOTHING_OPEN_NOTICE);
+    if (entry.readOnly) return setStatus(READ_ONLY_NOTICE);
+    const target = pasteTargetOf(entry);
+    const n = clip.pastes.get(target) ?? 0;
+    const plan = planPaste(clip.copied, entry.session.image, pasteOffset(clip.copied, target, n), newAnnotationId);
+    if (!plan.ok) return setStatus(plan.message);
+    clip.pastes.set(target, n + 1);
+    for (const [imageId, bytes] of Object.entries(plan.images)) entry.session.registerImage(imageId, bytes);
+    limitNotice.current = null;
+    entry.session.apply(plan.edit);
+    // Selected, and a drawing tool that was active goes back to Select, as for a pasted picture.
+    setMode(returnToSelect);
+    setSelectedIds(plan.ids);
+  };
+  /** Whether a paste of `text` (the clipboard's text; null when it could not be read) means the copied Annotations. */
+  const meansCopiedAnnotations = (text: string | null) =>
+    copiedRef.current !== null && (text === null || text === "" || text === COPIED_ANNOTATIONS_MARKER);
+
+  /** The right-click menu's "Paste": what Ctrl+V does with the clipboard, read on request. */
   const pasteFromClipboard = async () => {
     if (!currentRef.current) return setStatus(NOTHING_OPEN_NOTICE);
     if (currentRef.current.readOnly) return setStatus(READ_ONLY_NOTICE);
+    let file: Blob | null = null;
+    let readable = true;
     try {
-      const file = await readClipboardImage();
-      if (file) await pasteImage(file);
-      else setStatus("The clipboard has no picture to paste");
+      file = await readClipboardImage();
     } catch {
-      setStatus("Could not read the clipboard: use Ctrl+V instead");
+      readable = false;
     }
+    if (file) return pasteImage(file);
+    if (copiedRef.current) {
+      const text = await (navigator.clipboard?.readText?.() ?? Promise.resolve(null)).catch(() => null);
+      if (meansCopiedAnnotations(text)) return pasteAnnotations();
+    }
+    setStatus(readable ? "The clipboard has no picture to paste" : "Could not read the clipboard: use Ctrl+V instead");
   };
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
-  const pasteRef = useRef(pasteImage);
-  pasteRef.current = pasteImage;
+  const pasteRef = useRef({ pasteImage, pasteAnnotations, meansCopiedAnnotations });
+  pasteRef.current = { pasteImage, pasteAnnotations, meansCopiedAnnotations };
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
       // The full-window grid is not an editor; typing in a field or in a text box is a text paste.
       if (screenRef.current === "grid") return;
       if (isTypingTarget(event.target as HTMLElement | null) || isTypingTarget(document.activeElement as HTMLElement | null)) return;
       const file = imageOnClipboard(event.clipboardData);
-      if (!file) return; // text (or nothing): not ours; the image wins only when there is one
+      if (file) {
+        // A picture on the clipboard was copied after the Annotations (copying them replaces it): the picture wins.
+        event.preventDefault();
+        void pasteRef.current.pasteImage(file);
+        return;
+      }
+      // The Annotations copied here, when the clipboard still holds them; other text is not ours.
+      const text = event.clipboardData ? event.clipboardData.getData("text/plain") : null;
+      if (!pasteRef.current.meansCopiedAnnotations(text)) return;
       event.preventDefault();
-      void pasteRef.current(file);
+      pasteRef.current.pasteAnnotations();
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
@@ -904,7 +1088,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   // --- keyboard: every key goes through the one shortcut table ------------------------------------
 
   const selectionSize = selection.selected.size;
-  const keys = { laserPointerOn: mode.laserPointerOn, chooseTool, copy, newBlank, cancelTyping: (from: EventTarget | null) => canvas?.cancelTyping(from) ?? false, discard, view, selectedId, hasImage: image !== null, selectedCount: selectedIds.length, undo, redo, deleteSelected, moveSelected, selectionSize, deleteSelection, clearSelection };
+  const keys = { laserPointerOn: mode.laserPointerOn, chooseTool, copy, copySelectedAnnotations, newBlank, cancelTyping: (from: EventTarget | null) => canvas?.cancelTyping(from) ?? false, discard, view, selectedId, hasImage: image !== null, selectedCount: selectedIds.length, undo, redo, deleteSelected, moveSelected, selectionSize, deleteSelection, clearSelection, libraryUndo: groupActions.undo, libraryRedo: groupActions.redo };
   const latest = useRef(keys);
   latest.current = keys;
   useEffect(() => {
@@ -922,6 +1106,9 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
         // The grid replaces the whole window: only leaving it and deleting what is selected apply there.
         if (action === "editor.deselect") setScreen("editor");
         else if ((action === "editor.delete" || action === "editor.deleteBackspace") && now.selectionSize > 0) now.deleteSelection();
+        // The grid's Ctrl+Z / Ctrl+Y are the Library history's (group actions); the editor's stay the open image's.
+        else if (action === "editor.undo") void now.libraryUndo();
+        else if (action === "editor.redo" || action === "editor.redoAlt") void now.libraryRedo();
         else return;
         event.preventDefault();
         return;
@@ -939,9 +1126,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           now.chooseTool(SELECT_TOOL.id);
           break;
         case "editor.copy":
-          // Ctrl+C copies the image only when nothing is selected (there is nothing else to copy yet).
-          if (now.selectedCount > 0 || !now.hasImage) return;
-          void now.copy();
+          // Ctrl+C copies the selected Annotations (for Ctrl+V); with nothing selected, the image.
+          if (now.selectedCount > 0) now.copySelectedAnnotations();
+          else if (now.hasImage) void now.copy();
+          else return;
           break;
         case "editor.newBlank":
           void now.newBlank();
@@ -1128,15 +1316,14 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
         />
         </SavedColorsContext.Provider>
         <LibraryStrip
+          {...blockHandlers}
           images={library.images}
+          blocks={blocks}
+          selectionBar={screen === "editor" ? selectionBar : null}
           loaded={library.loaded}
           loader={thumbnails}
           currentPath={current?.persister.path ?? null}
           selected={selection.selected}
-          onClick={onThumbnailClick}
-          onCopy={(i) => void copyLibraryImage(i)}
-          onDelete={(i) => void del.deletePaths([i.path])}
-          onMenu={openLibraryMenu}
           onShowAll={() => setScreen("grid")}
           collapsed={imageSettings.libraryStripCollapsed}
           onToggleCollapsed={() => {
@@ -1166,6 +1353,9 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       </div>
       {screen === "grid" && (
         <LibraryGrid
+          {...blockHandlers}
+          blocks={blocks}
+          selectionBar={selectionBar}
           images={library.images}
           loaded={library.loaded}
           loader={thumbnails}
@@ -1174,12 +1364,6 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           hotkey={hotkey}
           now={new Date()}
           status={status}
-          onClick={onThumbnailClick}
-          onCopy={(i) => void copyLibraryImage(i)}
-          onDelete={(i) => void del.deletePaths([i.path])}
-          onMenu={openLibraryMenu}
-          onDeleteSelected={deleteSelection}
-          onClearSelection={clearSelection}
           onBack={() => setScreen("editor")}
         />
       )}
@@ -1189,7 +1373,10 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           onClose={closeMenu}
           items={[
             { label: "Paste", hint: "Ctrl+V", disabled: readOnly, onPick: () => void pasteFromClipboard() },
-            { label: "Copy", hint: keyLabel("editor.copy", bindings), onPick: () => void copy() },
+            ...(selectedIds.length > 0
+              ? [{ label: selectedIds.length === 1 ? "Copy Annotation" : "Copy Annotations", hint: keyLabel("editor.copy", bindings), onPick: copySelectedAnnotations }]
+              : []),
+            { label: "Copy", hint: selectedIds.length > 0 ? undefined : keyLabel("editor.copy", bindings), onPick: () => void copy() },
             { label: "Copy Original Image", disabled: image.model.blank === true, onPick: () => void copyOriginal() },
             { label: "Duplicate", divided: true, disabled: readOnly, onPick: () => duplicateOpen(false) },
             { label: "Duplicate Original Image", disabled: image.model.blank === true, onPick: () => duplicateOpen(true) },
@@ -1199,7 +1386,27 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
       {libraryMenu && (
         <CanvasContextMenu name="Library image" at={libraryMenu} onClose={closeLibraryMenu} items={libraryMenuItems(libraryMenu.path, libraryMenu.blank)} />
       )}
+      {groupMenu && groups.get(groupMenu.id) && (
+        <CanvasContextMenu name="Library group" at={groupMenu} onClose={closeGroupMenu} items={groupMenuItems(groups.get(groupMenu.id)!)} />
+      )}
+      {groupSettings && settingsGroup && (
+        <GroupSettings
+          at={groupSettings}
+          group={settingsGroup}
+          colors={savedColorList}
+          onRename={(name) => renameGroup(settingsGroup, name)}
+          onColor={(color) => recolorGroup(settingsGroup, color)}
+          onToggleCollapsed={() => setCollapsed(settingsGroup, !settingsGroup.record.collapsed)}
+          onUngroup={() => ungroup(settingsGroup.members.map((m) => m.path))}
+          onClose={() => setGroupSettings(null)}
+        />
+      )}
       {del.notice && <UndoNotice count={del.notice.count} onUndo={() => void del.undo()} />}
+      {groupActions.notice && (
+        <div className={del.notice ? "group-notice-slot stacked" : "group-notice-slot"}>
+          <GroupNotice text={groupActions.notice.text} onUndo={groupActions.noticeUndo} />
+        </div>
+      )}
     </div>
   );
 }

@@ -18,7 +18,7 @@ interface SavedBox {
   x: number;
   y: number;
   runs?: Run[];
-  font: { size: number; bold: boolean; italic: boolean; underline?: boolean; color: string };
+  font: { size: number; bold: boolean; italic: boolean; underline?: boolean; strikethrough?: boolean; color: string };
 }
 type InPage = {
   __fakeBridge: {
@@ -150,6 +150,31 @@ test("Ctrl+B, Ctrl+I and Ctrl+U style the selection, and pressing Ctrl+B again t
   await page.keyboard.press("Control+u");
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await saved(page))[0]?.runs).toBeUndefined();
+  expect((await saved(page))[0]!.text).toBe("Hello world");
+});
+
+test("Ctrl+Shift+X and the Strikethrough button strike through the selection, and with a caret only the whole box", async ({ page }) => {
+  const view = await openCapture(page);
+  await typeText(page, view, "Hello world");
+  const strike = page.getByRole("button", { name: "Strikethrough" });
+  await select(page, 6, 11);
+  await page.keyboard.press("Control+Shift+x");
+  await expect(strike).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await savedRuns(page))?.length).toBe(1);
+  expect(await savedRuns(page)).toEqual([{ from: 6, to: 11, font: { strikethrough: true } }]);
+
+  // Again, with a caret only: the button strikes through the whole box and the characters' own value goes.
+  const [box] = await saved(page);
+  const at = view.at(box!.x + 12, box!.y + 12);
+  await page.mouse.dblclick(at.x, at.y);
+  await expect(page.locator("textarea")).toBeFocused();
+  await page.keyboard.press("End");
+  await strike.click();
+  await expect(page.locator("textarea")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await saved(page))[0]?.font.strikethrough).toBe(true);
+  expect((await saved(page))[0]!.runs).toBeUndefined();
   expect((await saved(page))[0]!.text).toBe("Hello world");
 });
 

@@ -2,6 +2,7 @@
 // grouped under date headings. Pure functions (no DOM, no bridge) so the rules are unit tested.
 import type { LibraryItem } from "../platform/bridge";
 import { capturedAtFromPath } from "../shared/stamp";
+import { blockTime, type GroupRecord, type LibraryBlock, parseGroup } from "./libraryGroups";
 
 /** One Annotated Image in the Library list. */
 export interface LibraryImage {
@@ -19,6 +20,8 @@ export interface LibraryImage {
   /** With `bytes`, changes whenever the file does: a thumbnail made for another value is stale. */
   modifiedMs: number;
   bytes: number;
+  /** The group record in its file (ADR 0013), or null. Whether it is shown in a group is `groupsIn`'s call. */
+  group: GroupRecord | null;
 }
 
 /** The name of the file without its folder (the `/` or `\` it was written with does not matter). */
@@ -46,6 +49,7 @@ export function toLibraryImages(items: readonly LibraryItem[]): LibraryImage[] {
       height: item.height,
       modifiedMs: item.modifiedMs,
       bytes: item.bytes,
+      group: parseGroup(item.group),
     }))
     .sort(
       (a, b) =>
@@ -65,7 +69,8 @@ export function sameLibrary(a: readonly LibraryImage[], b: readonly LibraryImage
         x.path === b[i]!.path &&
         x.modifiedMs === b[i]!.modifiedMs &&
         x.bytes === b[i]!.bytes &&
-        x.changedAt.getTime() === b[i]!.changedAt.getTime(),
+        x.changedAt.getTime() === b[i]!.changedAt.getTime() &&
+        JSON.stringify(x.group) === JSON.stringify(b[i]!.group),
     )
   );
 }
@@ -98,9 +103,25 @@ const pad = (n: number) => String(n).padStart(2, "0");
  * moved) counts as Today.
  */
 export function groupByDate(images: readonly LibraryImage[], now: Date): DateGroup[] {
-  const groups: DateGroup[] = [];
-  for (const image of images) {
-    const at = image.changedAt;
+  return underHeadings(images, (image) => image.changedAt, now).map(({ key, heading, items }) => ({ key, heading, images: items }));
+}
+
+/** A day's or month's heading in the grid and the blocks (images and groups) under it. */
+export interface DateSection {
+  key: string;
+  heading: string;
+  blocks: LibraryBlock[];
+}
+
+/** Like `groupByDate`, for the arranged Library: a group goes under the heading of when it sorts, never split. */
+export function blocksByDate(blocks: readonly LibraryBlock[], now: Date): DateSection[] {
+  return underHeadings(blocks, blockTime, now).map(({ key, heading, items }) => ({ key, heading, blocks: items }));
+}
+
+function underHeadings<T>(list: readonly T[], timeOf: (item: T) => Date, now: Date): { key: string; heading: string; items: T[] }[] {
+  const groups: { key: string; heading: string; items: T[] }[] = [];
+  for (const item of list) {
+    const at = timeOf(item);
     const age = calendarDaysBetween(at, now);
     let key: string;
     let heading: string;
@@ -118,8 +139,8 @@ export function groupByDate(images: readonly LibraryImage[], now: Date): DateGro
       heading = `${MONTHS[at.getMonth()]} ${at.getFullYear()}`;
     }
     const last = groups.at(-1);
-    if (last && last.key === key) last.images.push(image);
-    else groups.push({ key, heading, images: [image] });
+    if (last && last.key === key) last.items.push(item);
+    else groups.push({ key, heading, items: [item] });
   }
   return groups;
 }

@@ -24,6 +24,11 @@ export const IMAGE_CHUNK = "snIM";
  * from the file's first bytes without parsing `snAP`. A copy for ordering only: the model stays the source of truth.
  */
 export const CHANGED_CHUNK = "snCT";
+/**
+ * The image's Library group record (ADR 0013), JSON, near the start of the file. The Library's, not the image's: never
+ * in the model, never written by `encodeLibraryPng` (the platform keeps the one in the file on an auto-save).
+ */
+export const GROUP_CHUNK = "snGR";
 
 export interface AnnotatedImage {
   /** The original Capture as a PNG, never altered. */
@@ -63,7 +68,7 @@ export function formatVersionFor(model: AnnotationModel): number {
 
 /** `png` as a plain PNG: neither the editable data (`snAP`) nor any pasted image (`snIM`) is left in it. */
 export function stripEmbedded(png: Uint8Array): Uint8Array {
-  return removeChunks(removeChunks(removeChunks(png, EMBED_CHUNK), IMAGE_CHUNK), CHANGED_CHUNK);
+  return removeChunks(removeChunks(removeChunks(removeChunks(png, EMBED_CHUNK), IMAGE_CHUNK), CHANGED_CHUNK), GROUP_CHUNK);
 }
 
 export function createFromCapture(capturePng: Uint8Array): AnnotatedImage {
@@ -172,6 +177,20 @@ export function changedAtOf(png: Uint8Array): number | null {
   const data = isPng(png) ? findChunk(png, CHANGED_CHUNK) : undefined;
   if (!data || data.length !== 8) return null;
   return Number(new DataView(data.buffer, data.byteOffset, 8).getBigUint64(0));
+}
+
+/** A Library PNG's group record (its `snGR` chunk's JSON), or null. */
+export function groupChunkOf(png: Uint8Array): string | null {
+  const data = isPng(png) ? findChunk(png, GROUP_CHUNK) : undefined;
+  return data ? new TextDecoder().decode(data) : null;
+}
+
+/** `png` with its group record set to `json` (null removes it); everything else kept. */
+export function withGroupChunk(png: Uint8Array, json: string | null): Uint8Array {
+  // Nothing to take out: the bytes as they are (rebuilding the chunks would recompute every CRC).
+  if (json === null && groupChunkOf(png) === null) return png;
+  const plain = removeChunks(png, GROUP_CHUNK);
+  return json === null ? plain : insertChunkAfterHeader(plain, GROUP_CHUNK, new TextEncoder().encode(json));
 }
 
 /** Read a Library PNG, or any plain PNG (which becomes an Annotated Image with no Annotations). */

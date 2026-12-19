@@ -1,7 +1,7 @@
 // Styled text (a "run"): per-selection font styling inside a Text or Callout box (M4, ADR 0005 update).
 //
 // The box's `text` stays plain. `runs` is an optional list of styled ranges over its characters; each range
-// overrides some of the box's own Font values (size, bold, italic, underline, color) for those characters only.
+// overrides some of the box's own Font values (size, bold, italic, underline, strikethrough, color) for those characters only.
 // Alignment (horizontal and vertical) and the Text outline stay whole-box and are never in a run.
 //
 // A "character" is a grapheme (what a user sees as one letter; an emoji with a modifier is one), counted over the
@@ -19,6 +19,7 @@ export interface RunFont {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  strikethrough?: boolean;
   /** CSS hex, lower case. */
   color?: string;
 }
@@ -30,7 +31,7 @@ export interface Run {
 }
 
 /** The properties a run can override: the Font's per-selection ones. */
-export const RUN_KEYS = ["size", "bold", "italic", "underline", "color"] as const;
+export const RUN_KEYS = ["size", "bold", "italic", "underline", "strikethrough", "color"] as const;
 export type RunKey = (typeof RUN_KEYS)[number];
 
 /** A property's value over a selection: the one value they all share, or "mixed". */
@@ -40,6 +41,7 @@ export interface SelectionFont {
   bold: Mixed<boolean>;
   italic: Mixed<boolean>;
   underline: Mixed<boolean>;
+  strikethrough: Mixed<boolean>;
   color: Mixed<string>;
 }
 
@@ -54,7 +56,9 @@ export const charCount = (text: string): number => splitChars(text).length;
 
 /** The box's own value of a run property. */
 export function baseValue(base: Font, key: RunKey): RunFont[RunKey] {
-  return key === "underline" ? base.underline === true : base[key];
+  if (key === "underline") return base.underline === true;
+  if (key === "strikethrough") return base.strikethrough === true;
+  return base[key];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -67,6 +71,7 @@ function readFont(raw: unknown): RunFont {
   if (typeof raw.bold === "boolean") font.bold = raw.bold;
   if (typeof raw.italic === "boolean") font.italic = raw.italic;
   if (typeof raw.underline === "boolean") font.underline = raw.underline;
+  if (typeof raw.strikethrough === "boolean") font.strikethrough = raw.strikethrough;
   if (typeof raw.color === "string" && HEX.test(raw.color)) font.color = raw.color.toLowerCase();
   return font;
 }
@@ -133,7 +138,7 @@ export function changedRunKeys(before: Font, after: Font): RunKey[] {
  */
 export function selectionFont(runs: readonly Run[], base: Font, text: string, from: number, to: number): SelectionFont {
   const chars = splitChars(text);
-  const found: Record<RunKey, Set<unknown>> = { size: new Set(), bold: new Set(), italic: new Set(), underline: new Set(), color: new Set() };
+  const found: Record<RunKey, Set<unknown>> = { size: new Set(), bold: new Set(), italic: new Set(), underline: new Set(), strikethrough: new Set(), color: new Set() };
   for (let i = Math.max(0, from); i < Math.min(chars.length, to); i++) {
     if (chars[i] === "\n") continue;
     const run = runs.find((r) => r.from <= i && i < r.to);
@@ -143,7 +148,7 @@ export function selectionFont(runs: readonly Run[], base: Font, text: string, fr
     const set = found[key] as Set<NonNullable<RunFont[K]>>;
     return set.size === 1 ? [...set][0]! : set.size === 0 ? (baseValue(base, key) as NonNullable<RunFont[K]>) : "mixed";
   };
-  return { size: value("size"), bold: value("bold"), italic: value("italic"), underline: value("underline"), color: value("color") };
+  return { size: value("size"), bold: value("bold"), italic: value("italic"), underline: value("underline"), strikethrough: value("strikethrough"), color: value("color") };
 }
 
 /**

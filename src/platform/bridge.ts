@@ -43,6 +43,8 @@ export interface LibraryItem {
   createdMs: number | null;
   /** When its Annotations, Crop or Background last changed (the `snCT` chunk), ms since the epoch; null when the file does not say. */
   changedMs: number | null;
+  /** Its group record (the `snGR` chunk's JSON, ADR 0013); null or absent when it is in no group. */
+  group?: string | null;
   bytes: number;
   width: number;
   height: number;
@@ -206,6 +208,12 @@ export interface PlatformBridge {
    * 0004: files added or deleted in Explorer show up here). Files that are not PNGs are left out.
    */
   listLibrary(): Promise<LibraryItem[]>;
+  /**
+   * A group action: set each file's group record (the `snGR` chunk's JSON, ADR 0013; null takes it out of its group),
+   * rewriting it in place with everything else kept byte for byte. Resolves to the paths written; a file that is gone
+   * is skipped. An auto-save (`updateLibraryFile`) keeps the record already in the file.
+   */
+  setLibraryGroups(changes: { path: string; group: string | null }[]): Promise<string[]>;
   /** Read one Library PNG to open it. Rejects if it is gone or is not a PNG in the Library. */
   readLibraryFile(path: string): Promise<LibraryFile>;
   /**

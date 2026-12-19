@@ -56,7 +56,7 @@ A Text whose box fits its words: as wide as its longest line, growing to the rig
 _Avoid_: Auto width, minimum width (it is no longer the least width of the box)
 
 **Styled text** (run):
-Part of the text of a Text or Callout that has its own size, Bold, Italic, Underline or color, chosen while editing the box with the characters selected. Each such range of characters is a run (stored in the Annotation's `runs`, the text itself stays plain) and overrides only the properties it names; the rest follows the box's Font. Characters are selected with the keyboard or the mouse (a drag, a double-click on a word) and the Font controls then change only them; with a caret only they change the whole box. Alignment and the Text outline always belong to the whole box. A change of the whole box's size, Bold, Italic, Underline or color clears that property on every run, so "make everything 24 px" does what it says. A bigger run makes its line taller.
+Part of the text of a Text or Callout that has its own size, Bold, Italic, Underline, Strikethrough or color, chosen while editing the box with the characters selected. Each such range of characters is a run (stored in the Annotation's `runs`, the text itself stays plain) and overrides only the properties it names; the rest follows the box's Font. Characters are selected with the keyboard or the mouse (a drag, a double-click on a word) and the Font controls then change only them; with a caret only they change the whole box. Alignment and the Text outline always belong to the whole box. A change of the whole box's size, Bold, Italic, Underline, Strikethrough or color clears that property on every run, so "make everything 24 px" does what it says. A bigger run makes its line taller.
 _Avoid_: Rich text (in code and docs), span, formatting, mixed font
 
 **Saved colors**:
@@ -71,6 +71,10 @@ _Avoid_: Current color, active color, custom color
 A picture pasted from the clipboard into an Annotated Image as an Annotation of its own, which can be moved, resized, given a border and made translucent. It is not part of the Capture.
 _Avoid_: Sticker, overlay image
 
+**Copy and paste of Annotations**:
+Ctrl+C with Annotations selected (or the right-click menu's "Copy Annotation") copies them inside the editor; Ctrl+V pastes them into the open Annotated Image as new Annotations, on top and selected, as one Undo step. In the image they came from each paste lands 20 px further down and right; in another image the first paste lands where they were. The system clipboard then holds only a marker, so a picture or text copied afterwards wins the next paste. With nothing selected Ctrl+C still copies the image as an Export.
+_Avoid_: Duplicate (makes a new Annotated Image), clone
+
 **Library**:
 The collection of every Annotated Image the user has made.
 _Avoid_: History, gallery
@@ -80,12 +84,16 @@ A new Annotated Image copied from another, made from the canvas's or a Library t
 _Avoid_: Clone, copy (Copy puts a picture on the clipboard)
 
 **Last changed**:
-When an Annotated Image's Annotations, Crop or Background last changed: adding, editing, moving, reordering or deleting an Annotation, a Crop, a Background, or an Undo or Redo. The Library (Strip and grid) is ordered by it, most recent first, and its date headings follow it; a thumbnail's time stays the capture time. Opening or viewing an image never changes it. An Undo of a change made since the image was opened puts back the time before that change; an Undo of a step from an earlier run counts as a change now; a Redo puts back the time of the change it redoes. An image that has not changed since this was added (Dec 2026) uses its capture time. A Duplicate is stamped with the moment it was made. Stored in the image's file (ADR 0012), never taken from the file's write time.
+When an Annotated Image's Annotations, Crop or Background last changed: adding, editing, moving, reordering or deleting an Annotation, a Crop, a Background, or an Undo or Redo. The Library (Strip and grid) is ordered by it, most recent first (a Library group by its newest member), and its date headings follow it; a thumbnail's time stays the capture time. Opening or viewing an image never changes it. An Undo of a change made since the image was opened puts back the time before that change; an Undo of a step from an earlier run counts as a change now; a Redo puts back the time of the change it redoes. An image that has not changed since this was added (Dec 2026) uses its capture time. A Duplicate is stamped with the moment it was made. Stored in the image's file (ADR 0012), never taken from the file's write time.
 _Avoid_: Modified date, last edited, updated
 
 **Library Strip**:
 The horizontal row of Annotated Image thumbnails along the bottom of the editor; one of two views of the Library (the other is the full grid). The panel icon in its header (at the right, above "All Captures") collapses it to one slim row and expands it again; the choice is kept between launches.
 _Avoid_: Tray (means the Windows system tray), filmstrip, recent captures
+
+**Library group**:
+Annotated Images kept together in the Library Strip and grid: made by selecting thumbnails (Ctrl+click, Shift+click) and pressing Group (the selection bar or the right-click menu; there is no shortcut). An image is in at most one group; a group needs two images, and one left alone is shown as an ordinary image. A group is one block in the Library order, at its newest member's Last changed or the time its membership last changed, if later, so changing any member, or adding or removing one, moves the whole group to the front; members are ordered by their own Last changed. Shown as a tinted frame with a tab on its edge (▾, its name, the count); a group may have a name and a colour (Group settings, from the right-click menu, or double-click the name) and may be **collapsed** to one stack the size of a thumbnail, its most recently changed image in front: a plain click on the stack expands it, Ctrl+click picks all of it. Group, Add to [the open image's group], Remove from group and Ungroup, and renaming or recolouring, are steps of the **Library history** (Undo on their notice, or Ctrl+Z / Ctrl+Y in the grid), never of an image's own undo; collapsing is not a step. A Duplicate joins its source's group. Stored in each member's file (ADR 0013), never in an Export.
+_Avoid_: Folder, album, stack (except a collapsed group), tag, collection
 
 **Delay timer**:
 Taking a Capture after a wait of 3 seconds, started from the tray menu or the editor's top bar, so menus and tooltips can be opened first. A countdown badge follows the mouse pointer and is not part of the Capture.

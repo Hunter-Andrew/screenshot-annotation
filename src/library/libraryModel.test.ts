@@ -13,7 +13,7 @@ const item = (path: string, over: Partial<LibraryItem> = {}): LibraryItem => ({
   ...over,
 });
 
-const image = (at: Date, path = `${at.getTime()}.png`): LibraryImage => ({ path, capturedAt: at, changedAt: at, width: 1, height: 1, modifiedMs: 1, bytes: 1 });
+const image = (at: Date, path = `${at.getTime()}.png`): LibraryImage => ({ path, capturedAt: at, changedAt: at, width: 1, height: 1, modifiedMs: 1, bytes: 1, group: null });
 
 describe("toLibraryImages", () => {
   it("puts the newest capture first, by the time in the file name", () => {

@@ -88,6 +88,16 @@ describe("Font group", () => {
     expect(onChange).toHaveBeenLastCalledWith("font", { ...textKind.defaultStyle.font, underline: true });
   });
 
+  it("has a Strikethrough toggle next to Bold, Italic and Underline", async () => {
+    const onChange = panel();
+    const strike = screen.getByRole("button", { name: "Strikethrough" });
+    expect(strike).toHaveAttribute("aria-pressed", "false");
+    expect(strike.parentElement).toBe(screen.getByRole("button", { name: "Underline" }).parentElement);
+
+    await userEvent.click(strike);
+    expect(onChange).toHaveBeenLastCalledWith("font", { ...textKind.defaultStyle.font, strikethrough: true });
+  });
+
   it("has Align top, middle and bottom together in their own row, apart from the horizontal alignment: Middle for a new text, Top for an older one", async () => {
     const onChange = panel();
     expect(screen.getByRole("button", { name: "Align middle" })).toHaveAttribute("aria-pressed", "true");

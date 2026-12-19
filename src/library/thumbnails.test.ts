@@ -10,6 +10,7 @@ const image = (path: string, modifiedMs = 1): LibraryImage => ({
   height: 3,
   modifiedMs,
   bytes: 10,
+  group: null,
 });
 
 /** A bridge whose thumbnails resolve only when the test says so. */

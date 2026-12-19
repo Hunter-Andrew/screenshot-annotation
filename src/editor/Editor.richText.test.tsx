@@ -29,7 +29,7 @@ const STYLED: TextAnnotation = {
     { from: 6, to: 11, font: { color: "#2563eb", size: 40 } },
   ],
 };
-const mixedLook = { size: 24, bold: "mixed", italic: false, underline: false, color: "#e02424" } as const;
+const mixedLook = { size: 24, bold: "mixed", italic: false, underline: false, strikethrough: false, color: "#e02424" } as const;
 
 beforeAll(() => {
   URL.createObjectURL = () => "blob:capture";

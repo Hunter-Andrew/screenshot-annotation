@@ -97,7 +97,7 @@ test("Ctrl+click picks thumbnails, Delete moves them, in the grid too", async ({
   await expect(grid.locator(".lib-thumb img")).toHaveCount(3);
   await open(page, "15 Nov 2026 13:45:01", grid).click({ modifiers: ["Control"] });
   await open(page, "15 Nov 2026 13:46:02", grid).click({ modifiers: ["Control"] });
-  await expect(grid.getByText("2 selected")).toBeVisible();
+  await expect(grid.getByText("2 images selected")).toBeVisible();
 
   await grid.getByRole("button", { name: "Delete 2" }).click();
   await expect(grid.getByText("1 capture")).toBeVisible();

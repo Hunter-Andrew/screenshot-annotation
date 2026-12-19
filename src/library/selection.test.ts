@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clickThumbnail, NO_SELECTION, pruneSelection, type Selection } from "./selection";
+import { clickItem, clickThumbnail, NO_SELECTION, pruneSelection, type Selection } from "./selection";
 
 const order = ["a", "b", "c", "d", "e"];
 const plain = { ctrl: false, shift: false };
@@ -64,5 +64,29 @@ describe("pruneSelection", () => {
     const pruned = pruneSelection(s, new Set(["a", "c"]));
     expect(names(pruned)).toEqual([]);
     expect(pruned.anchor).toBeNull();
+  });
+});
+
+describe("clickItem (a collapsed Library group is one item)", () => {
+  const items = [
+    { key: "a", paths: ["a"] },
+    { key: "group:g", paths: ["g1", "g2"] },
+    { key: "b", paths: ["b"] },
+  ];
+  const pick = (result: ReturnType<typeof clickItem>) => (result.kind === "select" ? [...result.selection.selected].sort() : null);
+
+  it("Ctrl+click picks and unpicks the whole group", () => {
+    const once = clickItem(NO_SELECTION, items, "group:g", { ctrl: true, shift: false }, null);
+    expect(pick(once)).toEqual(["g1", "g2"]);
+    if (once.kind !== "select") throw new Error();
+    expect(pick(clickItem(once.selection, items, "group:g", { ctrl: true, shift: false }, null))).toEqual([]);
+  });
+
+  it("a Shift+click range takes whole items, from the item holding the open image", () => {
+    expect(pick(clickItem(NO_SELECTION, items, "b", { ctrl: false, shift: true }, "g2"))).toEqual(["b", "g1", "g2"]);
+  });
+
+  it("a plain click opens", () => {
+    expect(clickItem(NO_SELECTION, items, "a", { ctrl: false, shift: false }, null)).toEqual({ kind: "open" });
   });
 });
