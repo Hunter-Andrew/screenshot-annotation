@@ -137,6 +137,10 @@ pub struct Settings {
     /// the tray) was shown (Microsoft Store ticket 06).
     #[serde(deserialize_with = "bool_or_false")]
     pub other_copy_warned: bool,
+    /// The first-run tutorial was finished or skipped (Microsoft Store ticket 15). Settings > Show the tutorial
+    /// again clears it.
+    #[serde(deserialize_with = "bool_or_false")]
+    pub tutorial_seen: bool,
     /// The folder the user chose for the Library (Microsoft Store ticket 19); null: `Pictures\Sigil (Screenshot
     /// Annotation)`. See `library_location`.
     #[serde(deserialize_with = "path_or_none")]
@@ -498,6 +502,7 @@ impl Default for Settings {
             tray_notice_shown: false,
             other_copy_warned: false,
             library_folder: None,
+            tutorial_seen: false,
             image_background: DEFAULT_IMAGE_BACKGROUND.into(),
             transparency_checkerboard: DEFAULT_CHECKERBOARD.into(),
             canvas_margin: CANVAS_MARGIN.default,
@@ -763,6 +768,12 @@ pub fn set_blank_height(dir: &Path, settings: &mut Settings, value: u32) -> io::
 /// Sets whether the Library Strip is collapsed to a thin bar.
 pub fn set_library_strip_collapsed(dir: &Path, settings: &mut Settings, collapsed: bool) -> io::Result<()> {
     settings.library_strip_collapsed = collapsed;
+    save(dir, settings)
+}
+
+/// Sets whether the first-run tutorial was seen and tries to save.
+pub fn set_tutorial_seen(dir: &Path, settings: &mut Settings, seen: bool) -> io::Result<()> {
+    settings.tutorial_seen = seen;
     save(dir, settings)
 }
 

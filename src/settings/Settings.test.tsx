@@ -37,6 +37,14 @@ describe("Settings > About", () => {
     expect(screen.queryByText(/Owner build/)).toBeNull();
   });
 
+  it("Show the tutorial again asks for the tutorial", async () => {
+    const bridge = createFakeBridge({ version: "1.2.3" });
+    render(<Settings bridge={bridge} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Show the tutorial again" }));
+    expect(bridge.tutorialReplays).toBe(1);
+    expect(bridge.tutorialSeen).toBe(false);
+  });
+
   it("Third-party notices shows the bundled licences in the app, and Back returns", async () => {
     const bridge = createFakeBridge({ version: "1.2.3" });
     render(<Settings bridge={bridge} />);

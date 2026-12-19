@@ -87,6 +87,10 @@ export function Settings({ bridge }: { bridge: PlatformBridge }) {
         )}
         <button type="button" onClick={() => setScreen("notices")}>
           Third-party notices
+        </button>{" "}
+        {/* Microsoft Store ticket 15: opens the editor and starts the first-run tutorial there. */}
+        <button type="button" onClick={() => void bridge.replayTutorial().catch((e) => void bridge.logSettings(`replayTutorial failed: ${e}`))}>
+          Show the tutorial again
         </button>
       </section>
     </main>

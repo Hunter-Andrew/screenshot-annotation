@@ -80,6 +80,10 @@ export interface FakeBridge extends PlatformBridge {
   failNextLaunchAtSignIn(message: string): void;
   /** Mimic the Store build's startup task being decided outside the app (null: the app decides). */
   setLaunchAtSignInBlock(block: LaunchAtSignInBlock | null): void;
+  /** Whether the tutorial is stored as seen. */
+  readonly tutorialSeen: boolean;
+  /** How many times Settings > Show the tutorial again was used. */
+  readonly tutorialReplays: number;
   /** The Library folder in use (`getLibraryFolder`). */
   readonly libraryFolder: string;
   /** What the next "Change folder…" picker answers (null: cancelled, the default). */
@@ -207,6 +211,11 @@ export function createFakeBridge(
     windows10?: boolean;
     /** Pretend to be the Microsoft Store build (default: the NSIS build). */
     packaged?: boolean;
+    /**
+     * Whether the first-run tutorial was already seen (Microsoft Store ticket 15). Default true, so tests that are
+     * not about the tutorial never meet it; pass false (or `?tutorial=1`) for a fresh install.
+     */
+    tutorialSeen?: boolean;
     /** Pretend to be the Owner build (the NSIS build with the `unlimited` feature; default: not). */
     ownerBuild?: boolean;
     /** The Raw Input listener for bare Print Screen cannot start (the backend then reports it as not registered). */
@@ -283,6 +292,12 @@ export function createFakeBridge(
   let launchFailure: string | null = null;
   let launchBlock: LaunchAtSignInBlock | null = null;
   let libraryFolderOpened = 0;
+  const readTutorialSeen = () => {
+    const stored = store.getItem("fake.tutorialSeen");
+    return stored === null ? (options.tutorialSeen ?? true) : stored === "true";
+  };
+  let tutorialReplays = 0;
+  const tutorialReplayHandlers = new Set<() => void>();
   const DEFAULT_LIBRARY_FOLDER = "C:\\Users\\fake\\Pictures\\Sigil (Screenshot Annotation)";
   let chosenLibraryFolder: string | null = null;
   let libraryFolderMissing = false;
@@ -787,6 +802,27 @@ export function createFakeBridge(
     getLaunchAtSignInBlock: async () => launchBlock,
     setLaunchAtSignInBlock: (block) => {
       launchBlock = block;
+    },
+    get tutorialSeen() {
+      return readTutorialSeen();
+    },
+    get tutorialReplays() {
+      return tutorialReplays;
+    },
+    getTutorialSeen: async () => readTutorialSeen(),
+    setTutorialSeen: async (seen) => {
+      store.setItem("fake.tutorialSeen", String(seen));
+    },
+    replayTutorial: async () => {
+      tutorialReplays++;
+      store.setItem("fake.tutorialSeen", "false");
+      tutorialReplayHandlers.forEach((handler) => handler());
+    },
+    onTutorialReplay: async (handler) => {
+      tutorialReplayHandlers.add(handler);
+      return () => {
+        tutorialReplayHandlers.delete(handler);
+      };
     },
     get libraryFolder() {
       return libraryFolderStatus().folder;

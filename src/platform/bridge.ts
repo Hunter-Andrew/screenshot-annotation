@@ -262,6 +262,14 @@ export interface PlatformBridge {
    * the organization. Always null for the NSIS build.
    */
   getLaunchAtSignInBlock(): Promise<LaunchAtSignInBlock | null>;
+  /** Whether the first-run tutorial was finished or skipped (Microsoft Store ticket 15). */
+  getTutorialSeen(): Promise<boolean>;
+  /** Record that the tutorial was finished or skipped. */
+  setTutorialSeen(seen: boolean): Promise<void>;
+  /** Settings > Show the tutorial again: clears the flag, opens the editor and starts it there (`onTutorialReplay`). */
+  replayTutorial(): Promise<void>;
+  /** Called when the tutorial is to start again (Settings > Show the tutorial again). Resolves to an unsubscribe. */
+  onTutorialReplay(handler: () => void): Promise<() => void>;
   /** The Library folder in use: where captures are saved. */
   getLibraryFolder(): Promise<string>;
   /**

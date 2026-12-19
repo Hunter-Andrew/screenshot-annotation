@@ -24,6 +24,8 @@ The wording is drafted by the agent and approved by Andrew.
 
 **Status:** ready-for-agent
 
+- **Tutorial step 7** (from ticket 15), Store build only: the Premium trial and what Premium adds. Add it to `tourSteps()` behind the tier.
+
 ## Acceptance criteria
 - [ ] e2e (fake bridge) for each tier: About's content; the upgrade prompt with both plans, the offline note and Retry; the 3-days-left and Expired messages each shown once
 - [ ] On the test PC: the purchase dialog appears over the app's window, and a completed purchase removes the limits without a restart

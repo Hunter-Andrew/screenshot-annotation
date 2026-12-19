@@ -55,6 +55,8 @@ const EDITOR_LABEL: &str = "editor";
 const CAPTURE_READY_EVENT: &str = "capture-ready";
 /// Event telling every window that the sticky tool styles were reset.
 const TOOL_STYLES_RESET_EVENT: &str = "tool-styles-reset";
+/// Settings > Show the tutorial again: the editor starts the first-run tutorial (Microsoft Store ticket 15).
+const TUTORIAL_REPLAY_EVENT: &str = "tutorial-replay";
 /// Event carrying the saved colors to every window (the editor, Settings) after any change.
 const SAVED_COLORS_EVENT: &str = "saved-colors";
 /// The short settle after a window (the minimized editor, the countdown badge) steps out of the way, before the
@@ -766,6 +768,28 @@ fn set_shortcut_overrides(app: AppHandle, state: tauri::State<'_, AppSettings>, 
     let now = data.shortcuts.clone();
     drop(data);
     let _ = app.emit(SHORTCUT_OVERRIDES_EVENT, now);
+}
+
+/// Whether the first-run tutorial was finished or skipped (Microsoft Store ticket 15).
+#[tauri::command]
+fn get_tutorial_seen(state: tauri::State<'_, AppSettings>) -> bool {
+    state.data.lock().unwrap().tutorial_seen
+}
+
+/// The editor finished or skipped the tutorial (true), or it is to show again (false).
+#[tauri::command]
+fn set_tutorial_seen(state: tauri::State<'_, AppSettings>, seen: bool) {
+    if let Err(e) = settings::set_tutorial_seen(&state.dir, &mut state.data.lock().unwrap(), seen) {
+        diag::log(&format!("tutorial seen = {seen}; could not save settings.json (kept in memory): {e}"));
+    }
+}
+
+/// Settings > Show the tutorial again: clears the flag, opens the editor and tells it to start the tutorial.
+#[tauri::command]
+fn replay_tutorial(app: AppHandle, state: tauri::State<'_, AppSettings>) {
+    set_tutorial_seen(state, false);
+    let _ = app.emit(TUTORIAL_REPLAY_EVENT, ());
+    request_editor(&app, "show the tutorial again");
 }
 
 /// Whether this exe is the Owner build (compiled with the `unlimited` feature, or a debug build; Microsoft
@@ -1750,6 +1774,9 @@ pub fn run() {
             open_settings,
             is_packaged,
             is_owner_build,
+            get_tutorial_seen,
+            set_tutorial_seen,
+            replay_tutorial,
             get_launch_at_sign_in,
             get_launch_at_sign_in_block,
             set_launch_at_sign_in,

@@ -12,6 +12,7 @@ Things only Andrew can do. Tick them off here; details are in the linked tickets
 - [ ] **When ticket 01 is done:** paste the real identity into `src-tauri/windows/msix/identity.json`, or ask Claude to (and make a new test certificate with the real publisher). ([04](issues/04-msix-package-in-ci.md))
 
 ## Later
+- [ ] **Tutorial wording:** run the app with `?tutorial=1` in the browser (`npm run dev`), or Settings > Show the tutorial again, and approve or change the six pop-ups' text (`src/tutorial/tourSteps.ts`). ([15](issues/15-first-run-tutorial.md))
 - [ ] **Subscribe screen wording:** approve the draft text and the prototype. ([09](issues/09-buy-and-subscription-ui.md))
 - [ ] **Windows 10:** set up a Windows 10 22H2 machine or VM and run the Windows 10 checklist section. ([07](issues/07-windows-10-test-pass.md))
 - [ ] **Store listing:** write and submit, hidden first. ([12](issues/12-store-listing-and-first-submission.md))

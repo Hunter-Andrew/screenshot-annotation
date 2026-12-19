@@ -61,6 +61,7 @@ import { useDeleteWithUndo } from "../library/useDeleteWithUndo";
 import { useLibrary } from "../library/useLibrary";
 import { capturedAtFromPath, formatStamp } from "../shared/stamp";
 import { formatCombo } from "../settings/hotkey";
+import { Tour } from "../tutorial/Tour";
 import "./editor.css";
 import { createPersister, type Persister } from "./persister";
 import { createHistoryStore } from "./historyStore";
@@ -1191,7 +1192,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             <TopBarIcon kind="clipboard" />
             New From Clipboard
           </button>
-          <button className="secondary" onClick={() => void bridge.startCapture()}>
+          <button className="secondary" data-tour="capture" onClick={() => void bridge.startCapture()}>
             <TopBarIcon kind="capture" />
             Capture
           </button>
@@ -1217,11 +1218,11 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           <button onClick={() => void saveAs()} disabled={!image}>
             Save as PNG…
           </button>
-          <button className="secondary" onClick={() => void copy()} disabled={!image}>
+          <button className="secondary" data-tour="copy" onClick={() => void copy()} disabled={!image}>
             <TopBarIcon kind="copy" />
             Copy
           </button>
-          <button className="icon" aria-label="Settings" title="Settings" onClick={() => void bridge.openSettings()}>
+          <button className="icon" aria-label="Settings" title="Settings" data-tour="settings" onClick={() => void bridge.openSettings()}>
             ⚙
           </button>
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
@@ -1401,6 +1402,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           onClose={() => setGroupSettings(null)}
         />
       )}
+      <Tour bridge={bridge} captureHotkey={hotkey ? formatCombo(hotkey) : null} paused={screen === "grid"} />
       {del.notice && <UndoNotice count={del.notice.count} onUndo={() => void del.undo()} />}
       {groupActions.notice && (
         <div className={del.notice ? "group-notice-slot stacked" : "group-notice-slot"}>
