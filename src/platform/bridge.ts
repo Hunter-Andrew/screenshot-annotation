@@ -133,6 +133,12 @@ export interface LaserPointerView extends LaserPointerSettings {
 export const CAPTURE_DELAYS = [3] as const;
 
 /** Who decides launch at sign-in instead of the app (Store build). */
+/** See `getLibraryFolderStatus`. */
+export type LibraryFolderStatus = { folder: string; custom: boolean; missing: string | null };
+
+/** See `pickLibraryFolder`. */
+export type PickedLibraryFolder = { folder: string; refusal: string | null; pngCount: number; many: boolean };
+
 export type LaunchAtSignInBlock = "user" | "policy";
 
 export interface PlatformBridge {
@@ -248,8 +254,23 @@ export interface PlatformBridge {
    * the organization. Always null for the NSIS build.
    */
   getLaunchAtSignInBlock(): Promise<LaunchAtSignInBlock | null>;
-  /** The Library folder (read-only here: it is where captures are saved, not a setting). */
+  /** The Library folder in use: where captures are saved. */
   getLibraryFolder(): Promise<string>;
+  /**
+   * The Library folder for Settings > Library (Microsoft Store ticket 19): the folder in use, whether it is one
+   * the user chose, and a chosen folder that cannot be found (unplugged drive), while the default is used.
+   */
+  getLibraryFolderStatus(): Promise<LibraryFolderStatus>;
+  /**
+   * Change folder…: the Windows folder picker. Null when cancelled. Changes nothing yet: the answer says whether
+   * the folder is refused (cannot be written to) or holds very many PNGs, for Settings to warn first.
+   */
+  pickLibraryFolder(): Promise<PickedLibraryFolder | null>;
+  /**
+   * Make `folder` the Library from now on (null: back to `Pictures\Sigil (Screenshot Annotation)`). No file is
+   * moved, copied or deleted; the old folder's images just leave the Library. Rejects a folder it cannot write to.
+   */
+  setLibraryFolder(folder: string | null): Promise<LibraryFolderStatus>;
   /** Show the Library folder in Windows Explorer (made first if it does not exist yet). */
   openLibraryFolder(): Promise<void>;
   /**

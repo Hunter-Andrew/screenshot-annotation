@@ -137,6 +137,10 @@ pub struct Settings {
     /// the tray) was shown (Microsoft Store ticket 06).
     #[serde(deserialize_with = "bool_or_false")]
     pub other_copy_warned: bool,
+    /// The folder the user chose for the Library (Microsoft Store ticket 19); null: `Pictures\Sigil (Screenshot
+    /// Annotation)`. See `library_location`.
+    #[serde(deserialize_with = "path_or_none")]
+    pub library_folder: Option<std::path::PathBuf>,
     /// What fills a new image outside the Capture once it is made bigger: one of `BACKGROUNDS`.
     #[serde(deserialize_with = "background_or_default")]
     pub image_background: String,
@@ -426,6 +430,14 @@ fn resolve_demo_hotkey_clashes(s: &mut Settings) {
     }
 }
 
+/// A hand-edited `"libraryFolder": 5` or `""` means the default folder.
+fn path_or_none<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<std::path::PathBuf>, D::Error> {
+    Ok(match serde_json::Value::deserialize(d)? {
+        serde_json::Value::String(s) if !s.trim().is_empty() => Some(std::path::PathBuf::from(s)),
+        _ => None,
+    })
+}
+
 fn bool_or_false<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
     Ok(matches!(serde_json::Value::deserialize(d)?, serde_json::Value::Bool(true)))
 }
@@ -485,6 +497,7 @@ impl Default for Settings {
             launch_at_sign_in: true,
             tray_notice_shown: false,
             other_copy_warned: false,
+            library_folder: None,
             image_background: DEFAULT_IMAGE_BACKGROUND.into(),
             transparency_checkerboard: DEFAULT_CHECKERBOARD.into(),
             canvas_margin: CANVAS_MARGIN.default,
@@ -753,6 +766,12 @@ pub fn set_library_strip_collapsed(dir: &Path, settings: &mut Settings, collapse
     save(dir, settings)
 }
 
+/// Sets the Library folder (`None`: the default) and tries to save.
+pub fn set_library_folder(dir: &Path, settings: &mut Settings, folder: Option<std::path::PathBuf>) -> io::Result<()> {
+    settings.library_folder = folder;
+    save(dir, settings)
+}
+
 /// Sets whether the tool column is collapsed to icons only.
 pub fn set_tool_column_collapsed(dir: &Path, settings: &mut Settings, collapsed: bool) -> io::Result<()> {
     settings.tool_column_collapsed = collapsed;
@@ -912,6 +931,19 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(FILE_NAME), b"{ not json").unwrap();
         assert_eq!(load(&dir), Settings::default());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_library_folder_round_trips_and_odd_values_mean_the_default() {
+        let dir = temp_dir("library-folder");
+        let mut settings = Settings::default();
+        set_library_folder(&dir, &mut settings, Some(std::path::PathBuf::from(r"D:\Shots"))).unwrap();
+        assert_eq!(load(&dir).library_folder, Some(std::path::PathBuf::from(r"D:\Shots")));
+        for odd in [r#"{"libraryFolder":5}"#, r#"{"libraryFolder":"  "}"#, r#"{"libraryFolder":null}"#] {
+            fs::write(dir.join(FILE_NAME), odd).unwrap();
+            assert_eq!(load(&dir).library_folder, None, "{odd}");
+        }
         fs::remove_dir_all(&dir).unwrap();
     }
 

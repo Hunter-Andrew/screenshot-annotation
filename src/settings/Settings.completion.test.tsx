@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { createFakeBridge } from "../platform/fakeBridge";
@@ -93,6 +93,80 @@ describe("Settings > Library folder", () => {
     render(<Settings bridge={bridge} />);
     await userEvent.click(await screen.findByRole("button", { name: "Open in Explorer" }));
     expect(bridge.libraryFolderOpened).toBe(1);
+  });
+
+  it("Change folder… switches the Library to the picked folder; Reset to default goes back", async () => {
+    const bridge = createFakeBridge();
+    const pictures = bridge.libraryFolder;
+    render(<Settings bridge={bridge} />);
+    const field = await screen.findByLabelText("Library folder");
+    expect(screen.queryByRole("button", { name: "Reset to default" })).toBeNull();
+
+    bridge.answerLibraryFolderPicker({ folder: "D:\\Shots", refusal: null, pngCount: 12, many: false });
+    await userEvent.click(screen.getByRole("button", { name: "Change folder…" }));
+    await waitFor(() => expect(field).toHaveValue("D:\\Shots"));
+    expect(bridge.libraryFolder).toBe("D:\\Shots");
+    expect(screen.getByRole("status")).toHaveTextContent("Images in the old folder stay where they are");
+
+    await userEvent.click(screen.getByRole("button", { name: "Reset to default" }));
+    await waitFor(() => expect(field).toHaveValue(pictures));
+    expect(screen.queryByRole("button", { name: "Reset to default" })).toBeNull();
+  });
+
+  it("cancelling the picker changes nothing", async () => {
+    const bridge = createFakeBridge();
+    render(<Settings bridge={bridge} />);
+    const field = await screen.findByLabelText("Library folder");
+    await waitFor(() => expect(field).toHaveValue(bridge.libraryFolder));
+    await userEvent.click(screen.getByRole("button", { name: "Change folder…" }));
+    expect(field).toHaveValue(bridge.libraryFolder);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a folder Sigil cannot write to is refused with the reason", async () => {
+    const bridge = createFakeBridge();
+    const pictures = bridge.libraryFolder;
+    render(<Settings bridge={bridge} />);
+    await screen.findByLabelText("Library folder");
+    bridge.answerLibraryFolderPicker({ folder: "C:\\Windows", refusal: "Sigil cannot save into C:\\Windows: access denied", pngCount: 0, many: false });
+    await userEvent.click(screen.getByRole("button", { name: "Change folder…" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sigil cannot save into C:\\Windows");
+    expect(bridge.libraryFolder).toBe(pictures);
+  });
+
+  it("a folder with very many PNGs asks first; Cancel keeps the old folder", async () => {
+    const bridge = createFakeBridge();
+    const pictures = bridge.libraryFolder;
+    render(<Settings bridge={bridge} />);
+    await screen.findByLabelText("Library folder");
+    const picked = { folder: "C:\\Users\\fake\\Pictures", refusal: null, pngCount: 4321, many: true };
+
+    bridge.answerLibraryFolderPicker(picked);
+    await userEvent.click(screen.getByRole("button", { name: "Change folder…" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Use this folder?" });
+    expect(ask).toHaveTextContent("holds 4,321 PNG images");
+    await userEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    expect(bridge.libraryFolder).toBe(pictures);
+
+    bridge.answerLibraryFolderPicker(picked);
+    await userEvent.click(screen.getByRole("button", { name: "Change folder…" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Use this folder" }));
+    await waitFor(() => expect(bridge.libraryFolder).toBe(picked.folder));
+  });
+
+  it("a chosen folder that has gone missing is reported, with Reset to default", async () => {
+    const bridge = createFakeBridge();
+    await bridge.setLibraryFolder("E:\\USB\\Shots");
+    bridge.setLibraryFolderMissing(true);
+    render(<Settings bridge={bridge} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sigil can't find your Library folder, E:\\USB\\Shots");
+    expect(screen.getByLabelText("Library folder")).toHaveValue(bridge.libraryFolder);
+    // The drive comes back: the next look (the window regaining focus) shows the chosen folder again.
+    bridge.setLibraryFolderMissing(false);
+    fireEvent.focus(window);
+    await waitFor(() => expect(screen.getByLabelText("Library folder")).toHaveValue("E:\\USB\\Shots"));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

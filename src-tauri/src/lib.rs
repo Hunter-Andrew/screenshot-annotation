@@ -16,6 +16,7 @@ mod laser_pointer;
 mod laser_pointer_math;
 mod library;
 mod library_index;
+mod library_location;
 mod overlay;
 mod package;
 mod png_guard;
@@ -855,10 +856,101 @@ fn sync_launch_at_sign_in(enabled: bool) {
     }
 }
 
-/// The Library folder, for Settings to show (read-only there).
+/// The Library folder in use, for Settings to show.
 #[tauri::command]
 fn library_folder(app: AppHandle) -> Result<String, String> {
     Ok(library_root(&app)?.to_string_lossy().into_owned())
+}
+
+/// The Library folder for Settings > Library: the one in use, whether it is a chosen one, and a chosen
+/// folder that cannot be found (the default is used meanwhile; Microsoft Store ticket 19).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LibraryFolderStatus {
+    folder: String,
+    custom: bool,
+    missing: Option<String>,
+}
+
+impl From<library_location::Location> for LibraryFolderStatus {
+    fn from(at: library_location::Location) -> Self {
+        LibraryFolderStatus {
+            folder: at.root.to_string_lossy().into_owned(),
+            custom: at.custom,
+            missing: at.missing.map(|m| m.to_string_lossy().into_owned()),
+        }
+    }
+}
+
+#[tauri::command]
+fn library_folder_status(app: AppHandle) -> Result<LibraryFolderStatus, String> {
+    Ok(library_location(&app)?.into())
+}
+
+/// A folder picked in Change folder…, before Sigil switches to it.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PickedLibraryFolder {
+    folder: String,
+    /// Why it cannot be the Library (not writable); the switch is refused.
+    refusal: Option<String>,
+    /// PNGs it already holds (the folder plus one level of subfolders, as the Library counts them).
+    png_count: usize,
+    /// More than `library_location::MANY_PNGS`: Settings asks before switching.
+    many: bool,
+}
+
+/// Change folder…: the Windows folder picker, opened at the current Library folder. Null when cancelled.
+/// Nothing changes yet: Settings calls `set_library_folder` once the user has seen any warning.
+#[tauri::command]
+async fn pick_library_folder(app: AppHandle) -> Result<Option<PickedLibraryFolder>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut dialog = app.dialog().file().set_title("Choose the Library folder");
+    if let Ok(root) = library_root(&app) {
+        if root.is_dir() {
+            dialog = dialog.set_directory(root);
+        }
+    }
+    let Some(chosen) = dialog.blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let folder = chosen.into_path().map_err(|e| e.to_string())?;
+    let refusal = library_location::refusal(&folder);
+    let png_count = if refusal.is_none() { library_index::scan_pngs(&folder).len() } else { 0 };
+    Ok(Some(PickedLibraryFolder {
+        folder: folder.to_string_lossy().into_owned(),
+        refusal,
+        png_count,
+        many: png_count > library_location::MANY_PNGS,
+    }))
+}
+
+/// Makes `folder` the Library from now on (null: back to the default). No file is moved, copied or
+/// deleted; the old folder is simply no longer read. Undo of a delete from the old folder is dropped.
+#[tauri::command]
+fn set_library_folder(app: AppHandle, folder: Option<String>) -> Result<LibraryFolderStatus, String> {
+    let default = default_library_root(&app)?;
+    let choice = match folder {
+        Some(folder) => {
+            let folder = std::path::PathBuf::from(folder);
+            if let Some(why) = library_location::refusal(&folder) {
+                return Err(why);
+            }
+            library_location::stored_choice(&folder, &default)
+        }
+        None => None,
+    };
+    let state = app.state::<AppSettings>();
+    let saved = settings::set_library_folder(&state.dir, &mut state.data.lock().unwrap(), choice.clone());
+    let library = app.state::<LibraryState>();
+    *library.trash.lock().unwrap() = Default::default();
+    *library.sizes.lock().unwrap() = Default::default();
+    let shown = choice.as_ref().map_or("the default".to_string(), |c| c.display().to_string());
+    match saved {
+        Ok(()) => diag::log(&format!("library folder set to {shown} (saved)")),
+        Err(e) => diag::log(&format!("library folder set to {shown}; could not save settings.json (kept in memory): {e}")),
+    }
+    Ok(library_location(&app)?.into())
 }
 
 /// Shows the Library folder in Explorer, creating it first if no capture was saved yet.
@@ -945,7 +1037,7 @@ fn write_plain_png_to_clipboard(app: &AppHandle, png: &[u8]) -> Result<(), Strin
     app.clipboard().write_image(&image).map_err(|e| e.to_string())
 }
 
-/// Saves a new Library PNG under Pictures\Sigil (Screenshot Annotation)\YYYY-MM\. The `x-captured-at`
+/// Saves a new Library PNG under the Library folder (by default Pictures\Sigil (Screenshot Annotation)), in YYYY-MM\. The `x-captured-at`
 /// header carries the local capture time as `YYYY-MM-DD HHmmss`. Returns the path written.
 #[tauri::command]
 fn library_save(app: AppHandle, request: Request<'_>) -> Result<String, String> {
@@ -959,17 +1051,26 @@ fn library_save(app: AppHandle, request: Request<'_>) -> Result<String, String> 
         .and_then(|v| v.to_str().ok())
         .and_then(library::Stamp::parse)
         .ok_or("missing or malformed x-captured-at header")?;
-    let root = app
-        .path()
-        .picture_dir()
-        .map_err(|e| e.to_string())?
-        .join(library::LIBRARY_FOLDER);
+    let root = library_root(&app)?;
     let path = library::save_new(&root, &stamp, bytes).map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().into_owned())
 }
 
-fn library_root(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+/// `Pictures\Sigil (Screenshot Annotation)`: the Library unless the user chose another folder.
+fn default_library_root(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     Ok(app.path().picture_dir().map_err(|e| e.to_string())?.join(library::LIBRARY_FOLDER))
+}
+
+/// The Library folder in use, from the setting (Microsoft Store ticket 19). Every Library command goes
+/// through here, so a change of folder reaches them all at once.
+fn library_location(app: &AppHandle) -> Result<library_location::Location, String> {
+    let default = default_library_root(app)?;
+    let chosen = app.try_state::<AppSettings>().and_then(|s| s.data.lock().unwrap().library_folder.clone());
+    Ok(library_location::resolve(chosen.as_deref(), &default, |p| p.is_dir()))
+}
+
+fn library_root(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    Ok(library_location(app)?.root)
 }
 
 /// What the Library commands share: the pixel sizes already read, and the copies of just-deleted files
@@ -1598,6 +1699,9 @@ pub fn run() {
             get_launch_at_sign_in_block,
             set_launch_at_sign_in,
             library_folder,
+            library_folder_status,
+            pick_library_folder,
+            set_library_folder,
             open_library_folder,
             reset_tool_styles,
             save_png_as,

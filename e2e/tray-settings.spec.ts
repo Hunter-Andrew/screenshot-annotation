@@ -57,6 +57,26 @@ test("Settings: launch at sign-in, the Library folder and Reset tool styles", as
   expect(await fake(page, (f) => f.toolStyles)).toEqual({});
 });
 
+test("Settings: Change folder… moves the Library to another folder and Reset to default brings it back", async ({ page }) => {
+  await page.goto("/#settings");
+  const folder = page.getByLabel("Library folder");
+  await expect(folder).toHaveValue(/Pictures\\Sigil \(Screenshot Annotation\)$/);
+  await page.evaluate(() =>
+    (window as unknown as { __fakeBridge: { answerLibraryFolderPicker(p: unknown): void } }).__fakeBridge.answerLibraryFolderPicker({
+      folder: "D:\\Shots",
+      refusal: null,
+      pngCount: 3,
+      many: false,
+    }),
+  );
+  await page.getByRole("button", { name: "Change folder…" }).click();
+  await expect(folder).toHaveValue("D:\\Shots");
+  await expect(page.getByRole("status")).toContainText("Images in the old folder stay where they are");
+  await page.getByRole("button", { name: "Reset to default" }).click();
+  await expect(folder).toHaveValue(/Pictures\\Sigil \(Screenshot Annotation\)$/);
+  await expect(page.getByRole("button", { name: "Reset to default" })).toHaveCount(0);
+});
+
 test("a pre-warmed overlay page stays idle until a capture begins, then shows its frame", async ({ page }) => {
   await page.goto("/#overlay/0");
   await page.evaluate(() => {

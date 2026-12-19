@@ -20,6 +20,8 @@ import {
   type LaserPointerSettings,
   type LaserPointerView,
   type LaunchAtSignInBlock,
+  type LibraryFolderStatus,
+  type PickedLibraryFolder,
 } from "./bridge";
 
 export interface SimulatedShot {
@@ -76,8 +78,12 @@ export interface FakeBridge extends PlatformBridge {
   failNextLaunchAtSignIn(message: string): void;
   /** Mimic the Store build's startup task being decided outside the app (null: the app decides). */
   setLaunchAtSignInBlock(block: LaunchAtSignInBlock | null): void;
-  /** The folder `getLibraryFolder` reports. */
+  /** The Library folder in use (`getLibraryFolder`). */
   readonly libraryFolder: string;
+  /** What the next "Change folder…" picker answers (null: cancelled, the default). */
+  answerLibraryFolderPicker(picked: PickedLibraryFolder | null): void;
+  /** Mimic the chosen Library folder going missing (unplugged drive) or coming back. */
+  setLibraryFolderMissing(missing: boolean): void;
   /** How many times "Open in Explorer" was used. */
   readonly libraryFolderOpened: number;
   /** How many times the tool styles were reset. */
@@ -275,6 +281,16 @@ export function createFakeBridge(
   let launchFailure: string | null = null;
   let launchBlock: LaunchAtSignInBlock | null = null;
   let libraryFolderOpened = 0;
+  const DEFAULT_LIBRARY_FOLDER = "C:\\Users\\fake\\Pictures\\Sigil (Screenshot Annotation)";
+  let chosenLibraryFolder: string | null = null;
+  let libraryFolderMissing = false;
+  let nextPickedFolder: PickedLibraryFolder | null = null;
+  const libraryFolderStatus = (): LibraryFolderStatus =>
+    chosenLibraryFolder === null
+      ? { folder: DEFAULT_LIBRARY_FOLDER, custom: false, missing: null }
+      : libraryFolderMissing
+        ? { folder: DEFAULT_LIBRARY_FOLDER, custom: false, missing: chosenLibraryFolder }
+        : { folder: chosenLibraryFolder, custom: true, missing: null };
   let toolStylesResets = 0;
   let drawingExits = 0;
   let drawingTool: DrawingTool = DEFAULT_TOOL;
@@ -750,11 +766,31 @@ export function createFakeBridge(
     setLaunchAtSignInBlock: (block) => {
       launchBlock = block;
     },
-    libraryFolder: "C:\\Users\\fake\\Pictures\\Sigil (Screenshot Annotation)",
+    get libraryFolder() {
+      return libraryFolderStatus().folder;
+    },
+    answerLibraryFolderPicker: (picked) => {
+      nextPickedFolder = picked;
+    },
+    setLibraryFolderMissing: (missing) => {
+      libraryFolderMissing = missing;
+    },
+    getLibraryFolderStatus: async () => libraryFolderStatus(),
+    pickLibraryFolder: async () => {
+      const picked = nextPickedFolder;
+      nextPickedFolder = null;
+      return picked;
+    },
+    setLibraryFolder: async (folder) => {
+      if (folder !== null && /readonly/i.test(folder)) throw new Error(`Sigil cannot save into ${folder}: access denied`);
+      chosenLibraryFolder = folder === null || folder.toLowerCase() === DEFAULT_LIBRARY_FOLDER.toLowerCase() ? null : folder;
+      libraryFolderMissing = false;
+      return libraryFolderStatus();
+    },
     get libraryFolderOpened() {
       return libraryFolderOpened;
     },
-    getLibraryFolder: async () => "C:\\Users\\fake\\Pictures\\Sigil (Screenshot Annotation)",
+    getLibraryFolder: async () => libraryFolderStatus().folder,
     openLibraryFolder: async () => {
       libraryFolderOpened++;
     },

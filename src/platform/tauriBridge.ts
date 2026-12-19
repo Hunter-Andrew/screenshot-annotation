@@ -19,6 +19,8 @@ import type {
   OverlayPurpose,
   OverlayRect,
   PlatformBridge,
+  LibraryFolderStatus,
+  PickedLibraryFolder,
 } from "./bridge";
 
 /**
@@ -173,6 +175,9 @@ export function createTauriBridge(): PlatformBridge {
     setLaunchAtSignIn: (enabled) => invoke<void>("set_launch_at_sign_in", { enabled }),
     getLaunchAtSignInBlock: () => invoke<"user" | "policy" | null>("get_launch_at_sign_in_block"),
     getLibraryFolder: () => invoke<string>("library_folder"),
+    getLibraryFolderStatus: () => invoke<LibraryFolderStatus>("library_folder_status"),
+    pickLibraryFolder: () => invoke<PickedLibraryFolder | null>("pick_library_folder"),
+    setLibraryFolder: (folder) => invoke<LibraryFolderStatus>("set_library_folder", { folder }),
     openLibraryFolder: () => invoke<void>("open_library_folder"),
     resetToolStyles: () => invoke<void>("reset_tool_styles"),
     onToolStylesReset: (handler) => listen("tool-styles-reset", () => handler()),
