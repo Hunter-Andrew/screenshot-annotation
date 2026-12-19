@@ -175,6 +175,9 @@ jobs:
       # src-tauri/windows/msix/identity.json, to sideload the package on the test PC. See the release checklist.
       MSIX_TEST_CERT_PFX: ${{ secrets.MSIX_TEST_CERT_PFX }}
       MSIX_TEST_CERT_PASSWORD: ${{ secrets.MSIX_TEST_CERT_PASSWORD }}
+      # The key that signs the saved licence record (Microsoft Store ticket 08), compiled into the Store exe. Kept
+      # out of the repository; without it the exe uses a development key, which anyone could reproduce.
+      SIGIL_LICENCE_KEY: ${{ secrets.SIGIL_LICENCE_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -192,6 +195,13 @@ jobs:
 
       - name: Install JS dependencies
         run: npm ci
+
+      - name: Check the licence signing key
+        shell: bash
+        run: |
+          if [ -z "$SIGIL_LICENCE_KEY" ]; then
+            echo "::warning title=No licence signing key::The SIGIL_LICENCE_KEY secret is not set, so this Store build signs its saved licence with the development key. Set it before submitting to the Store."
+          fi
 
       # The plain exe, no installer: the MSIX package is the installer.
       - name: Build the Store exe

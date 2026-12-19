@@ -18,6 +18,8 @@ mod library;
 mod library_group;
 mod library_index;
 mod library_location;
+mod licensing;
+mod store;
 mod overlay;
 mod package;
 mod png_guard;
@@ -55,6 +57,8 @@ const EDITOR_LABEL: &str = "editor";
 const CAPTURE_READY_EVENT: &str = "capture-ready";
 /// Event telling every window that the sticky tool styles were reset.
 const TOOL_STYLES_RESET_EVENT: &str = "tool-styles-reset";
+/// The tier changed (Microsoft Store ticket 08): the payload is the new `licensing::Status`.
+const TIER_CHANGED_EVENT: &str = "tier-changed";
 /// Settings > Show the tutorial again: the editor starts the first-run tutorial (Microsoft Store ticket 15).
 const TUTORIAL_REPLAY_EVENT: &str = "tutorial-replay";
 /// Event carrying the saved colors to every window (the editor, Settings) after any change.
@@ -768,6 +772,96 @@ fn set_shortcut_overrides(app: AppHandle, state: tauri::State<'_, AppSettings>, 
     let now = data.shortcuts.clone();
     drop(data);
     let _ = app.emit(SHORTCUT_OVERRIDES_EVENT, now);
+}
+
+/// The tier as decided last (Microsoft Store ticket 08). `saved` is what `licence.json` holds.
+struct Licensing {
+    dir: std::path::PathBuf,
+    saved: Mutex<licensing::Saved>,
+    status: Mutex<licensing::Status>,
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+}
+
+/// Asks the Store (the Store build only), decides the tier, saves `licence.json` and tells every window when the
+/// tier changed. Blocks while the Store answers: call from a worker thread.
+fn refresh_tier(app: &AppHandle, source: &str) {
+    let kind = build_kind::current();
+    let answer = if kind == build_kind::BuildKind::Store { store::query() } else { licensing::StoreAnswer::NoLicence };
+    if let licensing::StoreAnswer::Failed(e) = &answer {
+        diag::log(&format!("licence ({source}): the Store could not be asked: {e}"));
+    }
+    let state = app.state::<Licensing>();
+    let mut saved = state.saved.lock().unwrap();
+    let status = licensing::decide(kind, now_ms(), &mut saved, answer);
+    if kind == build_kind::BuildKind::Store {
+        if let Err(e) = licensing::save(&state.dir, &saved) {
+            diag::log(&format!("licence: could not save {}: {e}", licensing::FILE_NAME));
+        }
+    }
+    drop(saved);
+    let mut now = state.status.lock().unwrap();
+    if *now != status {
+        diag::log(&format!("licence ({source}): {:?} -> {:?}", now.tier, status));
+        *now = status.clone();
+        drop(now);
+        let _ = app.emit(TIER_CHANGED_EVENT, status);
+    }
+}
+
+/// Keeps the tier current: once now, whenever the Store's licences change, and when the trial or a saved
+/// licence runs out while the app runs (checked at least every 6 hours).
+fn start_tier_checks(app: &AppHandle) {
+    let kind = build_kind::current();
+    if kind != build_kind::BuildKind::Store {
+        refresh_tier(app, "startup");
+        return;
+    }
+    if !licensing::has_release_key() {
+        diag::log("licence: WARNING: this Store build was compiled without SIGIL_LICENCE_KEY (development signing key)");
+    }
+    if store::ADD_ONS_ARE_PLACEHOLDERS {
+        diag::log("licence: WARNING: the add-on Store IDs are placeholders, so no subscription is ever found");
+    }
+    let watcher = app.clone();
+    if let Err(e) = store::watch(move || {
+        let app = watcher.clone();
+        std::thread::spawn(move || refresh_tier(&app, "Store licences changed"));
+    }) {
+        diag::log(&format!("licence: cannot watch the Store's licences: {e}"));
+    }
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        refresh_tier(&app, "scheduled");
+        let now = now_ms();
+        let next = licensing::next_change(&app.state::<Licensing>().saved.lock().unwrap(), now);
+        let wait = next.map_or(6 * 60 * 60 * 1000, |at| (at - now + 1000).clamp(1000, 6 * 60 * 60 * 1000));
+        std::thread::sleep(std::time::Duration::from_millis(wait as u64));
+    });
+}
+
+/// The tier now, for the webview (Microsoft Store ticket 08).
+#[tauri::command]
+fn get_tier(state: tauri::State<'_, Licensing>) -> licensing::Status {
+    state.status.lock().unwrap().clone()
+}
+
+/// The Expired message was shown: it does not come back.
+#[tauri::command]
+fn acknowledge_expired_notice(app: AppHandle, state: tauri::State<'_, Licensing>) {
+    let mut saved = state.saved.lock().unwrap();
+    if saved.expired.take().is_none() {
+        return;
+    }
+    if let Err(e) = licensing::save(&state.dir, &saved) {
+        diag::log(&format!("licence: could not save {}: {e}", licensing::FILE_NAME));
+    }
+    drop(saved);
+    let mut status = state.status.lock().unwrap();
+    status.expired_notice = None;
+    let _ = app.emit(TIER_CHANGED_EVENT, status.clone());
 }
 
 /// Whether the first-run tutorial was finished or skipped (Microsoft Store ticket 15).
@@ -1775,6 +1869,8 @@ pub fn run() {
             is_packaged,
             is_owner_build,
             get_tutorial_seen,
+            get_tier,
+            acknowledge_expired_notice,
             set_tutorial_seen,
             replay_tutorial,
             get_launch_at_sign_in,
@@ -1921,6 +2017,17 @@ pub fn run() {
             }
             diag::log(&format!("startup: build {:?}", build_kind::current()));
             app.manage(AppSettings { dir, data: Mutex::new(loaded) });
+
+            // The tier (Microsoft Store ticket 08): until the Store answers, the Store build goes by the saved
+            // licence and the trial; the first real check runs on a thread of its own.
+            let licence_dir = app.path().app_local_data_dir().unwrap_or_default();
+            let saved = if build_kind::current() == build_kind::BuildKind::Store { licensing::load(&licence_dir) } else { licensing::Saved::default() };
+            let mut first = saved.clone();
+            let mut status = licensing::decide(build_kind::current(), now_ms(), &mut first, licensing::StoreAnswer::Failed("not asked yet".into()));
+            status.offline = false;
+            app.manage(Licensing { dir: licence_dir, saved: Mutex::new(saved), status: Mutex::new(status) });
+            let tier_app = app.handle().clone();
+            std::thread::spawn(move || start_tier_checks(&tier_app));
             if notice_pending {
                 // First run: open Settings, where the one-time Print Screen notice lives.
                 request_settings(app.handle(), "first run notice");

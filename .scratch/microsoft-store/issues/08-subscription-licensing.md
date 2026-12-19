@@ -25,14 +25,44 @@ Andrew creates the two add-ons in Partner Center: Subscription type, Monthly $2.
 
 **Blocked by:** 04 (packaged build), 21 (the `unlimited` feature); the Store IDs come from 01
 
-**Status:** ready-for-agent
+**Status:** ready-for-human (code done; the real purchase test needs a hidden Store listing, ticket 12, and the add-on Store IDs from ticket 01)
 
 ## Acceptance criteria
-- [ ] Unit tests on the tier logic: new install (trial), day 20 (trial), day 22 (Free, expired notice once), subscribed during the trial, subscription ended, offline within 30 days, offline after 30 days, offline past the end date
-- [ ] The `unlimited` build reports `unlimited`; an unpackaged build without it reports Free with no trial (tests)
-- [ ] Licence record: an edited record is ignored; a "no licence" answer within the record's validity keeps Premium; after 30 days without confirmation it is Free; moving the clock back doesn't extend it (unit tests)
+- [x] Unit tests on the tier logic: new install (trial), day 20 (trial), day 22 (Free, expired notice once), subscribed during the trial, subscription ended, offline within 30 days, offline after 30 days, offline past the end date
+- [x] The `unlimited` build reports `unlimited`; an unpackaged build without it reports Free with no trial (tests)
+- [x] Licence record: an edited record is ignored; a "no licence" answer within the record's validity keeps Premium; after 30 days without confirmation it is Free; moving the clock back doesn't extend it (unit tests)
 - [ ] On the test PC with a hidden listing: buying Premium makes the app Premium at once; a cancelled, ended subscription makes it Free
 
 ## Comments
 
 - 2026-12-18: rewritten for Free and Premium (spec: Licensing, 2026-12-18). The earlier version (subscribe-only, locked when Expired) is in git history.
+
+- **2026-12-19 (Claude):** Built.
+
+  **`src-tauri/src/licensing.rs`** (pure, 14 tests)
+  - `decide(kind, now, &mut saved, store_answer)` returns the tier, plan, end date, trial days left, the Expired notice and the offline flag.
+  - `licence.json` in the app's local data folder holds `{trialStartedAt, latestSeen, record {plan, endsAt, confirmedAt}, lastTier, expired}`, HMAC-SHA256-signed as a whole.
+  - A file that doesn't verify ends the trial and trusts no record. A missing file is a new install.
+  - The Expired notice stays until the UI calls `acknowledge_expired_notice`, so it can't be lost if no window was open.
+
+  **`src-tauri/src/store.rs`**
+  - Asks `StoreContext::GetAppLicenseAsync` for the add-on licences, on an MTA thread.
+  - Matches them to the two add-ons by Store ID. **These are placeholders until ticket 01**, and the log warns about it.
+  - Watches `OfflineLicensesChanged`.
+
+  **Wiring in `lib.rs`**
+  - The `Licensing` state, plus the `get_tier` and `acknowledge_expired_notice` commands and the `tier-changed` event.
+  - At start-up the Store build goes by the saved record and the trial, then asks the Store on a thread of its own.
+  - It asks again when the licences change, when the trial or the record runs out, and at least every 6 hours.
+
+  **Signing key**
+  - Comes from `SIGIL_LICENCE_KEY` at compile time: a CI secret, set on the msix job.
+  - CI warns, and the log says so, when it's missing. Andrew's to-do list has the step.
+
+  **Webview**
+  - `bridge.getTier()`, `onTierChanged`, `acknowledgeExpiredNotice()`, and the `useTier` and `isLimited` helpers.
+  - The fake defaults to `unlimited`. `fakeTier(name)` and `?tier=free|trial|premium|expired|offline` simulate the others.
+
+  **Left for later**
+  - No UI yet: ticket 09 shows the tier, and tickets 18 and 20 apply the limits.
+  - The purchase itself is ticket 09.

@@ -135,6 +135,23 @@ export interface LaserPointerView extends LaserPointerSettings {
 export const CAPTURE_DELAYS = [3] as const;
 
 /** Who decides launch at sign-in instead of the app (Store build). */
+/**
+ * The app's tier (Microsoft Store ticket 08), as Rust decided it. `unlimited` is the Owner build (no tiers);
+ * `trial` is the 3-week Premium trial. Times are ms since the epoch.
+ */
+export type TierStatus = {
+  tier: "free" | "trial" | "premium" | "unlimited";
+  plan: "monthly" | "yearly" | null;
+  /** Premium: when the subscription renews or ends, if the Store said. */
+  endsAt: number | null;
+  /** Premium trial: whole days left (at least 1). */
+  trialDaysLeft: number | null;
+  /** A trial or subscription ended and the Expired message has not been shown yet. */
+  expiredNotice: "trial" | "premium" | null;
+  /** The Store could not be asked: the tier comes from the saved licence or the trial. */
+  offline: boolean;
+};
+
 /** See `getLibraryFolderStatus`. */
 export type LibraryFolderStatus = { folder: string; custom: boolean; missing: string | null };
 
@@ -262,6 +279,12 @@ export interface PlatformBridge {
    * the organization. Always null for the NSIS build.
    */
   getLaunchAtSignInBlock(): Promise<LaunchAtSignInBlock | null>;
+  /** The tier now (Microsoft Store ticket 08). Rust decides; the webview only asks. */
+  getTier(): Promise<TierStatus>;
+  /** Called with the new tier whenever it changes (a purchase, the trial ending, the Store answering). */
+  onTierChanged(handler: (status: TierStatus) => void): Promise<() => void>;
+  /** The Expired message was shown: it is not reported again. */
+  acknowledgeExpiredNotice(): Promise<void>;
   /** Whether the first-run tutorial was finished or skipped (Microsoft Store ticket 15). */
   getTutorialSeen(): Promise<boolean>;
   /** Record that the tutorial was finished or skipped. */

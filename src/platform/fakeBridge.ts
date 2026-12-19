@@ -21,8 +21,31 @@ import {
   type LaserPointerView,
   type LaunchAtSignInBlock,
   type LibraryFolderStatus,
+  type TierStatus,
   type PickedLibraryFolder,
 } from "./bridge";
+
+/**
+ * A tier as the fake reports it, by name: "free", "trial" (10 days left), "premium" (Monthly, renewing in 20 days),
+ * "unlimited", "expired" (Free, with the trial's Expired message waiting) or "offline" (Premium from the saved licence).
+ */
+export function fakeTier(name: string, now = Date.now()): TierStatus {
+  const base: TierStatus = { tier: "free", plan: null, endsAt: null, trialDaysLeft: null, expiredNotice: null, offline: false };
+  switch (name) {
+    case "trial":
+      return { ...base, tier: "trial", trialDaysLeft: 10 };
+    case "premium":
+      return { ...base, tier: "premium", plan: "monthly", endsAt: now + 20 * 86_400_000 };
+    case "offline":
+      return { ...base, tier: "premium", plan: "yearly", endsAt: now + 200 * 86_400_000, offline: true };
+    case "expired":
+      return { ...base, expiredNotice: "trial" };
+    case "unlimited":
+      return { ...base, tier: "unlimited" };
+    default:
+      return base;
+  }
+}
 
 export interface SimulatedShot {
   width: number;
@@ -80,6 +103,10 @@ export interface FakeBridge extends PlatformBridge {
   failNextLaunchAtSignIn(message: string): void;
   /** Mimic the Store build's startup task being decided outside the app (null: the app decides). */
   setLaunchAtSignInBlock(block: LaunchAtSignInBlock | null): void;
+  /** The tier as reported now. */
+  readonly tier: TierStatus;
+  /** Change the tier as Rust would (a purchase, the trial ending): every `onTierChanged` handler is told. */
+  setTier(status: TierStatus): void;
   /** Whether the tutorial is stored as seen. */
   readonly tutorialSeen: boolean;
   /** How many times Settings > Show the tutorial again was used. */
@@ -211,6 +238,8 @@ export function createFakeBridge(
     windows10?: boolean;
     /** Pretend to be the Microsoft Store build (default: the NSIS build). */
     packaged?: boolean;
+    /** The tier to report (Microsoft Store ticket 08); default the Owner build's `unlimited`. See `fakeTier`. */
+    tier?: TierStatus;
     /**
      * Whether the first-run tutorial was already seen (Microsoft Store ticket 15). Default true, so tests that are
      * not about the tutorial never meet it; pass false (or `?tutorial=1`) for a fresh install.
@@ -297,6 +326,8 @@ export function createFakeBridge(
     return stored === null ? (options.tutorialSeen ?? true) : stored === "true";
   };
   let tutorialReplays = 0;
+  let tier: TierStatus = options.tier ?? fakeTier("unlimited");
+  const tierHandlers = new Set<(status: TierStatus) => void>();
   const tutorialReplayHandlers = new Set<() => void>();
   const DEFAULT_LIBRARY_FOLDER = "C:\\Users\\fake\\Pictures\\Sigil (Screenshot Annotation)";
   let chosenLibraryFolder: string | null = null;
@@ -802,6 +833,25 @@ export function createFakeBridge(
     getLaunchAtSignInBlock: async () => launchBlock,
     setLaunchAtSignInBlock: (block) => {
       launchBlock = block;
+    },
+    get tier() {
+      return tier;
+    },
+    setTier: (status) => {
+      tier = status;
+      tierHandlers.forEach((handler) => handler(status));
+    },
+    getTier: async () => tier,
+    onTierChanged: async (handler) => {
+      tierHandlers.add(handler);
+      return () => {
+        tierHandlers.delete(handler);
+      };
+    },
+    acknowledgeExpiredNotice: async () => {
+      if (tier.expiredNotice === null) return;
+      tier = { ...tier, expiredNotice: null };
+      tierHandlers.forEach((handler) => handler(tier));
     },
     get tutorialSeen() {
       return readTutorialSeen();

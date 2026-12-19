@@ -20,6 +20,7 @@ import type {
   OverlayRect,
   PlatformBridge,
   LibraryFolderStatus,
+  TierStatus,
   PickedLibraryFolder,
 } from "./bridge";
 
@@ -175,6 +176,9 @@ export function createTauriBridge(): PlatformBridge {
     getLaunchAtSignIn: () => invoke<boolean>("get_launch_at_sign_in"),
     setLaunchAtSignIn: (enabled) => invoke<void>("set_launch_at_sign_in", { enabled }),
     getLaunchAtSignInBlock: () => invoke<"user" | "policy" | null>("get_launch_at_sign_in_block"),
+    getTier: () => invoke<TierStatus>("get_tier"),
+    onTierChanged: (handler) => listen<TierStatus>("tier-changed", (event) => handler(event.payload)),
+    acknowledgeExpiredNotice: () => invoke<void>("acknowledge_expired_notice"),
     getTutorialSeen: () => invoke<boolean>("get_tutorial_seen"),
     setTutorialSeen: (seen) => invoke<void>("set_tutorial_seen", { seen }),
     replayTutorial: () => invoke<void>("replay_tutorial"),
