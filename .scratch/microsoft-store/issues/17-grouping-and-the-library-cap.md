@@ -22,10 +22,18 @@
 
 **Blocked by:** 08 (tier), 18 (the cap and card); 09 for the card's wording
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Acceptance criteria
 - [ ] Free with a 4-image group and 8 other images: the first 10 in Library order are visible, the group at the boundary is cut, and its tab shows "+N with Premium"
 - [ ] A group with one visible member still shows as a group with the hint
 - [ ] Ungroup or rename in Free rewrites the hidden members too; Undo restores them all
 - [ ] Premium, trial and the NSIS build: no hints, nothing hidden
+
+## Comments
+
+**2026-12-19 (agent):** Built on ticket 18's `capLibrary`, which already cuts a group at the boundary to its newest members and records `hiddenMembers`.
+- `GroupViews.tsx`: the tab shows a button "· +N with Premium" (`hiddenHint`), and a collapsed stack's label and accessible name include the hint. Clicking the hint opens All Captures and scrolls to the upgrade card.
+- A group with one visible member keeps its frame (it is still a group in `arrangeLibrary`; only the display is cut).
+- Group actions (Ungroup, Remove from group, rename, colour) already plan over the full image list (ADR 0013), so hidden members follow. A test checks that Ungroup in Free clears every member's `snGR` record.
+- Tests: four in `Editor.groups.test.tsx` (the hint and the card, one visible member, Ungroup, Premium shows all). Release checklist item added.

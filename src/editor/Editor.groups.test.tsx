@@ -2,10 +2,11 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStubKit, type StubKit } from "../canvas/stubKit";
-import { groupChunkOf } from "../core/annotatedImage";
+import { createFromCapture, encodeLibraryPng, groupChunkOf } from "../core/annotatedImage";
+import { encodeRgbaPng } from "../core/png";
 import type { ArrowAnnotation } from "../core/annotation";
-import { parseGroup } from "../library/libraryGroups";
-import { createFakeBridge, type FakeBridge } from "../platform/fakeBridge";
+import { parseGroup, serializeGroup } from "../library/libraryGroups";
+import { createFakeBridge, fakeTier, type FakeBridge } from "../platform/fakeBridge";
 import { Editor } from "./Editor";
 
 // Library groups (ADR 0013): grouping from the selection, the frame and its tab, collapsing, Group settings, the
@@ -220,5 +221,62 @@ describe("files and groups", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: /^Duplicate$/ }));
     await waitFor(() => expect(bridge.libraryFiles).toHaveLength(4));
     await waitFor(() => expect(within(frame()!).getAllByRole("listitem")).toHaveLength(3));
+  });
+});
+
+describe("groups and the Free tier's Library cap (Microsoft Store ticket 17)", () => {
+  const minute = (m: number) => new Date(2026, 10, 15, 13, m, 0);
+  const label = (at: Date) => `Open image from 15 Nov 2026 13:${String(at.getMinutes()).padStart(2, "0")}:00`;
+
+  /** Free; 8 plain images (13:20 to 13:27), then a group of 4 older ones (13:07 to 13:10): 2 of it fit the cap. */
+  async function cutGroup(groupSize = 4, plainCount = 8) {
+    const bridge = createFakeBridge({ tier: fakeTier("free") });
+    const png = await encodeLibraryPng(createFromCapture(encodeRgbaPng(2, 2, Uint8Array.from(A))));
+    const members = Array.from({ length: groupSize }, (_, k) => bridge.addLibraryFile(png, { capturedAt: minute(10 - k) }));
+    for (let k = 0; k < plainCount; k++) bridge.addLibraryFile(png, { capturedAt: minute(20 + k) });
+    const record = { id: "trip", name: "Trip", color: null, collapsed: false, touchedAt: 0, savedAt: 1 };
+    await bridge.setLibraryGroups(members.map((path) => ({ path, group: serializeGroup(record) })));
+    render(<Editor bridge={bridge} kit={createStubKit()} />);
+    await act(async () => {});
+    return { bridge, members };
+  }
+
+  it("a group at the boundary shows its newest members and +N with Premium on its tab, which leads to the card", async () => {
+    await cutGroup();
+    const group = await waitFor(() => within(strip()).getByRole("group", { name: "Group Trip" }));
+    expect(within(group).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(group).getByRole("button", { name: "· +2 with Premium" })).toBeVisible();
+    expect(within(group).getByRole("button", { name: label(minute(10)) })).toBeVisible();
+    expect(within(group).queryByRole("button", { name: label(minute(8)) })).toBeNull();
+
+    await userEvent.click(within(group).getByRole("button", { name: "· +2 with Premium" }));
+    const grid = screen.getByRole("region", { name: "All Captures" });
+    expect(within(grid).getByRole("complementary", { name: "Your older images are safe" })).toBeVisible();
+  });
+
+  it("one visible member is still shown as a group with the hint", async () => {
+    await cutGroup(3, 9);
+    const group = await waitFor(() => within(strip()).getByRole("group", { name: "Group Trip" }));
+    expect(within(group).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(group).getByRole("button", { name: "· +2 with Premium" })).toBeVisible();
+  });
+
+  it("Ungroup in Free takes the hidden members out too", async () => {
+    const { bridge, members } = await cutGroup();
+    const group = await waitFor(() => within(strip()).getByRole("group", { name: "Group Trip" }));
+    fireEvent.click(within(group).getByRole("button", { name: label(minute(10)) }), { ctrlKey: true });
+    await userEvent.click(within(bar()).getByRole("button", { name: "Ungroup" }));
+    await waitFor(() => {
+      for (const path of members) expect(parseGroup(groupChunkOf(bridge.libraryFiles.find((f) => f.path === path)!.bytes)), path).toBeNull();
+    });
+  });
+
+  it("Premium shows the whole group, with no hint", async () => {
+    const { bridge } = await cutGroup();
+    await waitFor(() => within(strip()).getByRole("group", { name: "Group Trip" }));
+    act(() => bridge.setTier(fakeTier("premium")));
+    const group = within(strip()).getByRole("group", { name: "Group Trip" });
+    expect(within(group).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(group).queryByRole("button", { name: /with Premium/ })).toBeNull();
   });
 });

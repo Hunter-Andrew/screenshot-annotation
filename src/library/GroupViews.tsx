@@ -22,6 +22,14 @@ export interface BlockHandlers {
   onGroupMenu: (event: React.MouseEvent, group: LibraryGroup) => void;
   onToggleGroupCollapsed: (group: LibraryGroup) => void;
   onRename: (group: LibraryGroup, name: string) => void;
+  /** The "+N with Premium" hint on a group the Free tier's Library cap cut (ticket 17): shows the upgrade card. */
+  onHiddenHint?: () => void;
+}
+
+/** "+2 with Premium": the members of `group` the Library cap hides (Microsoft Store ticket 17); "" when none. */
+export function hiddenHint(group: LibraryGroup): string {
+  const n = group.hiddenMembers?.length ?? 0;
+  return n > 0 ? `+${n} with Premium` : "";
 }
 
 interface BlocksProps extends BlockHandlers {
@@ -105,7 +113,7 @@ function GroupFrame(props: BlocksProps & { group: LibraryGroup }) {
 }
 
 /** The tab on a group's frame: ▾ (collapse), the name (double-click to rename) and the count. */
-function GroupTab({ group, onToggleGroupCollapsed, onRename, onGroupMenu }: BlockHandlers & { group: LibraryGroup }) {
+function GroupTab({ group, onToggleGroupCollapsed, onRename, onGroupMenu, onHiddenHint }: BlockHandlers & { group: LibraryGroup }) {
   const [renaming, setRenaming] = useState(false);
   const { record } = group;
   return (
@@ -134,6 +142,16 @@ function GroupTab({ group, onToggleGroupCollapsed, onRename, onGroupMenu }: Bloc
         </span>
       )}
       <span className="lib-group-count">· {group.members.length}</span>
+      {hiddenHint(group) && (
+        <button
+          type="button"
+          className="lib-group-hidden"
+          title="More images in this group are in your Library folder. Upgrade to see them here."
+          onClick={onHiddenHint}
+        >
+          · {hiddenHint(group)}
+        </button>
+      )}
     </div>
   );
 }
@@ -191,7 +209,7 @@ function GroupStack({ group, loader, currentPath, selected, showDetails, onStack
       <button
         type="button"
         className="lib-open"
-        aria-label={`Group ${label}, ${group.members.length} images, collapsed. Click to expand`}
+        aria-label={`Group ${label}, ${group.members.length} images${hiddenHint(group) ? ` (${hiddenHint(group)})` : ""}, collapsed. Click to expand`}
         aria-pressed={isSelected}
         onClick={(event) => onStackClick(event, group)}
       >
@@ -200,11 +218,13 @@ function GroupStack({ group, loader, currentPath, selected, showDetails, onStack
         {showDetails ? (
           <span className="lib-details">
             <span className="lib-stack-name" data-unnamed={group.record.name === ""}>▸ {label}</span> · changed {formatTime(group.sortAt)}
+            {hiddenHint(group) && <span className="lib-group-hidden"> · {hiddenHint(group)}</span>}
           </span>
         ) : (
           <span className="lib-stack-label">
             <span className="lib-stack-name" data-unnamed={group.record.name === ""}>▸ {label}</span>
             <span className="lib-group-count">· {group.members.length}</span>
+            {hiddenHint(group) && <span className="lib-group-hidden"> · {hiddenHint(group)}</span>}
           </span>
         )}
       </button>

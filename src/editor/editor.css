@@ -1100,3 +1100,15 @@
   color: var(--accent-text);
   font-weight: 600;
 }
+/* A group the Free tier's Library cap cut (Microsoft Store ticket 17). */
+.lib-group-hidden {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.editor button.lib-group-hidden {
+  border: none;
+  background: none;
+  padding: 0 2px;
+  font: inherit;
+  cursor: pointer;
+}

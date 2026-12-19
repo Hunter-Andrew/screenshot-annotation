@@ -879,6 +879,11 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
     onGroupMenu: openGroupMenu,
     onToggleGroupCollapsed: (group: LibraryGroup) => setCollapsed(group, !group.record.collapsed),
     onRename: renameGroup,
+    // A group the Library cap cut: the grid, scrolled to its upgrade card (Microsoft Store ticket 17).
+    onHiddenHint: () => {
+      setScreen("grid");
+      requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(".upgrade-card")?.scrollIntoView?.({ block: "center" })));
+    },
   };
   const selectionBar =
     selection.selected.size > 0 ? (
