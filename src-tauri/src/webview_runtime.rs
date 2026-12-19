@@ -1,6 +1,6 @@
 //! The WebView2 runtime check (Microsoft Store ticket 03). Every window of the app is a WebView2
 //! webview. Windows 11 ships the runtime, but Windows 10 does not guarantee it, and an MSIX package
-//! cannot run its installer (ADR 0013 rejected bundling a fixed-version runtime). Without this check
+//! cannot run its installer (ADR 0014 rejected bundling a fixed-version runtime). Without this check
 //! a missing runtime leaves no window and no clue. So before Tauri starts, ask the WebView2 loader
 //! for the installed version. If there is none, say so in a plain Windows message box that offers
 //! Microsoft's download page, then exit.

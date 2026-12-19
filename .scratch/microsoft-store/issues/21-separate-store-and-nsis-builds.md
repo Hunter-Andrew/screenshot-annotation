@@ -1,6 +1,6 @@
 # 21: Compile the Store exe and the NSIS exe separately
 
-**Why:** the CI `msix` job packs the very exe the NSIS installer holds. If that exe decided "unlimited" by "not installed from the Store", a Store user could copy it out of its install folder and run it unlimited (ADR 0013, 2026-12-18).
+**Why:** the CI `msix` job packs the very exe the NSIS installer holds. If that exe decided "unlimited" by "not installed from the Store", a Store user could copy it out of its install folder and run it unlimited (ADR 0014, 2026-12-18).
 
 **What to build:**
 - **The feature:** a Cargo feature `unlimited` (off by default) in `src-tauri/Cargo.toml`. With it, the tier is always unlimited (ticket 08). Without it, the tiers apply, and an unpackaged run is Free.

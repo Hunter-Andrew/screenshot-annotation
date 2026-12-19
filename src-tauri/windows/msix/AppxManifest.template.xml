@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  MSIX manifest for the Microsoft Store build (ADR 0013, Microsoft Store ticket 04). scripts/msix.mjs fills
+  MSIX manifest for the Microsoft Store build (ADR 0014, Microsoft Store ticket 04). scripts/msix.mjs fills
   the double-brace placeholders from identity.json (package identity) and tauri.conf.json (version), so the version
   can never disagree with the app's.
 -->
@@ -19,7 +19,7 @@
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
-  <!-- Windows 10 1809 and later (ADR 0013). -->
+  <!-- Windows 10 1809 and later (ADR 0014). -->
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>

@@ -1,5 +1,5 @@
 //! Whether this run has MSIX package identity, i.e. was installed from the Microsoft Store build
-//! (ADR 0013). It picks how launch at sign-in works and whether "Check for updates" is offered
+//! (ADR 0014). It picks how launch at sign-in works and whether "Check for updates" is offered
 //! (Microsoft Store tickets 05 and 06). It never decides the tier: that is fixed when the exe is
 //! compiled (ticket 21), so a Store exe copied out of its folder gains nothing from being unpackaged.
 

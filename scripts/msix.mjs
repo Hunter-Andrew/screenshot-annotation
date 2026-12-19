@@ -1,4 +1,4 @@
-// Packs the Microsoft Store build (ADR 0013, Microsoft Store ticket 04): the release exe that `tauri build`
+// Packs the Microsoft Store build (ADR 0014, Microsoft Store ticket 04): the release exe that `tauri build`
 // already made, the MSIX images and a manifest filled from src-tauri/windows/msix/identity.json and the
 // version in tauri.conf.json. Windows only past the staging step: it needs makepri, makeappx and (for the
 // test-signed copy) signtool from the Windows SDK that GitHub's windows-latest runner has.

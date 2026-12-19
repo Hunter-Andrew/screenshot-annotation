@@ -1,6 +1,6 @@
 # 03: Explain a missing WebView2 runtime instead of failing silently
 
-**What to build:** Windows 10 does not guarantee the WebView2 runtime, and an MSIX package cannot run its installer (ADR 0013 rejected bundling a fixed-version runtime). At start-up, before any webview is created, check for the runtime (`GetAvailableCoreWebView2BrowserVersionString`, through `webview2-com` or the WebView2 loader). If it is missing, show a native Windows message box naming the problem with a link to Microsoft's WebView2 download page, then exit cleanly. Log it in the diagnostics log. The Store listing's description and system requirements mention WebView2 (ticket 12).
+**What to build:** Windows 10 does not guarantee the WebView2 runtime, and an MSIX package cannot run its installer (ADR 0014 rejected bundling a fixed-version runtime). At start-up, before any webview is created, check for the runtime (`GetAvailableCoreWebView2BrowserVersionString`, through `webview2-com` or the WebView2 loader). If it is missing, show a native Windows message box naming the problem with a link to Microsoft's WebView2 download page, then exit cleanly. Log it in the diagnostics log. The Store listing's description and system requirements mention WebView2 (ticket 12).
 
 **Blocked by:** None
 

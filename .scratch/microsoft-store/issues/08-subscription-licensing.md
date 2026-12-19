@@ -2,7 +2,7 @@
 
 **What to build:** a Rust `licensing` module that decides the app's **tier** and reports it through the Platform bridge (spec: Licensing, items 1 to 6 and 17). Rust is the authority: the editor asks, and does not decide for itself.
 
-- **Compiled with the `unlimited` feature (the NSIS build):** always unlimited, with no tier shown (ADR 0013, ticket 21). **Unpackaged without that feature** (a Store exe copied out of its folder): Free, with no trial and no Store check.
+- **Compiled with the `unlimited` feature (the NSIS build):** always unlimited, with no tier shown (ADR 0014, ticket 21). **Unpackaged without that feature** (a Store exe copied out of its folder): Free, with no trial and no Store check.
 - **Premium (subscribed):** a valid licence on either subscription add-on (Monthly or Yearly, by their Store IDs, kept in one constant). Read through `Windows.Services.Store.StoreContext` (`windows` crate, `Services_Store` feature):
   - checked at start-up, on `OfflineLicensesChanged`, after a purchase, and when a known end date passes while the app runs
   - the licence gives `IsActive`, the end date and the plan

@@ -129,7 +129,7 @@ jobs:
         run: node scripts/third-party-notices.mjs --check
 
       # Per-user NSIS installer (installMode "currentUser" in src-tauri/tauri.conf.json, ADR 0001): the Owner build,
-      # Andrew's own copy, compiled with the `unlimited` feature (no tiers or limits; ADR 0013, Microsoft Store ticket 21).
+      # Andrew's own copy, compiled with the `unlimited` feature (no tiers or limits; ADR 0014, Microsoft Store ticket 21).
       # Signed with Azure Trusted Signing when the AZURE_* secrets and TRUSTED_SIGNING_* variables
       # exist (ADR 0006); otherwise the build is unsigned, as before.
       - name: Install signing tool
@@ -162,7 +162,7 @@ jobs:
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
 
-  # Microsoft Store build (ADR 0013, Microsoft Store tickets 04 and 21): compiles its own exe WITHOUT the
+  # Microsoft Store build (ADR 0014, Microsoft Store tickets 04 and 21): compiles its own exe WITHOUT the
   # `unlimited` feature (the build job's exe is the Owner build and must never reach the Store; msix.mjs refuses
   # it), then packs it into an MSIX package and the .msixupload that Partner Center takes. A separate job that
   # `release` does not need, so a packaging problem never stops the NSIS installer or a GitHub Release. Branches without this job (made before

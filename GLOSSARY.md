@@ -112,7 +112,7 @@ A global hotkey (default Alt+E, changed in Settings > Shortcuts) that opens the 
 _Avoid_: Show-editor key, window hotkey
 
 **Tier**:
-What the Store build of the app allows, decided by the Microsoft Store subscription (ADR 0013).
+What the Store build of the app allows, decided by the Microsoft Store subscription (ADR 0014).
 - **Free:** the permanent free version. It has a **daily limit** of 10 annotated images a day, and only the 10 most recent images are in the Library.
 - **Premium:** no limits. It comes from a **Subscription** (Monthly or Yearly, bought in the Store) or from the **Premium trial**, 3 weeks of Premium the app gives a new install with no card.
 - **Expired:** a Premium trial or Subscription that has ended; the app is then Free.

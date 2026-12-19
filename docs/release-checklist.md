@@ -84,7 +84,7 @@ Already checked on earlier releases and only worth repeating if the installer or
 
 ## MSIX (Microsoft Store build)
 
-Microsoft Store ticket 04 and ADR 0013. Each CI run's **Sigil-MSIX** artifact holds an unsigned `.msix`, a `.msixupload` for Partner Center and, when the test certificate is configured, a `_test-signed.msix` to install by hand. Until `src-tauri/windows/msix/identity.json` holds the real Partner Center identity, CI warns that the identity is a placeholder.
+Microsoft Store ticket 04 and ADR 0014. Each CI run's **Sigil-MSIX** artifact holds an unsigned `.msix`, a `.msixupload` for Partner Center and, when the test certificate is configured, a `_test-signed.msix` to install by hand. Until `src-tauri/windows/msix/identity.json` holds the real Partner Center identity, CI warns that the identity is a placeholder.
 
 **One-time setup of the test certificate** (personal PC, PowerShell; the subject must equal `publisher` in `identity.json` exactly, so make a new certificate when the real identity arrives):
 

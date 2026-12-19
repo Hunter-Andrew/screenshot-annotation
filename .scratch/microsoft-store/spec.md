@@ -2,7 +2,7 @@
 
 Status: needs-triage
 
-Decided with Andrew on 2026-12-12. The decision record is [ADR 0013](../../docs/adr/0013-microsoft-store-msix-subscription.md).
+Decided with Andrew on 2026-12-12. The decision record is [ADR 0014](../../docs/adr/0014-microsoft-store-msix-subscription.md).
 
 ## Problem statement
 
@@ -12,7 +12,7 @@ Sigil is free, MIT-licensed and shipped as an unsigned NSIS installer from publi
 
 1. **Store subscription:** payment through a Store subscription add-on, with a one-month free trial.
 2. **MSIX packaging:** the Store signs and updates the package.
-3. **Packaged vs unpackaged behaviour:** the app behaves the same packaged or not and checks at run time (ADR 0013). Packaged, it uses a `StartupTask` for launch at sign-in and has no "Check for updates".
+3. **Packaged vs unpackaged behaviour:** the app behaves the same packaged or not and checks at run time (ADR 0014). Packaged, it uses a `StartupTask` for launch at sign-in and has no "Check for updates".
 4. **Windows 10 and 11:** minimum Windows 10 1809 (10.0.17763.0). The known Windows 10 gaps (tickets 02, 03) are fixed.
 5. **Licence and website:** the licence becomes proprietary, third-party notices ship in the app, and a public website hosts the privacy policy and support contact.
 6. **CI:** the MSIX job is added beside the existing NSIS build. The NSIS build stays for good for Andrew's own use; only its public parts (public Releases, checksums, attestation) are retired after the first Store release (ticket 14).
@@ -36,7 +36,7 @@ This replaces the subscription-only plan of 2026-12-13: a card-required Store tr
    - uninstalling and reinstalling restarts it, because MSIX removes the app's data on uninstall
    - moving the PC's clock back extends it
 4. **Expired:** a Premium trial or subscription that has ended. The app is then Free and says so once: "Your Premium trial has ended. Sigil is now Free: 10 annotated images a day and 10 images in the Library. Your images are all still in the Library folder." The message has Upgrade and OK.
-5. **The NSIS build** has no tiers: always unlimited (ADR 0013). This is decided **when the exe is compiled**, never at run time: only the NSIS build is compiled with the `unlimited` Cargo feature (ticket 21). The Store's exe, copied out of its install folder and run on its own, has no package identity, so it cannot check a subscription and is simply **Free, with no trial**.
+5. **The NSIS build** has no tiers: always unlimited (ADR 0014). This is decided **when the exe is compiled**, never at run time: only the NSIS build is compiled with the `unlimited` Cargo feature (ticket 21). The Store's exe, copied out of its install folder and run on its own, has no package identity, so it cannot check a subscription and is simply **Free, with no trial**.
 6. **Kept free for now** (Andrew may revisit): the laser pointer, drawing mode and grouping (ticket 17).
 
 ### Daily limit (ticket 20)
@@ -70,7 +70,7 @@ This replaces the subscription-only plan of 2026-12-13: a card-required Store tr
 
 ## Answered by Andrew (2026-12-13)
 
-- **NSIS build:** kept for Andrew's own use: no Store, no licensing, no subscription, never published (ADR 0013). This replaces the work laptop question.
+- **NSIS build:** kept for Andrew's own use: no Store, no licensing, no subscription, never published (ADR 0014). This replaces the work laptop question.
 - **Existing settings:** the Store build starts fresh; no import.
 - **Website, old Releases, Store name:** on Andrew's to-do list ([andrew-todo.md](andrew-todo.md)). Releases of a private repository become private too, so the to-do is to check that, and delete them only if they are still reachable.
 - **Launch at sign-in turned off in Task Manager:** fine for Settings to point the user to Windows to turn it back on.

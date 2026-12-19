@@ -8,7 +8,7 @@ name = "screenshot_annotation_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
-# The Owner build (the NSIS installer, Andrew's own copy): no tiers or limits (ADR 0013, Microsoft Store
+# The Owner build (the NSIS installer, Andrew's own copy): no tiers or limits (ADR 0014, Microsoft Store
 # ticket 21). Only CI's NSIS build passes it; the Microsoft Store build must never be compiled with it.
 unlimited = []
 

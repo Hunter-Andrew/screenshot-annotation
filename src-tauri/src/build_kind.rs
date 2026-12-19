@@ -1,4 +1,4 @@
-//! Which exe this is (ADR 0013, Microsoft Store ticket 21). Decided when the exe is compiled, never by
+//! Which exe this is (ADR 0014, Microsoft Store ticket 21). Decided when the exe is compiled, never by
 //! where it runs from, so a Store exe copied out of its install folder gains nothing:
 //!
 //! - **Owner:** compiled with the `unlimited` Cargo feature. The NSIS build, for Andrew's own use only. No

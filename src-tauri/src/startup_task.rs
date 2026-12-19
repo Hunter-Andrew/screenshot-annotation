@@ -1,6 +1,6 @@
 //! Launch at sign-in for the Microsoft Store build (Microsoft Store ticket 05). A packaged app's writes
 //! to the HKCU Run key are redirected into its private registry copy, which Windows never reads at
-//! sign-in (ADR 0013). So when packaged, the manifest's `windows.startupTask` (TaskId `SigilStartup`,
+//! sign-in (ADR 0014). So when packaged, the manifest's `windows.startupTask` (TaskId `SigilStartup`,
 //! src-tauri/windows/msix/AppxManifest.template.xml) is used instead, through `StartupTask`.
 //!
 //! Unlike the Run key, a task the user turned off in Task Manager or Settings > Apps > Startup
