@@ -7,6 +7,18 @@ use std::io::Cursor;
 /// Longest edge of a thumbnail in pixels: twice the 230 px grid cards, so they stay sharp on a
 /// high-DPI screen, and the strip uses the same file.
 pub const THUMB_EDGE: u32 = 460;
+/// Longest edge of the large thumbnail the grid asks for above 200% zoom: twice a 600% card (1380 px).
+/// An image no bigger than this is shown from its own file, with no thumbnail made.
+pub const LARGE_THUMB_EDGE: u32 = 2760;
+
+/// The width and height a PNG's header gives, or None for bytes that do not start like a PNG.
+pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
+    if bytes.len() < 24 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" || &bytes[12..16] != b"IHDR" {
+        return None;
+    }
+    let word = |at: usize| u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]);
+    Some((word(16), word(20)))
+}
 
 /// Size of a thumbnail for a `width` x `height` image: the longest edge becomes `edge`; images already
 /// that small are not enlarged.
@@ -92,6 +104,13 @@ pub fn make_thumbnail(png_bytes: &[u8], edge: u32) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn png_size_reads_the_header_and_refuses_anything_else() {
+        assert_eq!(png_size(&encode(3, 2, png::ColorType::Rgba, &[0; 24])), Some((3, 2)));
+        assert_eq!(png_size(b"not a png at all, not at all"), None);
+        assert_eq!(png_size(&[]), None);
+    }
 
     fn encode(width: u32, height: u32, color: png::ColorType, data: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();

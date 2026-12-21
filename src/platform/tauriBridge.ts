@@ -157,7 +157,7 @@ export function createTauriBridge(): PlatformBridge {
       if (!file) throw new Error("not a file in the Library");
       return file;
     },
-    getThumbnail: async (path) => new Uint8Array(asBuffer(await invoke<ArrayBuffer>("library_thumbnail", { path }))),
+    getThumbnail: async (path, options) => new Uint8Array(asBuffer(await invoke<ArrayBuffer>("library_thumbnail", { path, large: options?.large === true }))),
     trashLibraryFiles: (paths) => invoke<string[]>("library_trash", { paths }),
     restoreLibraryFiles: (paths) => invoke<{ from: string; to: string }[]>("library_restore", { paths }),
     forgetTrashedFiles: (paths) => invoke<void>("library_forget", { paths }),

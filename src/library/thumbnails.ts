@@ -35,7 +35,8 @@ interface Job {
 
 export function createThumbnailLoader(
   bridge: Pick<PlatformBridge, "getThumbnail">,
-  options: { concurrency?: number; cacheSize?: number } = {},
+  /** `large`: the grid's large thumbnails (above 200% zoom), from their own cache. */
+  options: { concurrency?: number; cacheSize?: number; large?: boolean } = {},
 ): ThumbnailLoader {
   const concurrency = options.concurrency ?? THUMBNAIL_CONCURRENCY;
   const cacheSize = options.cacheSize ?? THUMBNAIL_CACHE_SIZE;
@@ -64,7 +65,7 @@ export function createThumbnailLoader(
         continue;
       }
       running++;
-      bridge.getThumbnail(job.image.path).then(
+      bridge.getThumbnail(job.image.path, options.large ? { large: true } : undefined).then(
         (png) => {
           if (disposed) return;
           const url = URL.createObjectURL(new Blob([png as BlobPart], { type: "image/png" }));

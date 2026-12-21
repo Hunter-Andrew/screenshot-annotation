@@ -593,6 +593,27 @@ describe("the grid's zoom", () => {
     expect(bridge.imageSettings.libraryGridZoom).toBe(90);
   });
 
+  it("goes up to 600%, and above 200% the previews use large thumbnails", async () => {
+    const bridge = createFakeBridge();
+    await openEditor(bridge);
+    await capture(bridge, A, T1);
+    await userEvent.click(within(strip()).getByRole("button", { name: "All Captures (1)" }));
+    const zoomIn = () => within(grid()).getByRole("button", { name: "Zoom in" });
+    for (let i = 0; i < 5; i++) await userEvent.click(zoomIn());
+    expect(zoomLevel()).toHaveTextContent("200%");
+    await settle();
+    expect(bridge.largeThumbnailRequests).toEqual([]);
+
+    await userEvent.click(zoomIn());
+    expect(zoomLevel()).toHaveTextContent("250%");
+    await waitFor(() => expect(bridge.largeThumbnailRequests).toHaveLength(1));
+    for (let i = 0; i < 4; i++) await userEvent.click(zoomIn());
+    expect(zoomLevel()).toHaveTextContent("600%");
+    expect(thumbWidth()).toBe("1380px");
+    expect(zoomIn()).toBeDisabled();
+    expect(bridge.largeThumbnailRequests).toHaveLength(1); // remembered, not asked for again
+  });
+
   it("is kept between launches", async () => {
     const bridge = createFakeBridge();
     const kit = createStubKit();

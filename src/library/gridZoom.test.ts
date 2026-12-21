@@ -6,7 +6,9 @@ describe("Library grid zoom", () => {
     expect(zoomIn(100)).toBe(110);
     expect(zoomOut(100)).toBe(90);
     expect(zoomOut(75)).toBe(67);
-    expect(zoomIn(200)).toBe(200);
+    expect(zoomIn(200)).toBe(250);
+    expect(zoomIn(400)).toBe(500);
+    expect(zoomIn(600)).toBe(600);
     expect(zoomOut(50)).toBe(50);
     let z = 50;
     const seen = [z];
@@ -24,5 +26,6 @@ describe("Library grid zoom", () => {
     expect(gridThumbSize(100)).toEqual({ width: 230, height: 144 });
     expect(gridThumbSize(50)).toEqual({ width: 115, height: 72 });
     expect(gridThumbSize(200)).toEqual({ width: 460, height: 288 });
+    expect(gridThumbSize(600)).toEqual({ width: 1380, height: 864 });
   });
 });

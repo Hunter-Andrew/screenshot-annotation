@@ -199,9 +199,10 @@ export interface PlatformBridge {
   readLibraryFile(path: string): Promise<LibraryFile>;
   /**
    * A small PNG (longest edge about 460 px) of the image's visible pixels, from a disposable cache in
-   * local app data (never under Pictures). Rejects if the file is gone or unreadable.
+   * local app data (never under Pictures). Rejects if the file is gone or unreadable. `large` (the grid above
+   * 200% zoom) asks for one with a longest edge up to 2760 px; an image no bigger than that comes as it is.
    */
-  getThumbnail(path: string): Promise<Uint8Array>;
+  getThumbnail(path: string, options?: { large?: boolean }): Promise<Uint8Array>;
   /**
    * Delete from the Library Strip or grid: move each file to the Windows Recycle Bin, with no
    * confirmation. Resolves to the paths that were moved; a file already gone is skipped, not an error.

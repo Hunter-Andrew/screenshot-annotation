@@ -61,9 +61,9 @@
 //!   collapsed to one slim row. The panel icon in the strip's header changes it; it is kept between launches.
 //! - `toolColumnCollapsed` (false by default): whether the tool column on the left of the editor is collapsed to
 //!   a thin column of icons. The panel icon in its header changes it; it is kept between launches.
-//! - `libraryGridZoom` (one of 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200; default 100): how big the
-//!   previews in the Library grid are, in percent. Its - and + buttons and Ctrl + the mouse wheel change it; it
-//!   is kept between launches. Any other number is 100.
+//! - `libraryGridZoom` (one of 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500, 600;
+//!   default 100): how big the previews in the Library grid are, in percent. Its - and + buttons and Ctrl + the
+//!   mouse wheel change it; it is kept between launches. Any other number is 100.
 //! - `appTheme`: "system" (the default, also when the field is missing or not one of these: follow Windows),
 //!   "dark" or "light": the app's own colours in every window. The sun/moon button in the editor's top bar sets
 //!   "dark" or "light"; setting the field back to "system" (with the app closed) follows Windows again.
@@ -252,7 +252,7 @@ pub const BLANK_HEIGHT: Range = Range { min: 1, max: 8192, default: 1080 };
 pub const TEXT_MAX_HEIGHT_RATIO: DecimalRange = DecimalRange { min: 0.5, max: 20.0, default: 0.7 };
 pub const DEFAULT_DARK_BACKGROUND: &str = "#191919";
 /// The Library grid's zoom steps in percent; `LIBRARY_GRID_ZOOMS` in src/library/gridZoom.ts must match.
-pub const LIBRARY_GRID_ZOOMS: [u32; 11] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
+pub const LIBRARY_GRID_ZOOMS: [u32; 16] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500, 600];
 pub const DEFAULT_LIBRARY_GRID_ZOOM: u32 = 100;
 
 /// True for `#` followed by exactly six hex digits (either case).
@@ -1404,7 +1404,7 @@ mod tests {
         let refused = set_library_grid_zoom(&dir, &mut s, 140).unwrap_err();
         assert_eq!(refused.kind(), io::ErrorKind::InvalidInput);
         assert_eq!(s.library_grid_zoom, 150);
-        for (stored, expected) in [("50", 50), ("200", 200), ("140", 100), ("75.5", 100), (r#""125""#, 100), ("null", 100), ("-50", 100)] {
+        for (stored, expected) in [("50", 50), ("600", 600), ("140", 100), ("700", 100), ("75.5", 100), (r#""125""#, 100), ("null", 100), ("-50", 100)] {
             fs::write(dir.join(FILE_NAME), format!(r#"{{"libraryGridZoom":{stored}}}"#)).unwrap();
             assert_eq!(load(&dir).library_grid_zoom, expected, "stored {stored}");
         }

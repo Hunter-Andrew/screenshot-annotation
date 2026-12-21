@@ -5,7 +5,7 @@ import { type BlockHandlers, LibraryBlocks } from "./GroupViews";
 import type { LibraryBlock } from "./libraryGroups";
 import { blocksByDate, type LibraryImage } from "./libraryModel";
 import type { ThumbnailLoader } from "./thumbnails";
-import { DEFAULT_LIBRARY_GRID_ZOOM, gridThumbSize, LIBRARY_GRID_ZOOMS, zoomIn, zoomOut } from "./gridZoom";
+import { DEFAULT_LIBRARY_GRID_ZOOM, gridThumbSize, LARGE_THUMBNAILS_ABOVE, LIBRARY_GRID_ZOOMS, zoomIn, zoomOut } from "./gridZoom";
 
 /** How far the wheel must turn (in pixels; one mouse notch is about 100) before Ctrl + wheel takes one zoom step. */
 const WHEEL_STEP = 50;
@@ -20,6 +20,8 @@ interface Props extends BlockHandlers {
   selectionBar?: React.ReactNode;
   loaded: boolean;
   loader: ThumbnailLoader;
+  /** Large thumbnails, for a zoom above `LARGE_THUMBNAILS_ABOVE`. */
+  largeLoader: ThumbnailLoader;
   currentPath: string | null;
   selected: ReadonlySet<string>;
   /** The capture hotkey for the empty state; null until known. */
@@ -88,8 +90,10 @@ function ZoomControls({ zoom, onZoom }: { zoom: number; onZoom: (zoom: number) =
 
 /** The full-window grid of every capture, grouped under date headings. It replaces the editor window's contents. */
 export function LibraryGrid(props: Props) {
-  const { images, blocks, loaded, loader, currentPath, selected, hotkey, now, status, selectionBar } = props;
+  const { images, blocks, loaded, currentPath, selected, hotkey, now, status, selectionBar } = props;
   const sections = blocksByDate(blocks, now);
+  // A preview keeps showing the small thumbnail while its large one loads (and the other way round).
+  const loader = props.zoom > LARGE_THUMBNAILS_ABOVE ? props.largeLoader : props.loader;
   const body = useRef<HTMLDivElement>(null);
   useCtrlWheelZoom(body, props.zoom, props.onZoom);
   const thumb = gridThumbSize(props.zoom);

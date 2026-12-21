@@ -130,6 +130,8 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   const reportRef = useRef<(message: string) => void>(() => {});
   const groupActions = useLibraryGroups({ bridge, getImages: library.getImages, refresh: library.refresh, report: (m) => reportRef.current(m) });
   const thumbnails = useMemo(() => createThumbnailLoader(bridge), [bridge]);
+  // The grid above 200% zoom: big previews need big thumbnails. Fewer are on screen, so fewer are kept.
+  const largeThumbnails = useMemo(() => createThumbnailLoader(bridge, { large: true, concurrency: 2, cacheSize: 40 }), [bridge]);
   const [screen, setScreen] = useState<"editor" | "grid">("editor");
   const screenRef = useRef(screen);
   screenRef.current = screen;
@@ -1359,6 +1361,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           images={library.images}
           loaded={library.loaded}
           loader={thumbnails}
+          largeLoader={largeThumbnails}
           currentPath={current?.persister.path ?? null}
           selected={selection.selected}
           hotkey={hotkey}

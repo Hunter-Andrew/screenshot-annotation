@@ -54,6 +54,8 @@ export interface FakeBridge extends PlatformBridge {
   readonly restoredPaths: string[];
   /** Paths `getThumbnail` was asked for, in order. */
   readonly thumbnailRequests: string[];
+  /** The paths large thumbnails were asked for (the grid above 200% zoom). */
+  readonly largeThumbnailRequests: string[];
   /** How many times the Library was listed. */
   readonly libraryListings: number;
   /** Like Explorer: drop a PNG into the Library folder. `path` defaults to a name made from `capturedAt`. */
@@ -332,6 +334,7 @@ export function createFakeBridge(
   const trashedPaths: string[] = [];
   const restoredPaths: string[] = [];
   const thumbnailRequests: string[] = [];
+  const largeThumbnailRequests: string[] = [];
   let libraryListings = 0;
   let trashFailure: string | null = null;
   let restoreFails = false;
@@ -655,8 +658,8 @@ export function createFakeBridge(
       if (!file) throw new Error("not a file in the Library");
       return { path: file.path, png: file.bytes };
     },
-    getThumbnail: async (path) => {
-      thumbnailRequests.push(path);
+    getThumbnail: async (path, options) => {
+      (options?.large ? largeThumbnailRequests : thumbnailRequests).push(path);
       const file = libraryFiles.find((f) => f.path === path);
       if (!file) throw new Error("not a file in the Library");
       return file.bytes; // the real one is smaller; the picture is the same
@@ -712,6 +715,7 @@ export function createFakeBridge(
     trashedPaths,
     restoredPaths,
     thumbnailRequests,
+    largeThumbnailRequests,
     get libraryListings() {
       return libraryListings;
     },

@@ -1053,8 +1053,10 @@ async fn library_set_groups(app: AppHandle, changes: Vec<GroupChange>) -> Result
                 continue;
             }
             if let (Some(dir), Some(before), Some(after)) = (&thumbs, before, library_index::scan_one(&file)) {
-                let from = dir.join(library_index::thumbnail_name(&before, thumbnail::THUMB_EDGE));
-                let _ = std::fs::rename(from, dir.join(library_index::thumbnail_name(&after, thumbnail::THUMB_EDGE)));
+                for edge in [thumbnail::THUMB_EDGE, thumbnail::LARGE_THUMB_EDGE] {
+                    let from = dir.join(library_index::thumbnail_name(&before, edge));
+                    let _ = std::fs::rename(from, dir.join(library_index::thumbnail_name(&after, edge)));
+                }
             }
             written.push(change.path);
         }
@@ -1100,7 +1102,10 @@ async fn library_list(app: AppHandle) -> Result<Vec<LibraryItem>, String> {
         // briefly unreachable (a sync client mid-update), and the cache is cheap to keep but slow to rebuild.
         if !listed.is_empty() {
             if let Ok(dir) = thumbnail_dir(&app) {
-                let keep = listed.iter().map(|l| library_index::thumbnail_name(&l.file, thumbnail::THUMB_EDGE)).collect();
+                let keep = listed
+                    .iter()
+                    .flat_map(|l| [thumbnail::THUMB_EDGE, thumbnail::LARGE_THUMB_EDGE].map(|edge| library_index::thumbnail_name(&l.file, edge)))
+                    .collect();
                 library_index::prune_thumbnails(&dir, &keep);
             }
         }
@@ -1148,9 +1153,11 @@ async fn library_read(app: AppHandle, path: String) -> Result<Response, String> 
 }
 
 /// A thumbnail PNG of a Library file, from the cache in local app data or made now and cached. Never
-/// writes under Pictures.
+/// writes under Pictures. `large` (the grid above 200% zoom) asks for one up to `LARGE_THUMB_EDGE`; an image
+/// no bigger than that is sent as it is, so nothing is cached for it.
 #[tauri::command]
-async fn library_thumbnail(app: AppHandle, path: String) -> Result<Response, String> {
+async fn library_thumbnail(app: AppHandle, path: String, large: Option<bool>) -> Result<Response, String> {
+    let edge = if large == Some(true) { thumbnail::LARGE_THUMB_EDGE } else { thumbnail::THUMB_EDGE };
     tauri::async_runtime::spawn_blocking(move || {
         let root = library_root(&app)?;
         let file = library::library_file_in(&root, std::path::Path::new(&path)).ok_or("not a file in the Library")?;
@@ -1164,11 +1171,15 @@ async fn library_thumbnail(app: AppHandle, path: String) -> Result<Response, Str
             bytes: meta.len(),
             path: file.clone(),
         };
-        let cached = thumbnail_dir(&app)?.join(library_index::thumbnail_name(&scanned, thumbnail::THUMB_EDGE));
+        let cached = thumbnail_dir(&app)?.join(library_index::thumbnail_name(&scanned, edge));
         if let Ok(png) = std::fs::read(&cached) {
             return Ok(Response::new(png));
         }
-        let thumb = thumbnail::make_thumbnail(&std::fs::read(&file).map_err(|e| e.to_string())?, thumbnail::THUMB_EDGE)?;
+        let bytes = std::fs::read(&file).map_err(|e| e.to_string())?;
+        if edge == thumbnail::LARGE_THUMB_EDGE && thumbnail::png_size(&bytes).is_some_and(|(w, h)| w.max(h) <= edge) {
+            return Ok(Response::new(bytes));
+        }
+        let thumb = thumbnail::make_thumbnail(&bytes, edge)?;
         // The cache is a convenience: a failed write only means this thumbnail is made again next time.
         let _ = library::write_atomic(&cached, &thumb);
         Ok(Response::new(thumb))
