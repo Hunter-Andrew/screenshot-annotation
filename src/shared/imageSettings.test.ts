@@ -13,6 +13,7 @@ describe("sanitizeImageSettings", () => {
       outsideDarkness: 95,
       libraryStripCollapsed: false,
       toolColumnCollapsed: false,
+      libraryGridZoom: 100,
       appTheme: "system",
       textAutoWiden: true,
       textMaxHeightRatio: 0.7,
@@ -25,10 +26,12 @@ describe("sanitizeImageSettings", () => {
 
   it("keeps valid values, clamps numbers into their range, and defaults anything that is not a whole number", () => {
     const value = sanitizeImageSettings({ background: "white", checkerboard: "dark", canvasMargin: 3, outsideDarkness: "x", showOutsideDefault: false });
-    expect(value).toEqual({ background: "white", checkerboard: "dark", canvasMargin: 3, cropMargin: 150, fitEnlarges: true, darkBackground: "#191919", outsideDarkness: 95, libraryStripCollapsed: false, toolColumnCollapsed: false, appTheme: "system", textAutoWiden: true, textMaxHeightRatio: 0.7, textMinWidth: 240, blankWidth: 1920, blankHeight: 1080 });
+    expect(value).toEqual({ background: "white", checkerboard: "dark", canvasMargin: 3, cropMargin: 150, fitEnlarges: true, darkBackground: "#191919", outsideDarkness: 95, libraryStripCollapsed: false, toolColumnCollapsed: false, libraryGridZoom: 100, appTheme: "system", textAutoWiden: true, textMaxHeightRatio: 0.7, textMinWidth: 240, blankWidth: 1920, blankHeight: 1080 });
     expect(sanitizeImageSettings({ canvasMargin: 1.5, outsideDarkness: 100 })).toMatchObject({ canvasMargin: 16, outsideDarkness: 99.9 });
     expect(sanitizeImageSettings({ appTheme: "light" }).appTheme).toBe("light");
     expect(sanitizeImageSettings({ appTheme: "pink" }).appTheme).toBe("system");
+    expect(sanitizeImageSettings({ libraryGridZoom: 175 }).libraryGridZoom).toBe(175);
+    for (const bad of [140, "125", null, 0]) expect(sanitizeImageSettings({ libraryGridZoom: bad }).libraryGridZoom).toBe(100);
   });
 
   it("the margins reach 0, and the crop margin 400; the dark background must be #RRGGBB (lower-cased) or is the default", () => {

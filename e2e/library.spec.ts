@@ -148,3 +148,35 @@ test("right-click Duplicate: from the canvas it opens the copy; from the Library
   await expect(cards.nth(1)).toHaveAttribute("aria-current", "true");
   await expect(strip(page).locator(".lib-thumb img")).toHaveCount(4);
 });
+
+test("the grid zooms with - and + and with Ctrl + the wheel, and keeps its zoom across a restart", async ({ page }) => {
+  await page.goto("/");
+  await capture(page, T1, 40);
+  await capture(page, T2, 120);
+  await strip(page).getByRole("button", { name: "All Captures (2)" }).click();
+  const grid = page.getByRole("region", { name: "All Captures" });
+  const level = grid.getByRole("button", { name: /^Zoom \d+%/ });
+  const cardWidth = () => open(page, "15 Nov 2026 13:45:01", grid).evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  await expect(level).toHaveText("100%");
+  expect(await cardWidth()).toBe(234);
+
+  await grid.getByRole("button", { name: "Zoom in" }).click();
+  await expect(level).toHaveText("110%");
+  expect(await cardWidth()).toBe(257);
+
+  // Ctrl + scroll down zooms the grid out, not the whole page.
+  await page.locator(".grid-body").hover();
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, 100);
+  await expect(level).toHaveText("100%");
+  await page.waitForTimeout(300);
+  await page.mouse.wheel(0, 100);
+  await page.keyboard.up("Control");
+  await expect(level).toHaveText("90%");
+  expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+  expect(await cardWidth()).toBe(211);
+
+  await page.reload();
+  await strip(page).getByRole("button", { name: "All Captures (2)" }).click();
+  await expect(page.getByRole("region", { name: "All Captures" }).getByRole("button", { name: /^Zoom \d+%/ })).toHaveText("90%");
+});

@@ -1365,6 +1365,11 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           now={new Date()}
           status={status}
           onBack={() => setScreen("editor")}
+          zoom={imageSettings.libraryGridZoom}
+          onZoom={(libraryGridZoom) => {
+            setImageSettings((now) => ({ ...now, libraryGridZoom }));
+            bridge.setLibraryGridZoom(libraryGridZoom).catch(() => {});
+          }}
         />
       )}
       {menu && image && (

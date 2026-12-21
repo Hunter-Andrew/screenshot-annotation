@@ -14,6 +14,7 @@ import { DEFAULT_SAVED_COLORS } from "./savedColors";
 import { DRAWING_HIGHLIGHTER_OPACITY } from "../drawing/drawingStyles";
 import { LASER_POINTER_WINDOW_SIZE } from "../laserPointer/laserPointerStyle";
 import { DRAWING_TOOLS } from "../drawing/drawingState";
+import { DEFAULT_LIBRARY_GRID_ZOOM, LIBRARY_GRID_ZOOMS } from "../library/gridZoom";
 
 const rust = (file: string) => readFileSync(resolve(__dirname, "../../src-tauri/src", file), "utf8");
 
@@ -87,6 +88,12 @@ describe("TS/Rust shared constants", () => {
     expect(decimalRange("OUTSIDE_DARKNESS")).toEqual(OUTSIDE_DARKNESS);
   });
 
+  it("settings.rs has the same Library grid zoom steps and default as the grid", () => {
+    const steps = rust("settings.rs").match(/pub const LIBRARY_GRID_ZOOMS: \[u32; \d+\] = \[([^\]]*)\];/)?.[1].split(",").map((n) => Number(n.trim()));
+    expect(steps).toEqual([...LIBRARY_GRID_ZOOMS]);
+    expect(Number(rust("settings.rs").match(/pub const DEFAULT_LIBRARY_GRID_ZOOM: u32 = (\d+);/)?.[1])).toBe(DEFAULT_LIBRARY_GRID_ZOOM);
+  });
+
   it("the bridge's image-setting commands exist in lib.rs, are registered, and use the argument names Rust expects", () => {
     const tauriBridge = readFileSync(resolve(__dirname, "../platform/tauriBridge.ts"), "utf8");
     const lib = rust("lib.rs");
@@ -96,6 +103,7 @@ describe("TS/Rust shared constants", () => {
       set_fit_enlarges: "enabled: bool",
       set_library_strip_collapsed: "collapsed: bool",
       set_tool_column_collapsed: "collapsed: bool",
+      set_library_grid_zoom: "percent: u32",
       set_app_theme: "theme: String",
       set_dark_background: "color: String",
       set_outside_darkness: "percent: f64",

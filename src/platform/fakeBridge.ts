@@ -1,3 +1,4 @@
+import { isGridZoom } from "../library/gridZoom";
 import { encodeRgbaPng, readSize } from "../core/png";
 import { changedAtOf, groupChunkOf, withGroupChunk } from "../core/annotatedImage";
 import { cleanSavedColors, DEFAULT_SAVED_COLORS } from "../shared/savedColors";
@@ -900,6 +901,10 @@ export function createFakeBridge(
     },
     setToolColumnCollapsed: async (collapsed) => {
       writeImageSettings({ ...readImageSettings(), toolColumnCollapsed: collapsed });
+    },
+    setLibraryGridZoom: async (percent) => {
+      if (!isGridZoom(percent)) throw new Error(`${percent}% is not a Library grid zoom step`);
+      writeImageSettings({ ...readImageSettings(), libraryGridZoom: percent });
     },
     setCropMargin: async (pixels) => {
       if (!inRange(CROP_MARGIN, pixels)) throw new Error(`${pixels} is not a crop margin`);

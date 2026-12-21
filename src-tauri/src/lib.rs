@@ -565,6 +565,21 @@ fn set_dark_background(app: AppHandle, state: tauri::State<'_, AppSettings>, col
     saved.or_else(|e| if e.kind() == std::io::ErrorKind::InvalidInput { Err(e.to_string()) } else { Ok(()) })
 }
 
+/// Stores the Library grid's zoom in percent; same rules as `set_library_strip_collapsed` (a number that is not a
+/// zoom step is refused).
+#[tauri::command]
+fn set_library_grid_zoom(app: AppHandle, state: tauri::State<'_, AppSettings>, percent: u32) -> Result<(), String> {
+    let mut data = state.data.lock().unwrap();
+    let saved = settings::set_library_grid_zoom(&state.dir, &mut data, percent);
+    if let Err(e) = &saved {
+        diag::log(&format!("the Library grid zoom set to {percent}%; could not save settings.json (kept in memory): {e}"));
+    }
+    let now = data.image_settings();
+    drop(data);
+    let _ = app.emit(IMAGE_SETTINGS_EVENT, now);
+    saved.or_else(|e| if e.kind() == std::io::ErrorKind::InvalidInput { Err(e.to_string()) } else { Ok(()) })
+}
+
 /// Stores whether the editor's tool column is collapsed to icons; same rules as `set_library_strip_collapsed`.
 #[tauri::command]
 fn set_tool_column_collapsed(app: AppHandle, state: tauri::State<'_, AppSettings>, collapsed: bool) -> Result<(), String> {
@@ -1636,6 +1651,7 @@ pub fn run() {
             set_fit_enlarges,
             set_library_strip_collapsed,
             set_tool_column_collapsed,
+            set_library_grid_zoom,
             set_dark_background,
             set_outside_darkness,
             set_text_auto_widen,

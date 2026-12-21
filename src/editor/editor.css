@@ -748,15 +748,33 @@
 }
 .grid-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 234px);
+  /* The preview size follows the grid's zoom (set on .library-grid); a card is 4px wider than its preview. */
+  grid-template-columns: repeat(auto-fill, calc(var(--grid-thumb-w, 230px) + 4px));
   gap: 12px;
 }
 .library-grid .lib-thumb {
-  width: 230px;
-  height: 144px;
+  width: var(--grid-thumb-w, 230px);
+  height: var(--grid-thumb-h, 144px);
 }
 .library-grid .lib-open {
-  width: 234px;
+  width: calc(var(--grid-thumb-w, 230px) + 4px);
+}
+.grid-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.editor .grid-zoom button {
+  min-width: 28px;
+  padding-inline: 6px;
+}
+.editor .grid-zoom .grid-zoom-level {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+.editor .grid-zoom .grid-zoom-level:disabled {
+  opacity: 1;
+  cursor: default;
 }
 
 .undo-notice {

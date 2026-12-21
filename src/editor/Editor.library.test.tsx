@@ -540,3 +540,72 @@ describe("the folder is the source of truth (ticket 17)", () => {
     expect(screen.getByRole("img", { name: "Capture" })).toBeVisible();
   });
 });
+
+describe("the grid's zoom", () => {
+  const zoomLevel = () => within(grid()).getByRole("button", { name: /^Zoom \d+%/ });
+  const thumbWidth = () => grid().style.getPropertyValue("--grid-thumb-w");
+  const wheel = (deltaY: number, ctrlKey = true) => {
+    const event = new WheelEvent("wheel", { deltaY, ctrlKey, bubbles: true, cancelable: true });
+    act(() => void document.querySelector(".grid-body")!.dispatchEvent(event));
+    return event;
+  };
+
+  it("- and + step through the usual increments, show the percentage, stop at 50% and 200%, and the level resets to 100%", async () => {
+    const bridge = createFakeBridge();
+    await openEditor(bridge);
+    await capture(bridge, A, T1);
+    await userEvent.click(within(strip()).getByRole("button", { name: "All Captures (1)" }));
+    expect(zoomLevel()).toHaveTextContent("100%");
+    expect(thumbWidth()).toBe("230px");
+
+    await userEvent.click(within(grid()).getByRole("button", { name: "Zoom in" }));
+    expect(zoomLevel()).toHaveTextContent("110%");
+    expect(thumbWidth()).toBe("253px");
+    expect(bridge.imageSettings.libraryGridZoom).toBe(110);
+
+    for (let i = 0; i < 5; i++) await userEvent.click(within(grid()).getByRole("button", { name: "Zoom out" }));
+    expect(zoomLevel()).toHaveTextContent("67%");
+    await userEvent.click(within(grid()).getByRole("button", { name: "Zoom out" }));
+    expect(zoomLevel()).toHaveTextContent("50%");
+    expect(within(grid()).getByRole("button", { name: "Zoom out" })).toBeDisabled();
+
+    await userEvent.click(zoomLevel());
+    expect(zoomLevel()).toHaveTextContent("100%");
+    expect(bridge.imageSettings.libraryGridZoom).toBe(100);
+  });
+
+  it("Ctrl + scroll down zooms out and up zooms in, one step a notch; without Ctrl it only scrolls", async () => {
+    const bridge = createFakeBridge();
+    await openEditor(bridge);
+    await capture(bridge, A, T1);
+    await userEvent.click(within(strip()).getByRole("button", { name: "All Captures (1)" }));
+
+    expect(wheel(100).defaultPrevented).toBe(true);
+    expect(zoomLevel()).toHaveTextContent("90%");
+    await settle();
+    wheel(100);
+    expect(zoomLevel()).toHaveTextContent("80%");
+    await settle();
+    wheel(-100);
+    expect(zoomLevel()).toHaveTextContent("90%");
+    expect(wheel(100, false).defaultPrevented).toBe(false);
+    expect(zoomLevel()).toHaveTextContent("90%");
+    expect(bridge.imageSettings.libraryGridZoom).toBe(90);
+  });
+
+  it("is kept between launches", async () => {
+    const bridge = createFakeBridge();
+    const kit = createStubKit();
+    const { unmount } = render(<Editor bridge={bridge} kit={kit} />);
+    await act(async () => {});
+    await userEvent.click(within(strip()).getByRole("button", { name: "All Captures (0)" }));
+    await userEvent.click(within(grid()).getByRole("button", { name: "Zoom in" }));
+    await userEvent.click(within(grid()).getByRole("button", { name: "Zoom in" }));
+    unmount();
+
+    render(<Editor bridge={bridge} kit={createStubKit()} />);
+    await act(async () => {});
+    await userEvent.click(within(strip()).getByRole("button", { name: "All Captures (0)" }));
+    expect(zoomLevel()).toHaveTextContent("125%");
+  });
+});

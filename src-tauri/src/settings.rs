@@ -61,6 +61,9 @@
 //!   collapsed to one slim row. The panel icon in the strip's header changes it; it is kept between launches.
 //! - `toolColumnCollapsed` (false by default): whether the tool column on the left of the editor is collapsed to
 //!   a thin column of icons. The panel icon in its header changes it; it is kept between launches.
+//! - `libraryGridZoom` (one of 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200; default 100): how big the
+//!   previews in the Library grid are, in percent. Its - and + buttons and Ctrl + the mouse wheel change it; it
+//!   is kept between launches. Any other number is 100.
 //! - `appTheme`: "system" (the default, also when the field is missing or not one of these: follow Windows),
 //!   "dark" or "light": the app's own colours in every window. The sun/moon button in the editor's top bar sets
 //!   "dark" or "light"; setting the field back to "system" (with the app closed) follows Windows again.
@@ -157,6 +160,9 @@ pub struct Settings {
     /// The editor's tool column is collapsed to icons only (the panel icon in its header toggles it).
     #[serde(deserialize_with = "bool_or_false")]
     pub tool_column_collapsed: bool,
+    /// How big the previews in the Library grid are, in percent: one of `LIBRARY_GRID_ZOOMS`.
+    #[serde(deserialize_with = "library_grid_zoom_or_default")]
+    pub library_grid_zoom: u32,
     /// The app's own colours: one of `APP_THEMES` ("system" follows Windows).
     #[serde(deserialize_with = "app_theme_or_default")]
     pub app_theme: String,
@@ -245,6 +251,9 @@ pub const BLANK_WIDTH: Range = Range { min: 1, max: 8192, default: 1920 };
 pub const BLANK_HEIGHT: Range = Range { min: 1, max: 8192, default: 1080 };
 pub const TEXT_MAX_HEIGHT_RATIO: DecimalRange = DecimalRange { min: 0.5, max: 20.0, default: 0.7 };
 pub const DEFAULT_DARK_BACKGROUND: &str = "#191919";
+/// The Library grid's zoom steps in percent; `LIBRARY_GRID_ZOOMS` in src/library/gridZoom.ts must match.
+pub const LIBRARY_GRID_ZOOMS: [u32; 11] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
+pub const DEFAULT_LIBRARY_GRID_ZOOM: u32 = 100;
 
 /// True for `#` followed by exactly six hex digits (either case).
 pub fn is_hex_color(value: &str) -> bool {
@@ -265,6 +274,7 @@ pub struct ImageSettings {
     pub outside_darkness: f64,
     pub library_strip_collapsed: bool,
     pub tool_column_collapsed: bool,
+    pub library_grid_zoom: u32,
     pub app_theme: String,
     pub text_auto_widen: bool,
     pub text_max_height_ratio: f64,
@@ -422,6 +432,14 @@ fn resolve_demo_hotkey_clashes(s: &mut Settings) {
     }
 }
 
+/// A stored grid zoom that is not one of the steps is 100%.
+fn library_grid_zoom_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
+    Ok(match serde_json::Value::deserialize(d)?.as_u64() {
+        Some(n) if LIBRARY_GRID_ZOOMS.iter().any(|&z| u64::from(z) == n) => n as u32,
+        _ => DEFAULT_LIBRARY_GRID_ZOOM,
+    })
+}
+
 fn bool_or_false<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
     Ok(matches!(serde_json::Value::deserialize(d)?, serde_json::Value::Bool(true)))
 }
@@ -451,6 +469,7 @@ impl Settings {
             outside_darkness: self.outside_darkness,
             library_strip_collapsed: self.library_strip_collapsed,
             tool_column_collapsed: self.tool_column_collapsed,
+            library_grid_zoom: self.library_grid_zoom,
             app_theme: self.app_theme.clone(),
             text_auto_widen: self.text_auto_widen,
             text_max_height_ratio: self.text_max_height_ratio,
@@ -489,6 +508,7 @@ impl Default for Settings {
             outside_darkness: OUTSIDE_DARKNESS.default,
             library_strip_collapsed: false,
             tool_column_collapsed: false,
+            library_grid_zoom: DEFAULT_LIBRARY_GRID_ZOOM,
             app_theme: DEFAULT_APP_THEME.into(),
             text_auto_widen: true,
             text_max_height_ratio: TEXT_MAX_HEIGHT_RATIO.default,
@@ -751,6 +771,15 @@ pub fn set_library_strip_collapsed(dir: &Path, settings: &mut Settings, collapse
 /// Sets whether the tool column is collapsed to icons only.
 pub fn set_tool_column_collapsed(dir: &Path, settings: &mut Settings, collapsed: bool) -> io::Result<()> {
     settings.tool_column_collapsed = collapsed;
+    save(dir, settings)
+}
+
+/// Sets the Library grid's zoom in percent; a number that is not one of `LIBRARY_GRID_ZOOMS` changes nothing.
+pub fn set_library_grid_zoom(dir: &Path, settings: &mut Settings, percent: u32) -> io::Result<()> {
+    if !LIBRARY_GRID_ZOOMS.contains(&percent) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("{percent}% is not a Library grid zoom step")));
+    }
+    settings.library_grid_zoom = percent;
     save(dir, settings)
 }
 
@@ -1242,6 +1271,7 @@ mod tests {
                 outside_darkness: 95.0,
                 library_strip_collapsed: false,
                 tool_column_collapsed: false,
+                library_grid_zoom: 100,
                 app_theme: "system".into(),
                 text_auto_widen: true,
                 text_max_height_ratio: 0.7,
@@ -1262,6 +1292,7 @@ mod tests {
         assert!(json.get("showOutsideDefault").is_none());
         assert_eq!(json["libraryStripCollapsed"], false);
         assert_eq!(json["toolColumnCollapsed"], false);
+        assert_eq!(json["libraryGridZoom"], 100);
         assert_eq!(json["appTheme"], "system");
     }
 
@@ -1359,6 +1390,23 @@ mod tests {
         for (stored, expected) in [(r##""pink""##, "#191919"), ("5", "#191919"), ("null", "#191919"), (r##""#12345""##, "#191919"), (r##""#FFFFFF""##, "#ffffff")] {
             fs::write(dir.join(FILE_NAME), format!(r#"{{"darkBackground":{stored}}}"#)).unwrap();
             assert_eq!(load(&dir).dark_background, expected, "stored {stored}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_library_grid_zoom_is_kept_between_launches_and_anything_but_a_step_is_100() {
+        let dir = temp_dir("grid-zoom");
+        let mut s = Settings::default();
+        assert_eq!(s.library_grid_zoom, 100);
+        set_library_grid_zoom(&dir, &mut s, 150).unwrap();
+        assert_eq!(load(&dir).library_grid_zoom, 150);
+        let refused = set_library_grid_zoom(&dir, &mut s, 140).unwrap_err();
+        assert_eq!(refused.kind(), io::ErrorKind::InvalidInput);
+        assert_eq!(s.library_grid_zoom, 150);
+        for (stored, expected) in [("50", 50), ("200", 200), ("140", 100), ("75.5", 100), (r#""125""#, 100), ("null", 100), ("-50", 100)] {
+            fs::write(dir.join(FILE_NAME), format!(r#"{{"libraryGridZoom":{stored}}}"#)).unwrap();
+            assert_eq!(load(&dir).library_grid_zoom, expected, "stored {stored}");
         }
         fs::remove_dir_all(&dir).unwrap();
     }

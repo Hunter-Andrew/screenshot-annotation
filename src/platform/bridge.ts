@@ -356,6 +356,8 @@ export interface PlatformBridge {
   setLibraryStripCollapsed(collapsed: boolean): Promise<void>;
   /** Store whether the editor's tool column is collapsed to icons only (kept between launches). */
   setToolColumnCollapsed(collapsed: boolean): Promise<void>;
+  /** Stores the Library grid's zoom in percent (one of `LIBRARY_GRID_ZOOMS`; anything else is refused). */
+  setLibraryGridZoom(percent: number): Promise<void>;
   /** The image settings changed (from any window); delivers the new values. Returns an unsubscribe function. */
   onImageSettings(handler: (settings: ImageSettings) => void): Promise<() => void>;
 

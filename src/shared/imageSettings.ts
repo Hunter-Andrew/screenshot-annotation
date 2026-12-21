@@ -2,6 +2,7 @@
 // the values; `src-tauri/src/settings.rs` must spell the same defaults and choices (see rustParity.test.ts).
 import { DEFAULT_DARK_BACKGROUND, isBackground } from "../core/area";
 import type { Background } from "../core/annotation";
+import { DEFAULT_LIBRARY_GRID_ZOOM, isGridZoom } from "../library/gridZoom";
 
 /** How transparency looks in the editor and the Library (never in an Export). */
 export type CheckerboardTheme = "dark" | "light";
@@ -30,6 +31,8 @@ export interface ImageSettings {
   libraryStripCollapsed: boolean;
   /** The editor's tool column is collapsed to icons only (a view preference, kept between launches). */
   toolColumnCollapsed: boolean;
+  /** How big the Library grid's previews are, in percent: one of `LIBRARY_GRID_ZOOMS` (kept between launches). */
+  libraryGridZoom: number;
   /** The app's theme (kept between launches; applies to every window). */
   appTheme: AppTheme;
   /** A Text box or Callout widens itself while it is typed in when its lines would be taller than `textMaxHeightRatio` times its width. */
@@ -81,6 +84,7 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   outsideDarkness: OUTSIDE_DARKNESS.default,
   libraryStripCollapsed: false,
   toolColumnCollapsed: false,
+  libraryGridZoom: DEFAULT_LIBRARY_GRID_ZOOM,
   appTheme: "system",
   textAutoWiden: true,
   textMaxHeightRatio: TEXT_MAX_HEIGHT_RATIO.default,
@@ -125,6 +129,7 @@ export function sanitizeImageSettings(raw: unknown): ImageSettings {
     outsideDarkness: clampToRange(OUTSIDE_DARKNESS, value.outsideDarkness),
     libraryStripCollapsed: value.libraryStripCollapsed === true,
     toolColumnCollapsed: value.toolColumnCollapsed === true,
+    libraryGridZoom: isGridZoom(value.libraryGridZoom) ? value.libraryGridZoom : DEFAULT_LIBRARY_GRID_ZOOM,
     appTheme: isAppTheme(value.appTheme) ? value.appTheme : DEFAULT_IMAGE_SETTINGS.appTheme,
     textAutoWiden: typeof value.textAutoWiden === "boolean" ? value.textAutoWiden : DEFAULT_IMAGE_SETTINGS.textAutoWiden,
     textMaxHeightRatio: clampToRange(TEXT_MAX_HEIGHT_RATIO, value.textMaxHeightRatio),
