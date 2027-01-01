@@ -62,12 +62,6 @@
   border-radius: 7px;
   transition: transform 0.08s, box-shadow 0.15s;
 }
-.editor button.with-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.editor button.with-icon svg,
 .editor button.secondary svg {
   width: 15px;
   height: 15px;
@@ -129,6 +123,45 @@
 .topbar .spacer {
   flex: 1;
 }
+/* An on/off switch (Show Mouse): a label and a track whose knob slides to the right, the track in the action colour, when on. */
+.editor button.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.switch-track {
+  box-sizing: border-box;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  padding: 2px;
+  border: 1px solid var(--muted);
+  border-radius: 9px;
+  transition: background 0.12s;
+}
+.switch-track::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.12s;
+}
+.switch[aria-checked="true"] .switch-track {
+  background: var(--action);
+  border-color: var(--action-edge);
+}
+.switch[aria-checked="true"] .switch-track::before {
+  background: var(--action-fg);
+  transform: translateX(14px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch-track,
+  .switch-track::before {
+    transition: none;
+  }
+}
 /* Button labels stay on one line. The app name gives way first: it takes no room of its own when the row is laid out
    (so it never pushes a button onto a second row), then grows into what is free, up to its full width, truncated. */
 .topbar > button,
@@ -145,9 +178,16 @@
   white-space: nowrap;
 }
 /* Too narrow to show it usefully: the window's own title bar names the app. */
-@media (max-width: 1300px) {
+@media (max-width: 1400px) {
   .topbar > strong {
     display: none;
+  }
+  /* A little tighter, so the buttons stay on one row down to 1280 px. */
+  .topbar {
+    gap: 6px;
+  }
+  .editor .topbar button {
+    padding-inline: 8px;
   }
 }
 

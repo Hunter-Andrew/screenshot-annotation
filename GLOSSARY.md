@@ -100,7 +100,7 @@ Taking a Capture after a wait of 3 seconds, started from the tray menu or the ed
 _Avoid_: Timer capture, scheduled capture
 
 **Mouse pointer**:
-The Windows mouse pointer as it was when a Capture was taken, recorded with the image as a layer of its own: over the Capture, under every Annotation, never part of the Capture. The editor's Mouse button (top bar) shows or hides it in the open image, as an Undo step, and new Captures then start the same way (hidden on a fresh install). While hidden it is in no Export. An image has none if the pointer was outside the captured part, or if it was made before this (Jan 2027); the button then only sets what new Captures do. See ADR 0014.
+The Windows mouse pointer as it was when a Capture was taken, recorded with the image as a layer of its own: over the Capture, under every Annotation, never part of the Capture. The editor's Show Mouse switch (top bar) shows or hides it in the open image, as an Undo step, and new Captures then start the same way (hidden on a fresh install). While hidden it is in no Export. An image has none if the pointer was outside the captured part, or if it was made before this (Jan 2027); the switch then only sets what new Captures do. See ADR 0014.
 _Avoid_: Cursor (in the UI), Laser pointer (a different feature)
 
 **Laser pointer**:

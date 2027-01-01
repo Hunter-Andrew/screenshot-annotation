@@ -61,7 +61,7 @@
 //!   collapsed to one slim row. The panel icon in the strip's header changes it; it is kept between launches.
 //! - `toolColumnCollapsed` (false by default): whether the tool column on the left of the editor is collapsed to
 //!   a thin column of icons. The panel icon in its header changes it; it is kept between launches.
-//! - `showMousePointer` (false by default): whether a new Capture shows the mouse pointer. The Mouse button in the editor's
+//! - `showMousePointer` (false by default): whether a new Capture shows the mouse pointer. The Show Mouse switch in the editor's
 //!   top bar changes it. The pointer is recorded with every Capture either way, so it can be shown or hidden afterwards.
 //! - `appTheme`: "system" (the default, also when the field is missing or not one of these: follow Windows),
 //!   "dark" or "light": the app's own colours in every window. The sun/moon button in the editor's top bar sets
@@ -159,7 +159,7 @@ pub struct Settings {
     /// The editor's tool column is collapsed to icons only (the panel icon in its header toggles it).
     #[serde(deserialize_with = "bool_or_false")]
     pub tool_column_collapsed: bool,
-    /// Whether a new Capture shows the mouse pointer (the editor's Mouse button; default false). It is recorded either way.
+    /// Whether a new Capture shows the mouse pointer (the editor's Show Mouse switch; default false). It is recorded either way.
     #[serde(deserialize_with = "bool_or_false")]
     pub show_mouse_pointer: bool,
     /// The app's own colours: one of `APP_THEMES` ("system" follows Windows).

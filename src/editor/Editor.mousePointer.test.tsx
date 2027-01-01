@@ -1,4 +1,4 @@
-// The top bar's Mouse button: shows or hides the mouse pointer recorded with the open image, and the choice sticks for
+// The top bar's Show Mouse switch: shows or hides the mouse pointer recorded with the open image, and the choice sticks for
 // new Captures (ADR 0014). The canvas is the stub kit's; the real one is in e2e/mouse-pointer.spec.ts.
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -29,15 +29,15 @@ const shoot = (bridge: FakeBridge, withPointer = true) =>
       ...(withPointer ? { pointer: { x: 3, y: 2, width: 1, height: 1, rgba: [0, 0, 0, 255] } } : {}),
     }),
   );
-const mouse = () => screen.getByRole("button", { name: "Show mouse pointer" });
+const mouse = () => screen.getByRole("switch", { name: "Show Mouse" });
 
-describe("the Mouse button", () => {
+describe("the Show Mouse switch", () => {
   it("sits after the delay timer and is off on a fresh install, so a new capture hides the pointer", async () => {
     const bridge = createFakeBridge();
     const kit = await openEditor(bridge);
     expect(document.querySelector(".delay-capture")!.nextElementSibling).toBe(mouse());
     await shoot(bridge);
-    expect(mouse()).toHaveAttribute("aria-pressed", "false");
+    expect(mouse()).toHaveAttribute("aria-checked", "false");
     await waitFor(() => expect(kit.latest.model?.mousePointer).toEqual({ x: 3, y: 2, width: 1, height: 1, shown: false }));
   });
 
@@ -47,16 +47,16 @@ describe("the Mouse button", () => {
     await shoot(bridge);
 
     await userEvent.click(mouse());
-    expect(mouse()).toHaveAttribute("aria-pressed", "true");
+    expect(mouse()).toHaveAttribute("aria-checked", "true");
     expect(kit.latest.model?.mousePointer?.shown).toBe(true);
     expect(bridge.imageSettings.showMousePointer).toBe(true);
     await waitFor(() => expect(mousePointerOf(decodeLibraryPng(bridge.libraryFiles.at(-1)!.bytes))?.shown).toBe(true), { timeout: 3000 });
 
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(mouse()).toHaveAttribute("aria-pressed", "false");
+    expect(mouse()).toHaveAttribute("aria-checked", "false");
 
     await shoot(bridge);
-    expect(mouse()).toHaveAttribute("aria-pressed", "true");
+    expect(mouse()).toHaveAttribute("aria-checked", "true");
     await waitFor(() => expect(kit.latest.model?.mousePointer?.shown).toBe(true));
   });
 
@@ -66,7 +66,7 @@ describe("the Mouse button", () => {
     await shoot(bridge, false);
     await userEvent.click(mouse());
     expect(bridge.imageSettings.showMousePointer).toBe(true);
-    expect(mouse()).toHaveAttribute("aria-pressed", "true");
+    expect(mouse()).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText("New captures will show the mouse pointer (this image has none recorded)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
   });

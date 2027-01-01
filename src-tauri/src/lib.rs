@@ -580,7 +580,7 @@ fn set_tool_column_collapsed(app: AppHandle, state: tauri::State<'_, AppSettings
     saved.or_else(|e| if e.kind() == std::io::ErrorKind::InvalidInput { Err(e.to_string()) } else { Ok(()) })
 }
 
-/// Stores whether new Captures show the mouse pointer (the editor's Mouse button); same rules as `set_library_strip_collapsed`.
+/// Stores whether new Captures show the mouse pointer (the editor's Show Mouse switch); same rules as `set_library_strip_collapsed`.
 #[tauri::command]
 fn set_show_mouse_pointer(app: AppHandle, state: tauri::State<'_, AppSettings>, shown: bool) -> Result<(), String> {
     let mut data = state.data.lock().unwrap();

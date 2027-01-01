@@ -30,7 +30,7 @@ export interface ImageSettings {
   libraryStripCollapsed: boolean;
   /** The editor's tool column is collapsed to icons only (a view preference, kept between launches). */
   toolColumnCollapsed: boolean;
-  /** New Captures show the mouse pointer (the top bar's Mouse button, kept between launches). It is recorded either way. */
+  /** New Captures show the mouse pointer (the top bar's Show Mouse switch, kept between launches). It is recorded either way. */
   showMousePointer: boolean;
   /** The app's theme (kept between launches; applies to every window). */
   appTheme: AppTheme;

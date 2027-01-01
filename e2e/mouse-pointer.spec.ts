@@ -36,14 +36,14 @@ async function copied(page: Page) {
   return { png, at };
 }
 
-test("the Mouse button shows and hides the pointer on the canvas and in the copied image", async ({ page }) => {
+test("the Show Mouse switch shows and hides the pointer on the canvas and in the copied image", async ({ page }) => {
   await shoot(page);
-  const mouse = page.getByRole("button", { name: "Show mouse pointer" });
+  const mouse = page.getByRole("switch", { name: "Show Mouse" });
   await expect.poll(() => live(page, 22, 35)).toEqual([100, 100, 100]);
   expect((await copied(page)).at(22, 35)).toEqual([100, 100, 100]);
 
   await mouse.click();
-  await expect(mouse).toHaveAttribute("aria-pressed", "true");
+  await expect(mouse).toHaveAttribute("aria-checked", "true");
   await expect.poll(() => live(page, 22, 35)).toEqual([255, 0, 0]);
   await expect.poll(() => live(page, 19, 35)).toEqual([100, 100, 100]);
   const { png, at } = await copied(page);
