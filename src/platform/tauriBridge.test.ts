@@ -26,13 +26,13 @@ describe("unpackFrame", () => {
 
 describe("unpackCapture", () => {
   it("accepts a plain byte array too, and treats an empty reply as no capture", () => {
-    const bytes = new Uint8Array(17 + 2);
+    const bytes = new Uint8Array(18 + 2);
     const view = new DataView(bytes.buffer);
     view.setUint32(0, 5, true);
     view.setUint32(4, 4, true);
     view.setFloat64(8, 1500, true);
     bytes[16] = 0;
-    bytes.set([7, 8], 17);
+    bytes.set([7, 8], 18);
     const capture = unpackCapture(Array.from(bytes) as unknown as ArrayBuffer);
     expect([capture?.width, capture?.height, capture?.capturedAt.getTime()]).toEqual([5, 4, 1500]);
     expect(Array.from(capture!.png)).toEqual([7, 8]);
@@ -43,13 +43,13 @@ describe("unpackCapture", () => {
 
 describe("unpackCapture clipboard outcome", () => {
   const body = (flag: number) => {
-    const bytes = new Uint8Array(17 + 2);
+    const bytes = new Uint8Array(18 + 2);
     const view = new DataView(bytes.buffer);
     view.setUint32(0, 5, true);
     view.setUint32(4, 4, true);
     view.setFloat64(8, 1500, true);
     bytes[16] = flag;
-    bytes.set([7, 8], 17);
+    bytes.set([7, 8], 18);
     return bytes.buffer;
   };
 
@@ -58,6 +58,26 @@ describe("unpackCapture clipboard outcome", () => {
     expect(unpackCapture(body(1))?.clipboard).toBe("copied");
     expect(unpackCapture(body(2))?.clipboard).toBe("failed");
     expect(Array.from(unpackCapture(body(1))!.png)).toEqual([7, 8]);
+  });
+});
+
+describe("unpackCapture mouse pointer", () => {
+  // The layout pack_capture writes (src-tauri/src/capture_wire.rs).
+  const body = (flag: number) => {
+    const bytes = new Uint8Array(38 + 3 + 2);
+    const view = new DataView(bytes.buffer);
+    bytes[17] = flag;
+    [4, 5, 6, 7, 3].forEach((n, i) => view.setUint32(18 + i * 4, n, true));
+    bytes.set([1, 2, 3, 8, 9], 38);
+    return bytes.buffer;
+  };
+
+  it("reads its place, picture and whether it shows, and the Capture after it", () => {
+    const capture = unpackCapture(body(2))!;
+    expect(capture.pointer).toEqual({ x: 4, y: 5, width: 6, height: 7, png: new Uint8Array([1, 2, 3]), shown: true });
+    expect(Array.from(capture.png)).toEqual([8, 9]);
+    expect(unpackCapture(body(1))!.pointer!.shown).toBe(false);
+    expect(unpackCapture(body(0))).not.toHaveProperty("pointer");
   });
 });
 

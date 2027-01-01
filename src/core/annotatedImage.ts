@@ -8,6 +8,7 @@ import {
   emptyModel,
   FORMAT_VERSION,
   IMAGE_FORMAT_VERSION,
+  type MousePointer,
   SUPPORTED_FORMAT_VERSION,
 } from "./annotation";
 import { tailOffToTextBox } from "./annotations/callout";
@@ -52,14 +53,17 @@ export function imageIdFor(png: Uint8Array): Promise<string> {
   return contentHash(png);
 }
 
-/** The ids of the pasted images the model references, each once, in stacking order. */
+/** The id the mouse pointer's picture is kept under, beside the pasted images (whose ids are hashes). */
+export const MOUSE_POINTER_IMAGE = "mouse-pointer";
+
+/** The ids of the pictures the model references, each once: the mouse pointer's, then pasted images in stacking order. */
 export function usedImageIds(model: AnnotationModel): string[] {
-  const ids: string[] = [];
+  const ids: string[] = model.mousePointer ? [MOUSE_POINTER_IMAGE] : [];
   for (const a of model.annotations) if (a.type === "image" && !ids.includes(a.imageId)) ids.push(a.imageId);
   return ids;
 }
 
-/** The version a file with this model is written as: 2 only when it holds an image Annotation. */
+/** The version a file with this model is written as: 2 only when it holds a picture (an image Annotation, a mouse pointer). */
 export function formatVersionFor(model: AnnotationModel): number {
   // A model that came from a newer version keeps its number (it is read-only and never written in practice).
   if (model.formatVersion > SUPPORTED_FORMAT_VERSION) return model.formatVersion;
@@ -71,9 +75,17 @@ export function stripEmbedded(png: Uint8Array): Uint8Array {
   return removeChunks(removeChunks(removeChunks(removeChunks(png, EMBED_CHUNK), IMAGE_CHUNK), CHANGED_CHUNK), GROUP_CHUNK);
 }
 
-export function createFromCapture(capturePng: Uint8Array): AnnotatedImage {
+/** `pointer`: the mouse pointer recorded with the Capture, kept as a layer of its own (the Capture never holds it). */
+export function createFromCapture(capturePng: Uint8Array, pointer?: MousePointer & { png: Uint8Array }): AnnotatedImage {
   if (!isPng(capturePng)) throw new Error("A Capture must be a PNG");
-  return { capture: capturePng, model: emptyModel() };
+  if (!pointer) return { capture: capturePng, model: emptyModel() };
+  const { png, ...mousePointer } = pointer;
+  return { capture: capturePng, model: { ...emptyModel(), mousePointer }, images: { [MOUSE_POINTER_IMAGE]: png } };
+}
+
+/** The image's mouse pointer, or null when none was recorded (or its picture is missing from the file). */
+export function mousePointerOf(image: AnnotatedImage): MousePointer | null {
+  return image.images?.[MOUSE_POINTER_IMAGE] ? (image.model.mousePointer ?? null) : null;
 }
 
 /**
@@ -99,9 +111,9 @@ export interface RenderOptions {
   darkBackground?: string;
 }
 
-/** The finished image as a plain PNG: Annotations rendered, Crop applied. */
+/** The finished image as a plain PNG: the mouse pointer (when shown) and Annotations rendered, Crop applied. */
 async function renderFinished(image: AnnotatedImage, render?: FinishedRenderer): Promise<Uint8Array> {
-  if (image.model.annotations.length === 0 && image.model.crop === null && !image.model.blank) {
+  if (image.model.annotations.length === 0 && image.model.crop === null && !image.model.blank && !mousePointerOf(image)?.shown) {
     return stripEmbedded(image.capture);
   }
   // Never fall back to the bare Capture: that would leak the unannotated (or unblurred) pixels.
@@ -226,7 +238,7 @@ export function madeAt(image: AnnotatedImage, at: number): AnnotatedImage {
 }
 
 /**
- * "Duplicate Original Image": a new image of the original Capture alone (no Annotation, Crop or pasted picture), with
+ * "Duplicate Original Image": a new image of the original Capture alone (no Annotation, Crop, pasted picture or mouse pointer), with
  * `image`'s Background. A blank canvas has no original (callers offer it greyed out); this throws for one.
  */
 export function originalOf(image: AnnotatedImage): AnnotatedImage {

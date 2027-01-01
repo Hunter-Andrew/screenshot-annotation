@@ -99,6 +99,10 @@ _Avoid_: Folder, album, stack (except a collapsed group), tag, collection
 Taking a Capture after a wait of 3 seconds, started from the tray menu or the editor's top bar, so menus and tooltips can be opened first. A countdown badge follows the mouse pointer and is not part of the Capture.
 _Avoid_: Timer capture, scheduled capture
 
+**Mouse pointer**:
+The Windows mouse pointer as it was when a Capture was taken, recorded with the image as a layer of its own: over the Capture, under every Annotation, never part of the Capture. The editor's Mouse button (top bar) shows or hides it in the open image, as an Undo step, and new Captures then start the same way (hidden on a fresh install). While hidden it is in no Export. An image has none if the pointer was outside the captured part, or if it was made before this (Jan 2027); the button then only sets what new Captures do. See ADR 0014.
+_Avoid_: Cursor (in the UI), Laser pointer (a different feature)
+
 **Laser pointer**:
 The feature that shows an audience where the mouse is during a demo or screen share, and the mark it draws in place of the mouse pointer: a small bright core with a soft haze and a thin ring, red by default (colour, size and the click ripple are Settings). While it is on, in laser pointer mode, it follows the mouse over the whole desktop, in every app. Switched on and off by its own global hotkey (default Alt+P), the tray item or the editor's toggle; off at every start. It is hidden from Captures, is not an Annotation and is never part of an Annotated Image.
 _Avoid_: Pointer highlight, laser dot, pointer dot, cursor highlight, spotlight

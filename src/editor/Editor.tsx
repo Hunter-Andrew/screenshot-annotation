@@ -10,6 +10,7 @@ import {
   duplicateOf,
   encodeLibraryPng,
   madeAt,
+  mousePointerOf,
   exportPng,
   imageIdFor,
   originalOf,
@@ -354,7 +355,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             : capture.clipboard === "failed"
               ? "Could not copy to the clipboard (see capture.log). "
               : "";
-        const entry = createEntry(createFromCapture(capture.png), capture.capturedAt, { note });
+        const entry = createEntry(createFromCapture(capture.png, capture.pointer), capture.capturedAt, { note });
         openToken.current++; // an open that is still reading loses to the new Capture
         void currentRef.current?.persister.flush();
         setCurrent(entry);
@@ -632,6 +633,18 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   const chooseBackground = (next: Background) => {
     if (!current || readOnly) return;
     current.session.apply({ kind: "setBackground", background: next });
+  };
+
+  // The Mouse button: shows or hides the pointer recorded with the open image (an undo step, kept with the image), and
+  // the choice sticks for the next Captures. An image without one, or no image at all, leaves only the latter.
+  const mousePointer = image ? mousePointerOf(image) : null;
+  const pointerShown = mousePointer?.shown ?? imageSettings.showMousePointer;
+  const toggleMousePointer = () => {
+    const shown = !pointerShown;
+    setImageSettings((now) => ({ ...now, showMousePointer: shown }));
+    bridge.setShowMousePointer(shown).catch(() => {});
+    if (mousePointer) current?.session.apply({ kind: "setMousePointer", shown });
+    else setStatus(`New captures will ${shown ? "show" : "hide"} the mouse pointer${image ? " (this image has none recorded)" : ""}`);
   };
 
   const copy = async () => {
@@ -1197,6 +1210,17 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
           </button>
           <DelayCapture bridge={bridge} />
           <button
+            className="with-icon"
+            aria-label="Show mouse pointer"
+            aria-pressed={pointerShown}
+            disabled={readOnly}
+            title={`${pointerShown ? "Hide" : "Show"} the mouse pointer in ${mousePointer ? "this capture and new ones" : "new captures"}`}
+            onClick={toggleMousePointer}
+          >
+            <TopBarIcon kind="mouse" />
+            Mouse
+          </button>
+          <button
             onClick={undo}
             disabled={!current || readOnly || !current.session.canUndo}
             title={`Undo (${keyLabel("editor.undo", bindings)})`}
@@ -1411,8 +1435,8 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   );
 }
 
-/** The small line icons on the green top-bar buttons. Decorative: the button's text is its name. */
-function TopBarIcon({ kind }: { kind: "newBlank" | "clipboard" | "capture" | "copy" }) {
+/** The small line icons on the top-bar buttons. Decorative: the button's text is its name. */
+function TopBarIcon({ kind }: { kind: "newBlank" | "clipboard" | "capture" | "mouse" | "copy" }) {
   const common = { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.7, "aria-hidden": true } as const;
   if (kind === "newBlank")
     return (
@@ -1434,6 +1458,13 @@ function TopBarIcon({ kind }: { kind: "newBlank" | "clipboard" | "capture" | "co
       <svg {...common}>
         <path d="M2 5.5V3a1 1 0 0 1 1-1h2.5M10.5 2H13a1 1 0 0 1 1 1v2.5M14 10.5V13a1 1 0 0 1-1 1h-2.5M5.5 14H3a1 1 0 0 1-1-1v-2.5" />
         <circle cx="8" cy="8" r="2" />
+      </svg>
+    );
+  if (kind === "mouse")
+    return (
+      <svg {...common}>
+        <path d="M3.5 2l9 5.2-4 1-2.2 3.6z" strokeLinejoin="round" />
+        <path d="M8.6 8.6l3.4 4.6" strokeLinecap="round" />
       </svg>
     );
   return (

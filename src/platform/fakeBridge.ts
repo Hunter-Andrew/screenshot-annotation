@@ -28,6 +28,8 @@ export interface SimulatedShot {
   capturedAt?: Date;
   /** What the platform's automatic clipboard copy did: "copied" puts the plain PNG on the fake clipboard. */
   clipboard?: "copied" | "failed";
+  /** The mouse pointer inside the shot; it starts shown or hidden as the setting says, like the real platform's. */
+  pointer?: { x: number; y: number; width: number; height: number; rgba: ArrayLike<number> };
 }
 
 export interface FakeBridge extends PlatformBridge {
@@ -396,6 +398,18 @@ export function createFakeBridge(
       capturedAt: shot.capturedAt ?? new Date(),
       png,
       clipboard: shot.clipboard,
+      ...(shot.pointer
+        ? {
+            pointer: {
+              x: shot.pointer.x,
+              y: shot.pointer.y,
+              width: shot.pointer.width,
+              height: shot.pointer.height,
+              png: encodeRgbaPng(shot.pointer.width, shot.pointer.height, Uint8Array.from(shot.pointer.rgba)),
+              shown: readImageSettings().showMousePointer,
+            },
+          }
+        : {}),
     });
   };
 
@@ -897,6 +911,9 @@ export function createFakeBridge(
     },
     setLibraryStripCollapsed: async (collapsed) => {
       writeImageSettings({ ...readImageSettings(), libraryStripCollapsed: collapsed });
+    },
+    setShowMousePointer: async (shown) => {
+      writeImageSettings({ ...readImageSettings(), showMousePointer: shown });
     },
     setToolColumnCollapsed: async (collapsed) => {
       writeImageSettings({ ...readImageSettings(), toolColumnCollapsed: collapsed });

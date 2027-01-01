@@ -96,6 +96,7 @@ describe("TS/Rust shared constants", () => {
       set_fit_enlarges: "enabled: bool",
       set_library_strip_collapsed: "collapsed: bool",
       set_tool_column_collapsed: "collapsed: bool",
+      set_show_mouse_pointer: "shown: bool",
       set_app_theme: "theme: String",
       set_dark_background: "color: String",
       set_outside_darkness: "percent: f64",

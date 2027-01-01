@@ -18,6 +18,7 @@ mod library_group;
 mod library_index;
 mod overlay;
 mod png_guard;
+mod pointer;
 mod print_screen;
 mod print_screen_key;
 mod raw_input;
@@ -40,7 +41,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
 };
-use capture_wire::{pack_capture, ClipboardOutcome};
+use capture_wire::{pack_capture, ClipboardOutcome, PointerOut};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
@@ -577,6 +578,19 @@ fn set_tool_column_collapsed(app: AppHandle, state: tauri::State<'_, AppSettings
     drop(data);
     let _ = app.emit(IMAGE_SETTINGS_EVENT, now);
     saved.or_else(|e| if e.kind() == std::io::ErrorKind::InvalidInput { Err(e.to_string()) } else { Ok(()) })
+}
+
+/// Stores whether new Captures show the mouse pointer (the editor's Mouse button); same rules as `set_library_strip_collapsed`.
+#[tauri::command]
+fn set_show_mouse_pointer(app: AppHandle, state: tauri::State<'_, AppSettings>, shown: bool) -> Result<(), String> {
+    let mut data = state.data.lock().unwrap();
+    if let Err(e) = settings::set_show_mouse_pointer(&state.dir, &mut data, shown) {
+        diag::log(&format!("the mouse pointer in new captures set to {shown}; could not save settings.json (kept in memory): {e}"));
+    }
+    let now = data.image_settings();
+    drop(data);
+    let _ = app.emit(IMAGE_SETTINGS_EVENT, now);
+    Ok(())
 }
 
 /// Stores whether the Library Strip is collapsed; same rules as `set_image_background`.
@@ -1496,7 +1510,7 @@ fn open_log_folder() {
     }
 }
 
-/// Hand a finished Capture (a plain PNG, already cropped to what was selected) to the editor and
+/// Hand a finished Capture (opaque RGBA, already cropped to what was selected) to the editor and
 /// show it. The Capture is also copied to the clipboard here, once per new capture, so it works
 /// even if the editor window never loads and re-opening the editor never touches the clipboard
 /// again. A clipboard failure only goes to `capture.log` and the editor's status line; the Library
@@ -1509,8 +1523,31 @@ fn open_log_folder() {
 /// Windows' copy. The frozen frames come from the screen (GDI BitBlt in capture.rs), never from
 /// the clipboard, so Windows' copy cannot leak into a Capture. If the user cancels with Esc,
 /// nothing is written and Windows' full-screen copy stays on the clipboard.
-fn deliver_capture(app: &AppHandle, width: u32, height: u32, captured_at_ms: f64, png: &[u8]) {
-    let clipboard = match write_plain_png_to_clipboard(app, png) {
+///
+/// The mouse pointer goes along as a layer of its own, shown or hidden as the "show the mouse pointer" setting says
+/// (ADR 0014); the clipboard copy has it drawn in only when it is shown.
+fn deliver_capture(
+    app: &AppHandle,
+    width: u32,
+    height: u32,
+    captured_at_ms: f64,
+    mut rgba: Vec<u8>,
+    pointer: Option<pointer::PointerLayer>,
+) -> Result<(), String> {
+    let png = capture_image::encode_png(width, height, &rgba)?;
+    let shown = app.state::<AppSettings>().data.lock().unwrap().show_mouse_pointer;
+    let pointer_png = match &pointer {
+        Some(p) => capture_image::encode_png(p.region.width, p.region.height, &p.rgba)?,
+        None => Vec::new(),
+    };
+    let copied = match &pointer {
+        Some(layer) if shown => {
+            pointer::draw_onto(&mut rgba, width, layer);
+            capture_image::encode_png(width, height, &rgba).and_then(|with_pointer| write_plain_png_to_clipboard(app, &with_pointer))
+        }
+        _ => write_plain_png_to_clipboard(app, &png),
+    };
+    let clipboard = match copied {
         Ok(()) => {
             diag::log("capture copied to the clipboard");
             ClipboardOutcome::Copied
@@ -1520,10 +1557,12 @@ fn deliver_capture(app: &AppHandle, width: u32, height: u32, captured_at_ms: f64
             ClipboardOutcome::Failed
         }
     };
+    let pointer_out = pointer.as_ref().map(|p| PointerOut { region: p.region, png: &pointer_png, shown });
     *app.state::<PendingCapture>().0.lock().unwrap() =
-        Some(pack_capture(width, height, captured_at_ms, clipboard, png));
+        Some(pack_capture(width, height, captured_at_ms, clipboard, pointer_out.as_ref(), &png));
     show_editor(app);
     let _ = app.emit(CAPTURE_READY_EVENT, ());
+    Ok(())
 }
 
 pub fn run() {
@@ -1636,6 +1675,7 @@ pub fn run() {
             set_fit_enlarges,
             set_library_strip_collapsed,
             set_tool_column_collapsed,
+            set_show_mouse_pointer,
             set_dark_background,
             set_outside_darkness,
             set_text_auto_widen,

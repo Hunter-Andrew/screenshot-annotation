@@ -1,9 +1,12 @@
 //! Freezing the screen: one native-resolution frame per monitor, without the mouse pointer.
+//! The pointer is read apart (`grab_pointer`) and kept as a layer of its own (pointer.rs, ADR 0014).
 //! Windows only (GDI `BitBlt` from the screen DC never draws the cursor). Which part of the
 //! frames becomes the Capture is the overlay's choice (see overlay.rs); the geometry is in
 //! geometry.rs.
 
 use crate::geometry::MonitorBounds;
+#[cfg(not(windows))]
+use crate::pointer::PointerShot;
 
 /// One monitor frozen at the moment of the hotkey.
 pub struct MonitorFrame {
@@ -18,13 +21,15 @@ mod win {
     use crate::capture_image::bgra_to_opaque_rgba;
     use crate::geometry::MonitorBounds;
     use crate::geometry::{is_page_browser, WindowFacts};
+    use crate::pointer::PointerShot;
     use windows::core::BOOL;
     use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
     use windows::Win32::Graphics::Gdi::{
         BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, EnumDisplayMonitors,
-        GetDC, GetDIBits, GetMonitorInfoW, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-        CAPTUREBLT, DIB_RGB_COLORS, HDC, HMONITOR, MONITORINFO, SRCCOPY,
+        GetDC, GetDIBits, GetMonitorInfoW, GetObjectW, PatBlt, ReleaseDC, SelectObject, BITMAP, BITMAPINFO,
+        BITMAPINFOHEADER, BI_RGB, BLACKNESS, CAPTUREBLT, DIB_RGB_COLORS, HDC, HMONITOR, MONITORINFO, ROP_CODE, SRCCOPY,
+        WHITENESS,
     };
     use windows::core::PWSTR;
     use windows::Win32::Foundation::CloseHandle;
@@ -32,8 +37,9 @@ mod win {
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumChildWindows, EnumWindows, GetClassNameW, GetCursorPos, GetWindowRect, GetWindowThreadProcessId,
-        IsIconic, IsWindowVisible,
+        DrawIconEx, EnumChildWindows, EnumWindows, GetClassNameW, GetCursorInfo, GetCursorPos, GetIconInfo,
+        GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, CURSORINFO, CURSOR_SHOWING, DI_NORMAL,
+        HICON, ICONINFO,
     };
 
     unsafe fn class_name(hwnd: HWND) -> String {
@@ -154,15 +160,15 @@ mod win {
         Ok(facts)
     }
 
-    /// Read a rectangle of the virtual screen as opaque RGBA. The process is per-monitor DPI
-    /// aware (Tauri/tao), so coordinates and pixels are physical: no scaling happens here.
-    unsafe fn grab_rect(left: i32, top: i32, width: i32, height: i32) -> Result<Vec<u8>, String> {
+    /// Draw into a fresh `width` x `height` bitmap with `draw` (given the bitmap's DC and the screen's) and read it back
+    /// as RGBA with every alpha 255.
+    unsafe fn read_drawn(width: i32, height: i32, draw: impl FnOnce(HDC, HDC) -> Result<(), String>) -> Result<Vec<u8>, String> {
         let screen = GetDC(None);
         let memory = CreateCompatibleDC(Some(screen));
         let bitmap = CreateCompatibleBitmap(screen, width, height);
         let previous = SelectObject(memory, bitmap.into());
 
-        let blit = BitBlt(memory, 0, 0, width, height, Some(screen), left, top, SRCCOPY | CAPTUREBLT);
+        let drawn = draw(memory, screen);
         let mut pixels = vec![0u8; (width as usize) * (height as usize) * 4];
         let mut bmi = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
@@ -191,12 +197,68 @@ mod win {
         let _ = DeleteDC(memory);
         ReleaseDC(None, screen);
 
-        blit.map_err(|e| e.to_string())?;
+        drawn?;
         if rows == 0 {
             return Err("GetDIBits failed".into());
         }
         bgra_to_opaque_rgba(&mut pixels);
         Ok(pixels)
+    }
+
+    /// Read a rectangle of the virtual screen as opaque RGBA. The process is per-monitor DPI
+    /// aware (Tauri/tao), so coordinates and pixels are physical: no scaling happens here.
+    unsafe fn grab_rect(left: i32, top: i32, width: i32, height: i32) -> Result<Vec<u8>, String> {
+        read_drawn(width, height, |memory, screen| {
+            BitBlt(memory, 0, 0, width, height, Some(screen), left, top, SRCCOPY | CAPTUREBLT).map_err(|e| e.to_string())
+        })
+    }
+
+    /// The mouse pointer as it is on screen now: its shape and place. `None` while no pointer is shown (an app hides
+    /// it, or touch or a pen is in use).
+    pub fn grab_pointer() -> Result<Option<PointerShot>, String> {
+        unsafe {
+            let mut info = CURSORINFO { cbSize: std::mem::size_of::<CURSORINFO>() as u32, ..Default::default() };
+            GetCursorInfo(&mut info).map_err(|e| format!("GetCursorInfo failed: {e}"))?;
+            if info.flags != CURSOR_SHOWING || info.hCursor.is_invalid() {
+                return Ok(None);
+            }
+            let icon = HICON(info.hCursor.0);
+            let mut parts = ICONINFO::default();
+            GetIconInfo(icon, &mut parts).map_err(|e| format!("GetIconInfo failed: {e}"))?;
+            // A black-and-white pointer has no colour bitmap; its mask then holds two pictures, one above the other.
+            let monochrome = parts.hbmColor.is_invalid();
+            let mut bitmap = BITMAP::default();
+            let read = GetObjectW(
+                if monochrome { parts.hbmMask } else { parts.hbmColor }.into(),
+                std::mem::size_of::<BITMAP>() as i32,
+                Some((&mut bitmap as *mut BITMAP).cast()),
+            );
+            // GetIconInfo made these copies for us.
+            let _ = DeleteObject(parts.hbmMask.into());
+            if !monochrome {
+                let _ = DeleteObject(parts.hbmColor.into());
+            }
+            let (width, height) = (bitmap.bmWidth, if monochrome { bitmap.bmHeight / 2 } else { bitmap.bmHeight });
+            if read == 0 || width <= 0 || height <= 0 {
+                return Err("the pointer's size could not be read".into());
+            }
+            let on = |ground: ROP_CODE| {
+                read_drawn(width, height, |memory, _| {
+                    PatBlt(memory, 0, 0, width, height, ground).ok().map_err(|e| e.to_string())?;
+                    DrawIconEx(memory, 0, 0, icon, width, height, 0, None, DI_NORMAL).map_err(|e| e.to_string())
+                })
+            };
+            Ok(Some(PointerShot {
+                bounds: MonitorBounds {
+                    x: info.ptScreenPos.x - parts.xHotspot as i32,
+                    y: info.ptScreenPos.y - parts.yHotspot as i32,
+                    width: width as u32,
+                    height: height as u32,
+                },
+                on_black: on(BLACKNESS)?,
+                on_white: on(WHITENESS)?,
+            }))
+        }
     }
 
     /// Freeze every monitor. The index in the returned list is the monitor's number everywhere else.
@@ -233,10 +295,15 @@ mod win {
 }
 
 #[cfg(windows)]
-pub use win::{cursor_position, grab_monitors, list_windows};
+pub use win::{cursor_position, grab_monitors, grab_pointer, list_windows};
 
 #[cfg(not(windows))]
 pub fn cursor_position() -> Result<(i32, i32), String> {
+    Err("Capture is only implemented on Windows".into())
+}
+
+#[cfg(not(windows))]
+pub fn grab_pointer() -> Result<Option<PointerShot>, String> {
     Err("Capture is only implemented on Windows".into())
 }
 

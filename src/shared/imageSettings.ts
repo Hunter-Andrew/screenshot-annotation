@@ -30,6 +30,8 @@ export interface ImageSettings {
   libraryStripCollapsed: boolean;
   /** The editor's tool column is collapsed to icons only (a view preference, kept between launches). */
   toolColumnCollapsed: boolean;
+  /** New Captures show the mouse pointer (the top bar's Mouse button, kept between launches). It is recorded either way. */
+  showMousePointer: boolean;
   /** The app's theme (kept between launches; applies to every window). */
   appTheme: AppTheme;
   /** A Text box or Callout widens itself while it is typed in when its lines would be taller than `textMaxHeightRatio` times its width. */
@@ -81,6 +83,7 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   outsideDarkness: OUTSIDE_DARKNESS.default,
   libraryStripCollapsed: false,
   toolColumnCollapsed: false,
+  showMousePointer: false,
   appTheme: "system",
   textAutoWiden: true,
   textMaxHeightRatio: TEXT_MAX_HEIGHT_RATIO.default,
@@ -125,6 +128,7 @@ export function sanitizeImageSettings(raw: unknown): ImageSettings {
     outsideDarkness: clampToRange(OUTSIDE_DARKNESS, value.outsideDarkness),
     libraryStripCollapsed: value.libraryStripCollapsed === true,
     toolColumnCollapsed: value.toolColumnCollapsed === true,
+    showMousePointer: value.showMousePointer === true,
     appTheme: isAppTheme(value.appTheme) ? value.appTheme : DEFAULT_IMAGE_SETTINGS.appTheme,
     textAutoWiden: typeof value.textAutoWiden === "boolean" ? value.textAutoWiden : DEFAULT_IMAGE_SETTINGS.textAutoWiden,
     textMaxHeightRatio: clampToRange(TEXT_MAX_HEIGHT_RATIO, value.textMaxHeightRatio),

@@ -1,5 +1,5 @@
 // What is drawn first on the editor canvas and in the Export (ticket 37): the background fill over the
-// visible area, then the Capture. It is one Fabric object (the canvas's background image) so the Capture
+// visible area, then the Capture, then the mouse pointer recorded with it when it is shown (ADR 0014). It is one Fabric object (the canvas's background image) so the Capture
 // stays the first drawn layer, and a Blur, which pixelates what has been drawn beneath it, sees both.
 import { FabricImage } from "fabric";
 import type { Crop } from "../core/annotation";
@@ -11,6 +11,8 @@ export class Backdrop extends FabricImage {
   area: Crop;
   /** CSS colour of the fill outside the Capture; null for Transparent (nothing is drawn: alpha stays 0). */
   fill: string | null;
+  /** The mouse pointer's picture and its place in Capture pixels; null when it is hidden or there is none. */
+  pointer: { picture: ImageBitmap; at: Crop } | null = null;
 
   constructor(element: HTMLImageElement | HTMLCanvasElement | ImageBitmap, area: Crop, fill: string | null) {
     // Not cached: the fill reaches beyond the picture's own box, which a cache canvas would cut off.
@@ -25,6 +27,13 @@ export class Backdrop extends FabricImage {
   }
 
   override _render(ctx: CanvasRenderingContext2D): void {
+    this.drawCapture(ctx);
+    if (!this.pointer) return;
+    const { picture, at } = this.pointer;
+    ctx.drawImage(picture, at.x - this.width / 2, at.y - this.height / 2, at.width, at.height);
+  }
+
+  private drawCapture(ctx: CanvasRenderingContext2D): void {
     if (this.fill) {
       ctx.save();
       ctx.fillStyle = this.fill;

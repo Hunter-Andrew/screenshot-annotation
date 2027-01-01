@@ -8,7 +8,7 @@ import { sanitizeImageSettings } from "../shared/imageSettings";
 import { formatStamp } from "../shared/stamp";
 import { watchLibrary } from "./libraryWatch";
 import type {
-  CaptureResult,
+  CapturedPointer, CaptureResult,
   DemoHotkeys,
   LaserPointerSettings,
   LaserPointerView,
@@ -24,18 +24,29 @@ import type {
 /**
  * Decode the `take_capture` body (see `pack_capture` in src-tauri/src/lib.rs): u32 LE width,
  * u32 LE height, f64 LE capture time in ms since the epoch, one byte for the automatic clipboard
- * copy (0 not tried, 1 copied, 2 failed), then the PNG. Empty means none.
+ * copy (0 not tried, 1 copied, 2 failed), one for the mouse pointer (0 none, 1 hidden, 2 shown; if any, then its x, y,
+ * width, height and PNG length as u32 LE, and its PNG), then the Capture's PNG. Empty means none.
  */
 export function unpackCapture(reply: ArrayBuffer): CaptureResult | null {
   const body = asBuffer(reply);
-  if (body.byteLength < 17) return null;
+  if (body.byteLength < 18) return null;
   const view = new DataView(body);
+  const pointerByte = view.getUint8(17);
+  let pngAt = 18;
+  let pointer: CapturedPointer | undefined;
+  if (pointerByte !== 0) {
+    const number = (i: number) => view.getUint32(18 + i * 4, true);
+    pngAt = 38 + number(4);
+    const png = new Uint8Array(body, 38, number(4));
+    pointer = { x: number(0), y: number(1), width: number(2), height: number(3), png, shown: pointerByte === 2 };
+  }
   return {
     width: view.getUint32(0, true),
     height: view.getUint32(4, true),
     capturedAt: new Date(view.getFloat64(8, true)),
     clipboard: ([undefined, "copied", "failed"] as const)[new Uint8Array(body)[16]!],
-    png: new Uint8Array(body, 17),
+    png: new Uint8Array(body, pngAt),
+    ...(pointer ? { pointer } : {}),
   };
 }
 
@@ -213,6 +224,7 @@ export function createTauriBridge(): PlatformBridge {
     setCanvasMargin: (pixels) => invoke<void>("set_canvas_margin", { pixels }),
     setLibraryStripCollapsed: (collapsed) => invoke<void>("set_library_strip_collapsed", { collapsed }),
     setToolColumnCollapsed: (collapsed) => invoke<void>("set_tool_column_collapsed", { collapsed }),
+    setShowMousePointer: (shown) => invoke<void>("set_show_mouse_pointer", { shown }),
     setCropMargin: (pixels) => invoke<void>("set_crop_margin", { pixels }),
     setFitEnlarges: (enabled) => invoke<void>("set_fit_enlarges", { enabled }),
     setDarkBackground: (color) => invoke<void>("set_dark_background", { color }),

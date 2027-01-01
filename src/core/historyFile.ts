@@ -72,6 +72,8 @@ function isEdit(value: unknown, depth = 0): value is Edit {
       return value.crop === null || (isObject(value.crop) && ["x", "y", "width", "height"].every((k) => isNumber((value.crop as Record<string, unknown>)[k])));
     case "setBackground":
       return value.background === null || value.background === "white" || value.background === "dark" || value.background === "transparent";
+    case "setMousePointer":
+      return typeof value.shown === "boolean";
     case "setGrowth":
       return (
         value.growth === null ||

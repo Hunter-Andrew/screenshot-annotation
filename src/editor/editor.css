@@ -62,6 +62,12 @@
   border-radius: 7px;
   transition: transform 0.08s, box-shadow 0.15s;
 }
+.editor button.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.editor button.with-icon svg,
 .editor button.secondary svg {
   width: 15px;
   height: 15px;
@@ -139,7 +145,7 @@
   white-space: nowrap;
 }
 /* Too narrow to show it usefully: the window's own title bar names the app. */
-@media (max-width: 1200px) {
+@media (max-width: 1300px) {
   .topbar > strong {
     display: none;
   }
