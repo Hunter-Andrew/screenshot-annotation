@@ -10,7 +10,8 @@ import { erasePieces } from "../core/annotations/erase";
 import { highlightKind } from "../core/annotations/highlight";
 import type { DrawOptions, Point } from "../core/annotations";
 import { cropFromDrag, MIN_CROP, sameCrop } from "../core/crop";
-import { newAnnotationId, type Annotation, type AnnotationType, type AnnotationModel, type Crop } from "../core/annotation";
+import { MOUSE_POINTER_IMAGE } from "../core/annotatedImage";
+import { newAnnotationId, type Annotation, type AnnotationType, type AnnotationModel, type Crop, type MousePointer } from "../core/annotation";
 import { DEFAULT_ERASER_SIZE, mouseSpeedFactor, type Style } from "../core/propertyGroups";
 import { Backdrop } from "./backdrop";
 import { CropFrame, OUTSIDE_DIM_RGB, OutsideDim } from "./chrome";
@@ -68,6 +69,7 @@ export function createFabricCanvas(host: HTMLElement, { events, imageUrl, layout
         if (disposed) return;
         backdrop = new Backdrop(capture.getElement() as HTMLImageElement, layout.area, backgroundFill(layout.background, layout.darkBackground));
         canvas.backgroundImage = backdrop;
+        placePointer();
         canvas.requestRenderAll();
       },
       // The image was swapped (and its URL revoked) before this canvas could load it: it is being
@@ -89,6 +91,13 @@ export function createFabricCanvas(host: HTMLElement, { events, imageUrl, layout
   const bitmaps = new Map<string, ImageBitmap>();
   const decoding = new Set<string>();
   const assets: ShapeAssets = { image: (id) => bitmaps.get(id) };
+  /** The mouse pointer recorded with the Capture, as the model has it (ADR 0014). */
+  let mousePointer: MousePointer | undefined;
+  /** Give the backdrop the pointer to draw: once shown, its picture decoded and the Capture loaded (whichever is last). */
+  const placePointer = () => {
+    const picture = bitmaps.get(MOUSE_POINTER_IMAGE);
+    if (backdrop) backdrop.pointer = mousePointer?.shown && picture ? { picture, at: mousePointer } : null;
+  };
   const decode = (id: string) => {
     const bytes = knownImages[id];
     if (!bytes || bitmaps.has(id) || decoding.has(id)) return;
@@ -97,6 +106,7 @@ export function createFabricCanvas(host: HTMLElement, { events, imageUrl, layout
       (bitmap) => {
         if (disposed) return bitmap.close();
         bitmaps.set(id, bitmap);
+        if (id === MOUSE_POINTER_IMAGE) placePointer();
         for (const object of objectsById.values()) {
           if (object instanceof ImageShape && object.imageId === id) {
             object.bitmap = bitmap;
@@ -626,6 +636,9 @@ export function createFabricCanvas(host: HTMLElement, { events, imageUrl, layout
   return {
     sync(model: AnnotationModel, images) {
       knownImages = images ?? knownImages;
+      mousePointer = model.mousePointer;
+      if (mousePointer?.shown) decode(MOUSE_POINTER_IMAGE);
+      placePointer();
       clearErase();
       // Members of a multi-selection hold positions relative to the group, so an object that is changed (or removed)
       // while grouped lands in the wrong place. Let the group go first; the editor selects the same ones again after.

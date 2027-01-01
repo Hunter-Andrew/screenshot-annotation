@@ -27,6 +27,8 @@ export type Edit =
   | { kind: "setCrop"; crop: Crop | null }
   /** What fills the area outside the Capture (ticket 37); null is "not chosen yet" (the Settings default applies). */
   | { kind: "setBackground"; background: Background | null }
+  /** Show or hide the mouse pointer recorded with the Capture (ADR 0014). */
+  | { kind: "setMousePointer"; shown: boolean }
   /** Whether the editor shows what lies outside the visible area; null is "not stored" (counts as true). */
   /** The base area and the Annotations that grew the area past it (M4 polish B); null: nothing grew it (or the user set the area). */
   | { kind: "setGrowth"; growth: Growth | null }
@@ -75,6 +77,9 @@ export function applyEdit(image: AnnotatedImage, edit: Edit): AnnotatedImage {
       const { background: _old, ...rest } = model;
       return { ...image, model: edit.background === null ? rest : { ...rest, background: edit.background } };
     }
+    case "setMousePointer":
+      if (!model.mousePointer || model.mousePointer.shown === edit.shown) return image;
+      return { ...image, model: { ...model, mousePointer: { ...model.mousePointer, shown: edit.shown } } };
     case "setGrowth": {
       if (sameGrowth(growthOf(model), edit.growth)) return image;
       const { areaBase: _base, grownBy: _causes, ...rest } = model;

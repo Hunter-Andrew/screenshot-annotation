@@ -10,6 +10,7 @@ import {
   duplicateOf,
   encodeLibraryPng,
   madeAt,
+  mousePointerOf,
   exportPng,
   imageIdFor,
   originalOf,
@@ -354,7 +355,7 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             : capture.clipboard === "failed"
               ? "Could not copy to the clipboard (see capture.log). "
               : "";
-        const entry = createEntry(createFromCapture(capture.png), capture.capturedAt, { note });
+        const entry = createEntry(createFromCapture(capture.png, capture.pointer), capture.capturedAt, { note });
         openToken.current++; // an open that is still reading loses to the new Capture
         void currentRef.current?.persister.flush();
         setCurrent(entry);
@@ -632,6 +633,18 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
   const chooseBackground = (next: Background) => {
     if (!current || readOnly) return;
     current.session.apply({ kind: "setBackground", background: next });
+  };
+
+  // The Show Mouse switch: shows or hides the pointer recorded with the open image (an undo step, kept with the image), and
+  // the choice sticks for the next Captures. An image without one, or no image at all, leaves only the latter.
+  const mousePointer = image ? mousePointerOf(image) : null;
+  const pointerShown = mousePointer?.shown ?? imageSettings.showMousePointer;
+  const toggleMousePointer = () => {
+    const shown = !pointerShown;
+    setImageSettings((now) => ({ ...now, showMousePointer: shown }));
+    bridge.setShowMousePointer(shown).catch(() => {});
+    if (mousePointer) current?.session.apply({ kind: "setMousePointer", shown });
+    else setStatus(`New captures will ${shown ? "show" : "hide"} the mouse pointer${image ? " (this image has none recorded)" : ""}`);
   };
 
   const copy = async () => {
@@ -1196,6 +1209,17 @@ export function Editor({ bridge, kit = fabricKit }: { bridge: PlatformBridge; ki
             Capture
           </button>
           <DelayCapture bridge={bridge} />
+          <button
+            className="switch"
+            role="switch"
+            aria-checked={pointerShown}
+            disabled={readOnly}
+            title={`${pointerShown ? "Hide" : "Show"} the mouse pointer in ${mousePointer ? "this capture and new ones" : "new captures"}`}
+            onClick={toggleMousePointer}
+          >
+            Show Mouse
+            <span className="switch-track" aria-hidden="true" />
+          </button>
           <button
             onClick={undo}
             disabled={!current || readOnly || !current.session.canUndo}

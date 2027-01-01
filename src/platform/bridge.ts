@@ -23,6 +23,18 @@ export interface CaptureResult {
    * The editor only reports this; it never copies a new capture on its own.
    */
   clipboard?: "copied" | "failed";
+  /** The mouse pointer at that moment, kept apart from `png` (ADR 0014). Absent: none was inside the Capture. */
+  pointer?: CapturedPointer;
+}
+
+/** The mouse pointer recorded beside a Capture: its picture, where it goes (Capture pixels) and whether it starts shown. */
+export interface CapturedPointer {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  png: Uint8Array;
+  shown: boolean;
 }
 
 /** A Library PNG read back from disk: its path and its bytes (which carry the editable data). */
@@ -356,6 +368,8 @@ export interface PlatformBridge {
   setLibraryStripCollapsed(collapsed: boolean): Promise<void>;
   /** Store whether the editor's tool column is collapsed to icons only (kept between launches). */
   setToolColumnCollapsed(collapsed: boolean): Promise<void>;
+  /** Store whether new Captures show the mouse pointer (kept between launches). */
+  setShowMousePointer(shown: boolean): Promise<void>;
   /** The image settings changed (from any window); delivers the new values. Returns an unsubscribe function. */
   onImageSettings(handler: (settings: ImageSettings) => void): Promise<() => void>;
 

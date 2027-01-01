@@ -61,6 +61,8 @@
 //!   collapsed to one slim row. The panel icon in the strip's header changes it; it is kept between launches.
 //! - `toolColumnCollapsed` (false by default): whether the tool column on the left of the editor is collapsed to
 //!   a thin column of icons. The panel icon in its header changes it; it is kept between launches.
+//! - `showMousePointer` (false by default): whether a new Capture shows the mouse pointer. The Show Mouse switch in the editor's
+//!   top bar changes it. The pointer is recorded with every Capture either way, so it can be shown or hidden afterwards.
 //! - `appTheme`: "system" (the default, also when the field is missing or not one of these: follow Windows),
 //!   "dark" or "light": the app's own colours in every window. The sun/moon button in the editor's top bar sets
 //!   "dark" or "light"; setting the field back to "system" (with the app closed) follows Windows again.
@@ -157,6 +159,9 @@ pub struct Settings {
     /// The editor's tool column is collapsed to icons only (the panel icon in its header toggles it).
     #[serde(deserialize_with = "bool_or_false")]
     pub tool_column_collapsed: bool,
+    /// Whether a new Capture shows the mouse pointer (the editor's Show Mouse switch; default false). It is recorded either way.
+    #[serde(deserialize_with = "bool_or_false")]
+    pub show_mouse_pointer: bool,
     /// The app's own colours: one of `APP_THEMES` ("system" follows Windows).
     #[serde(deserialize_with = "app_theme_or_default")]
     pub app_theme: String,
@@ -265,6 +270,7 @@ pub struct ImageSettings {
     pub outside_darkness: f64,
     pub library_strip_collapsed: bool,
     pub tool_column_collapsed: bool,
+    pub show_mouse_pointer: bool,
     pub app_theme: String,
     pub text_auto_widen: bool,
     pub text_max_height_ratio: f64,
@@ -451,6 +457,7 @@ impl Settings {
             outside_darkness: self.outside_darkness,
             library_strip_collapsed: self.library_strip_collapsed,
             tool_column_collapsed: self.tool_column_collapsed,
+            show_mouse_pointer: self.show_mouse_pointer,
             app_theme: self.app_theme.clone(),
             text_auto_widen: self.text_auto_widen,
             text_max_height_ratio: self.text_max_height_ratio,
@@ -489,6 +496,7 @@ impl Default for Settings {
             outside_darkness: OUTSIDE_DARKNESS.default,
             library_strip_collapsed: false,
             tool_column_collapsed: false,
+            show_mouse_pointer: false,
             app_theme: DEFAULT_APP_THEME.into(),
             text_auto_widen: true,
             text_max_height_ratio: TEXT_MAX_HEIGHT_RATIO.default,
@@ -751,6 +759,12 @@ pub fn set_library_strip_collapsed(dir: &Path, settings: &mut Settings, collapse
 /// Sets whether the tool column is collapsed to icons only.
 pub fn set_tool_column_collapsed(dir: &Path, settings: &mut Settings, collapsed: bool) -> io::Result<()> {
     settings.tool_column_collapsed = collapsed;
+    save(dir, settings)
+}
+
+/// Sets whether new Captures show the mouse pointer.
+pub fn set_show_mouse_pointer(dir: &Path, settings: &mut Settings, shown: bool) -> io::Result<()> {
+    settings.show_mouse_pointer = shown;
     save(dir, settings)
 }
 
@@ -1242,6 +1256,7 @@ mod tests {
                 outside_darkness: 95.0,
                 library_strip_collapsed: false,
                 tool_column_collapsed: false,
+                show_mouse_pointer: false,
                 app_theme: "system".into(),
                 text_auto_widen: true,
                 text_max_height_ratio: 0.7,
@@ -1359,6 +1374,20 @@ mod tests {
         for (stored, expected) in [(r##""pink""##, "#191919"), ("5", "#191919"), ("null", "#191919"), (r##""#12345""##, "#191919"), (r##""#FFFFFF""##, "#ffffff")] {
             fs::write(dir.join(FILE_NAME), format!(r#"{{"darkBackground":{stored}}}"#)).unwrap();
             assert_eq!(load(&dir).dark_background, expected, "stored {stored}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_mouse_pointer_is_hidden_until_turned_on_and_the_choice_is_kept_between_launches() {
+        let dir = temp_dir("show-mouse-pointer");
+        let mut s = Settings::default();
+        assert!(!s.show_mouse_pointer);
+        set_show_mouse_pointer(&dir, &mut s, true).unwrap();
+        assert!(load(&dir).show_mouse_pointer);
+        for (stored, expected) in [("true", true), ("false", false), (r#""yes""#, false), ("null", false)] {
+            fs::write(dir.join(FILE_NAME), format!(r#"{{"showMousePointer":{stored}}}"#)).unwrap();
+            assert_eq!(load(&dir).show_mouse_pointer, expected, "stored {stored}");
         }
         fs::remove_dir_all(&dir).unwrap();
     }

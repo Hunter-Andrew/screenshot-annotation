@@ -76,6 +76,11 @@ export interface AnnotationModel {
    */
   blank?: boolean;
   /**
+   * The mouse pointer recorded with the Capture (ADR 0014): where it goes, in Capture pixels, and whether it is shown. Its
+   * picture is the image `MOUSE_POINTER_IMAGE` (annotatedImage.ts). Absent: none was recorded. Additive.
+   */
+  mousePointer?: MousePointer;
+  /**
    * Auto-grown area (M4 polish B): the base area the growth started from (the Capture, or the Crop the user set
    * explicitly) and the Annotations that reach outside it, each with what it covers. The visible area (`crop`) is
    * the base plus these extents, so it follows them back in. Both are absent when nothing grew it, and cleared
@@ -90,6 +95,11 @@ export interface AnnotationModel {
    * Additive: no format bump (an older app ignores it). Copied to the `snCT` chunk for the Library list (ADR 0012).
    */
   changedAt?: number;
+}
+
+/** The mouse pointer's layer: over the Capture, under every Annotation. */
+export interface MousePointer extends Crop {
+  shown: boolean;
 }
 
 /** An Annotation that holds the visible area open past its base: its id and what it covers, in whole Capture pixels. */

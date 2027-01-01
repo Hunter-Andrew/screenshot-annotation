@@ -98,6 +98,13 @@ Already checked on earlier releases and only worth repeating if the installer or
 - [x] **M1** Hotkey setting: in Settings click the hotkey field, press a new combination (for example Ctrl+Alt+K), and it shows at once and works without a restart (the old combination no longer does). Restart the app: the new hotkey is still in force. Pressing a combination another app owns (try Win+E or a hotkey from another running tool) shows a warning and leaves the old hotkey working.
 - [ ] **M1** Print Screen notice: with Windows' "Use the Print screen button to open screen capturing" on, a fresh install opens Settings with the notice. "Open Windows setting" opens Settings at Bluetooth & devices (`ms-settings:bluetooth`; Microsoft documents no link straight to the Keyboard page); click Keyboard, and "Use the Print screen button to open screen capturing" is on that page (on some Windows builds it is under Accessibility > Keyboard instead). The app writes nothing there; flip the toggle yourself, then record Print Screen as the hotkey and check it opens the overlay and not Snipping Tool). The notice does not come back after either button, and not at all when the toggle was already off.
 
+### Mouse pointer (Show Mouse switch, ADR 0014)
+
+- [ ] **Shown and hidden afterwards:** capture an area with the mouse arrow in it (Delay timer "3s", arrow resting over a window). The Show Mouse switch is off and no pointer shows; click it: the arrow appears exactly where it was, with its shadow and smooth edges, no black or white box. Ctrl+Z hides it again.
+- [ ] **New captures follow:** with the Show Mouse switch on, capture again and paste into another app without touching the editor: the pointer is in the pasted picture. Turn it off, capture and paste: it is not.
+- [ ] **Other shapes:** the same with the text I-beam over white and over dark text fields, the link hand, and a large or coloured pointer (Windows Settings > Accessibility > Mouse pointer): right shape, size and place.
+- [ ] **Scaling:** the same on a monitor at 150% and, with two monitors at different scaling, on each: right size and place.
+
 ## Copy and paste
 
 - [x] **M1** Copy, then paste into Teams: a plain image arrives.

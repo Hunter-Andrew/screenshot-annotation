@@ -74,6 +74,10 @@ export function invert(before: AnnotatedImage, edit: Edit): Edit | null {
       return sameCrop(before.model.crop, edit.crop) ? null : { kind: "setCrop", crop: before.model.crop };
     case "setBackground":
       return (before.model.background ?? null) === edit.background ? null : { kind: "setBackground", background: before.model.background ?? null };
+    case "setMousePointer": {
+      const pointer = before.model.mousePointer;
+      return !pointer || pointer.shown === edit.shown ? null : { kind: "setMousePointer", shown: pointer.shown };
+    }
     case "setGrowth": {
       const growth = growthOf(before.model);
       return sameGrowth(growth, edit.growth) ? null : { kind: "setGrowth", growth };

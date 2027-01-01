@@ -21,6 +21,7 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 use crate::capture::{self, MonitorFrame};
 use crate::capture_image::encode_png;
 use crate::diag;
+use crate::pointer::{self, PointerShot};
 use crate::geometry::{self, MonitorBounds, Region};
 use crate::warm;
 use crate::watchdog::{self, Verdict};
@@ -81,6 +82,8 @@ struct Session {
     /// Which capture attempt this belongs to (see `OverlayState::attempt`).
     id: u64,
     frames: Vec<Arc<MonitorFrame>>,
+    /// The mouse pointer at that moment, which the frames never hold; none when it was not on screen (or for the eyedropper).
+    pointer: Option<PointerShot>,
     /// Per monitor: the visible windows clipped to it, topmost first. The page hit-tests a copy and
     /// reports an index back, so the rectangle that is cropped always comes from here.
     windows: Vec<Vec<Region>>,
@@ -317,6 +320,14 @@ fn run(
         }
     };
 
+    // Read first, so it is where it was at the key press. Without it the capture goes on: it just has no pointer to show.
+    let pointer = match purpose {
+        Purpose::Color => None,
+        Purpose::Capture => capture::grab_pointer().unwrap_or_else(|message| {
+            diag::log(&format!("could not read the mouse pointer: {message}"));
+            None
+        }),
+    };
     let frames = match capture::grab_monitors() {
         Ok(frames) => frames,
         Err(message) => {
@@ -372,6 +383,7 @@ fn run(
         *session = Some(Session {
             id: attempt,
             frames,
+            pointer,
             windows,
             captured_at_ms,
             editor_was_visible,
@@ -732,8 +744,8 @@ fn deliver(app: &AppHandle, session: Session, outcome: Outcome) -> Result<bool, 
     let frame = &session.frames[monitor];
     let cropped = geometry::crop_rgba(&frame.rgba, frame.bounds.width, frame.bounds.height, region)
         .ok_or("could not crop the frozen frame")?;
-    let png = encode_png(region.width, region.height, &cropped)?;
-    crate::deliver_capture(app, region.width, region.height, session.captured_at_ms, &png);
+    let pointer = session.pointer.as_ref().and_then(|shot| pointer::layer_in(shot, &frame.rgba, frame.bounds, region));
+    crate::deliver_capture(app, region.width, region.height, session.captured_at_ms, cropped, pointer)?;
     Ok(true)
 }
 

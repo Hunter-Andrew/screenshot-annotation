@@ -1,10 +1,11 @@
 // The Export renderer: the Capture with the Annotations burned in and the Crop applied, as a plain PNG
 // at the Capture's native resolution (ADR 0002/0004: nothing but the visible pixels leaves the app).
+// The mouse pointer recorded with the Capture is drawn on it when it is shown (ADR 0014).
 // It draws through the same shape adapters as the editor canvas, so what you see is what you copy.
 // The Capture is the canvas's first drawn layer (its background image), so a Blur, which pixelates
 // what has been drawn beneath it, sees the Capture and every Annotation below it.
 import { StaticCanvas } from "fabric";
-import { type FinishedRenderer, usedImageIds } from "../core/annotatedImage";
+import { type FinishedRenderer, MOUSE_POINTER_IMAGE, mousePointerOf, usedImageIds } from "../core/annotatedImage";
 import { backgroundFill } from "../core/area";
 import { encodeRgbaPngCompressed } from "../core/png";
 import { Backdrop } from "./backdrop";
@@ -38,7 +39,8 @@ export const renderFinished: FinishedRenderer = async (image, options) => {
   // Scene coordinates are Capture pixels; the output starts at the area's corner.
   canvas.setViewportTransform([1, 0, 0, 1, -area.x, -area.y]);
   // A file with no background that somehow reaches past the Capture exports transparent, as it always did.
-  canvas.backgroundImage = new Backdrop(base, area, backgroundFill(image.model.background ?? "transparent", options?.darkBackground));
+  const backdrop = new Backdrop(base, area, backgroundFill(image.model.background ?? "transparent", options?.darkBackground));
+  canvas.backgroundImage = backdrop;
   // Pasted pictures are decoded first: the canvas renders once, synchronously, and an image that is not
   // decoded yet would draw nothing.
   const pictures = new Map<string, ImageBitmap>();
@@ -51,6 +53,9 @@ export const renderFinished: FinishedRenderer = async (image, options) => {
       // A picture that cannot be decoded is left out; the rest of the image still exports.
     }
   }
+  const pointer = mousePointerOf(image);
+  const pointerPicture = pictures.get(MOUSE_POINTER_IMAGE);
+  if (pointer?.shown && pointerPicture) backdrop.pointer = { picture: pointerPicture, at: pointer };
   const assets: ShapeAssets = { image: (id) => pictures.get(id) };
   for (const annotation of image.model.annotations) {
     // A type this build cannot draw is skipped, as on the editor canvas.
